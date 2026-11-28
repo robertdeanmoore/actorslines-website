@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import test, { describe } from "node:test";
 import {
   isAdminAal2Session,
+  resolveTutorialsAdminAccess,
   parseYouTubeVideoId,
   validateTutorialFields,
 } from "./tutorialsValidation.ts";
@@ -252,5 +253,28 @@ describe("isAdminAal2Session", () => {
       currentLevel: undefined,
     });
     assert.strictEqual(result2, false);
+  });
+});
+
+describe("resolveTutorialsAdminAccess", () => {
+  const admin = { role: "admin" };
+  test("admin at aal2 gets admin", () => {
+    assert.strictEqual(resolveTutorialsAdminAccess({ profile: admin, needsMfa: false, currentLevel: "aal2", nextLevel: "aal2" }), "admin");
+  });
+  test("enrolled admin at aal1 (trusted device) gets stepup, not admin", () => {
+    assert.strictEqual(resolveTutorialsAdminAccess({ profile: admin, needsMfa: false, currentLevel: "aal1", nextLevel: "aal2" }), "stepup");
+  });
+  test("admin with no enrolled factor stays public", () => {
+    assert.strictEqual(resolveTutorialsAdminAccess({ profile: admin, needsMfa: false, currentLevel: "aal1", nextLevel: "aal1" }), "public");
+  });
+  test("unreadable level stays public (fail closed)", () => {
+    assert.strictEqual(resolveTutorialsAdminAccess({ profile: admin, needsMfa: false, currentLevel: undefined, nextLevel: undefined }), "public");
+  });
+  test("non-admin and signed-out never get stepup or admin", () => {
+    assert.strictEqual(resolveTutorialsAdminAccess({ profile: { role: "user" }, needsMfa: false, currentLevel: "aal1", nextLevel: "aal2" }), "public");
+    assert.strictEqual(resolveTutorialsAdminAccess({ profile: null, needsMfa: false, currentLevel: "aal1", nextLevel: "aal2" }), "public");
+  });
+  test("needsMfa true stays public", () => {
+    assert.strictEqual(resolveTutorialsAdminAccess({ profile: admin, needsMfa: true, currentLevel: "aal1", nextLevel: "aal2" }), "public");
   });
 });

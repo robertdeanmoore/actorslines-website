@@ -131,3 +131,30 @@ export function isAdminAal2Session(params: {
       params.currentLevel === "aal2",
   );
 }
+
+export type TutorialsAdminAccess = "admin" | "stepup" | "public";
+
+/**
+ * Decides the /tutorials admin state. "admin" only at aal2 (Holly rule: no write controls or admin
+ * queries below aal2). An admin who is enrolled in 2FA (nextLevel aal2) but sits at aal1, for example
+ * through a trusted-device sign-in, gets "stepup": a code prompt, still with no admin controls or queries.
+ * Anything else, including an unreadable level, is "public" (fail closed).
+ */
+export function resolveTutorialsAdminAccess(params: {
+  profile: { role: string } | null;
+  needsMfa: boolean;
+  currentLevel: string | null | undefined;
+  nextLevel: string | null | undefined;
+}): TutorialsAdminAccess {
+  if (isAdminAal2Session(params)) return "admin";
+  if (
+    params.profile &&
+    params.profile.role === "admin" &&
+    !params.needsMfa &&
+    params.currentLevel !== "aal2" &&
+    params.nextLevel === "aal2"
+  ) {
+    return "stepup";
+  }
+  return "public";
+}
