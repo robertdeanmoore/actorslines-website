@@ -100,3 +100,80 @@ values
   (9, null, '', '', '', true, false),
   (10, null, '', '', '', true, false)
 on conflict (slot_number) do nothing;
+
+-- ── P02: Table grants & RLS (AAL2 required for admin reads/writes) ──────────
+revoke all on table public.tutorial_slots from public, anon, authenticated;
+grant select on table public.tutorial_slots to anon, authenticated;
+grant insert, update, delete on table public.tutorial_slots to authenticated;
+
+alter table public.tutorial_slots enable row level security;
+
+create policy "Public can view active tutorial slots"
+  on public.tutorial_slots
+  for select
+  to anon, authenticated
+  using (is_active = true and video_id is not null);
+
+create policy "Admin AAL2 can view all tutorial slots"
+  on public.tutorial_slots
+  for select
+  to authenticated
+  using (
+    public.is_admin()
+    and coalesce(auth.jwt() ->> 'aal', 'aal1') = 'aal2'
+  );
+
+create policy "Admin AAL2 can insert tutorial slots"
+  on public.tutorial_slots
+  for insert
+  to authenticated
+  with check (
+    public.is_admin()
+    and coalesce(auth.jwt() ->> 'aal', 'aal1') = 'aal2'
+  );
+
+create policy "Admin AAL2 can update tutorial slots"
+  on public.tutorial_slots
+  for update
+  to authenticated
+  using (
+    public.is_admin()
+    and coalesce(auth.jwt() ->> 'aal', 'aal1') = 'aal2'
+  )
+  with check (
+    public.is_admin()
+    and coalesce(auth.jwt() ->> 'aal', 'aal1') = 'aal2'
+  );
+
+create policy "Admin AAL2 can delete tutorial slots"
+  on public.tutorial_slots
+  for delete
+  to authenticated
+  using (
+    public.is_admin()
+    and coalesce(auth.jwt() ->> 'aal', 'aal1') = 'aal2'
+  );
+
+do $$
+begin
+  if not has_table_privilege('anon', 'public.tutorial_slots', 'select')
+     or has_table_privilege('anon', 'public.tutorial_slots', 'insert')
+     or has_table_privilege('anon', 'public.tutorial_slots', 'update')
+     or has_table_privilege('anon', 'public.tutorial_slots', 'delete')
+     or has_table_privilege('anon', 'public.tutorial_slots', 'truncate')
+     or has_table_privilege('anon', 'public.tutorial_slots', 'references')
+     or has_table_privilege('anon', 'public.tutorial_slots', 'trigger') then
+    raise exception '0036 post-condition: anon table privileges wrong - aborted';
+  end if;
+
+  if has_table_privilege('authenticated', 'public.tutorial_slots', 'truncate')
+     or has_table_privilege('authenticated', 'public.tutorial_slots', 'references')
+     or has_table_privilege('authenticated', 'public.tutorial_slots', 'trigger') then
+    raise exception '0036 post-condition: authenticated excess table privileges - aborted';
+  end if;
+
+  if has_function_privilege('anon', 'public.swap_tutorial_slots(smallint, smallint)', 'execute')
+     or not has_function_privilege('authenticated', 'public.swap_tutorial_slots(smallint, smallint)', 'execute') then
+    raise exception '0036 post-condition: swap_tutorial_slots ACL wrong - aborted';
+  end if;
+end $$;
