@@ -2,23 +2,27 @@ import { supabase } from "./supabase";
 import type { Profile } from "./types";
 import {
   isAdminAal2Session,
+  resolveTutorialsAdminAccess,
   parseYouTubeVideoId,
   validateTutorialFields,
   type TutorialFieldErrors,
   type TutorialFieldName,
   type TutorialFormInput,
   type TutorialSlot,
+  type TutorialsAdminAccess,
   type ValidatedTutorialPayload,
 } from "./tutorialsValidation";
 
 export {
   isAdminAal2Session,
+  resolveTutorialsAdminAccess,
   parseYouTubeVideoId,
   validateTutorialFields,
   type TutorialFieldErrors,
   type TutorialFieldName,
   type TutorialFormInput,
   type TutorialSlot,
+  type TutorialsAdminAccess,
   type ValidatedTutorialPayload,
 };
 
@@ -36,6 +40,21 @@ export async function checkIsAdminAal2(
     profile,
     needsMfa,
     currentLevel: data?.currentLevel,
+  });
+}
+
+export async function resolveAdminAccess(
+  profile: Profile | null,
+  needsMfa: boolean,
+): Promise<TutorialsAdminAccess> {
+  if (!profile || profile.role !== "admin" || needsMfa) return "public";
+  const { data, error } = await supabase.auth.mfa.getAuthenticatorAssuranceLevel();
+  if (error) return "public";
+  return resolveTutorialsAdminAccess({
+    profile,
+    needsMfa,
+    currentLevel: data?.currentLevel,
+    nextLevel: data?.nextLevel,
   });
 }
 

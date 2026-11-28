@@ -6,8 +6,9 @@ import { ConfirmDialog } from "../components/ui/Modal";
 import Button, { IconButton } from "../components/ui/Button";
 import { Badge } from "../components/ui/Badge";
 import { useAuth } from "../auth/AuthContext";
+import MfaStepUp from "../components/MfaStepUp";
 import {
-  checkIsAdminAal2,
+  resolveAdminAccess,
   clearTutorialSlot,
   fetchAllTutorialSlots,
   fetchPublicTutorials,
@@ -17,7 +18,7 @@ import {
 } from "../lib/tutorials";
 import "../styles/tutorials.css";
 
-type PageMode = "loading" | "public" | "admin";
+type PageMode = "loading" | "public" | "stepup" | "admin";
 
 export default function TutorialsPage() {
   const { profile, loading: authLoading, needsMfa, session } = useAuth();
@@ -27,6 +28,7 @@ export default function TutorialsPage() {
   const [loadError, setLoadError] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [reloadKey, setReloadKey] = useState(0);
   const [editingSlot, setEditingSlot] = useState<TutorialSlot | null>(null);
   const [clearingSlot, setClearingSlot] = useState<TutorialSlot | null>(null);
 
@@ -56,10 +58,10 @@ export default function TutorialsPage() {
     setLoadError(null);
 
     void (async () => {
-      const admin = await checkIsAdminAal2(profile, needsMfa);
+      const access = await resolveAdminAccess(profile, needsMfa);
       if (!current) return;
-      const nextMode = admin ? "admin" : "public";
-      setMode(nextMode);
+      const admin = access === "admin";
+      setMode(access);
       try {
         const fetched = admin ? await fetchAllTutorialSlots() : await fetchPublicTutorials();
         if (!current) return;
@@ -72,7 +74,7 @@ export default function TutorialsPage() {
       }
     })();
     return () => { current = false; };
-  }, [authLoading, needsMfa, profile]);
+  }, [authLoading, needsMfa, profile, reloadKey]);
 
   const isAdmin = mode === "admin";
   const populatedSlots = isAdmin ? slots.filter((slot) => slot.video_id !== null) : [];
@@ -114,6 +116,16 @@ export default function TutorialsPage() {
     <div className="al-tut">
       <h1>Tutorials</h1>
       <p className="al-tut-lead">Short videos that show how to use Actors Lines.</p>
+
+      {mode === "stepup" ? (
+        <section className="al-tut-admin-bar" role="region" aria-label="Verify to edit tutorial videos">
+          <h2>Verify your authenticator code to edit videos</h2>
+          <MfaStepUp
+            intro="You are signed in as an admin on a trusted device. Enter the 6-digit code from your authenticator app to edit tutorial videos."
+            onDone={() => setReloadKey((k) => k + 1)}
+          />
+        </section>
+      ) : null}
 
       {mode === "loading" || (!loaded && !loadError) ? (
         <p className="al-tut-loading" aria-busy="true">Loading tutorials…</p>
