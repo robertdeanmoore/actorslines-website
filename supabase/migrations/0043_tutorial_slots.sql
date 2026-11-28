@@ -47,7 +47,8 @@ begin
   select video_id, title, description, duration, vertical, is_active
   into a_video, a_title, a_description, a_duration, a_vertical, a_active
   from public.tutorial_slots
-  where slot_number = slot_a;
+  where slot_number = slot_a
+  for update;
 
   if not found then
     raise exception 'slot_not_found';
@@ -163,17 +164,17 @@ begin
      or has_table_privilege('anon', 'public.tutorial_slots', 'truncate')
      or has_table_privilege('anon', 'public.tutorial_slots', 'references')
      or has_table_privilege('anon', 'public.tutorial_slots', 'trigger') then
-    raise exception '0036 post-condition: anon table privileges wrong - aborted';
+    raise exception '0043 post-condition: anon table privileges wrong - aborted';
   end if;
 
   if has_table_privilege('authenticated', 'public.tutorial_slots', 'truncate')
      or has_table_privilege('authenticated', 'public.tutorial_slots', 'references')
      or has_table_privilege('authenticated', 'public.tutorial_slots', 'trigger') then
-    raise exception '0036 post-condition: authenticated excess table privileges - aborted';
+    raise exception '0043 post-condition: authenticated excess table privileges - aborted';
   end if;
 
   if has_function_privilege('anon', 'public.swap_tutorial_slots(smallint, smallint)', 'execute')
      or not has_function_privilege('authenticated', 'public.swap_tutorial_slots(smallint, smallint)', 'execute') then
-    raise exception '0036 post-condition: swap_tutorial_slots ACL wrong - aborted';
+    raise exception '0043 post-condition: swap_tutorial_slots ACL wrong - aborted';
   end if;
 end $$;
