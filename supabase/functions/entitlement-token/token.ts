@@ -31,7 +31,9 @@ export function buildClaims(userId: string, row: EntitlementsRow, nowEpochSecond
     exp: nowEpochSeconds + TOKEN_TTL_SECONDS,
     jti: crypto.randomUUID(),
     ver: CLAIM_VERSION,
-    ent: row.ent,
+    // tierLabel rides inside `ent`: the app's Entitlements model reads it from there (display-only,
+    // DEF587). Without it the app falls back to its "Free" default for every paid user.
+    ent: { ...row.ent, tierLabel: row.tier_label },
   };
   // lic_exp omitted entirely (not null) when there's no paid licence -- Free's ends_at is
   // meaningless, and the app's Kotlin DTO already treats a missing claim as null.
