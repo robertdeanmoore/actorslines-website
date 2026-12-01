@@ -30,6 +30,13 @@ Deno.test("buildClaims: Free (no licence) omits lic_exp entirely, not null", () 
   assertEquals("lic_exp" in claims, false);
 });
 
+Deno.test("buildClaims: ent carries tierLabel from tier_label, keeping existing capability flags (DEF587)", () => {
+  const claims = buildClaims("user-4", { ent: { canRunScenes: true, maxActivePlays: null }, tier_label: "Unlimited", licence_ends_at_epoch_ms: null }, NOW);
+  assertEquals(claims.ent, { canRunScenes: true, maxActivePlays: null, tierLabel: "Unlimited" });
+  const free = buildClaims("user-5", { ent: { canRunScenes: false }, tier_label: "Free", licence_ends_at_epoch_ms: null }, NOW);
+  assertEquals(free.ent.tierLabel, "Free");
+});
+
 Deno.test("sign/verify round trip: a token this function signs is accepted by jose's own verifier", async () => {
   const { privateKey, publicKey } = await generateKeyPair("ES256", { extractable: true });
   const pkcs8Pem = await exportPKCS8Like(privateKey);
