@@ -10,6 +10,7 @@
 //         409 code_exhausted · 500 server_error
 
 import { createClient } from "jsr:@supabase/supabase-js@2";
+import { canonicalCode } from "./code.ts";
 
 const ALLOWED_ORIGINS = new Set(["https://actorslines.app", "https://www.actorslines.app"]);
 
@@ -20,12 +21,6 @@ function corsHeadersFor(req: Request): Record<string, string> {
     "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
     Vary: "Origin",
   };
-}
-
-/** AL-XXXX-XXXX, Crockford base32 -- normalise before hashing so `al-xxxx-xxxx` or stray
- *  whitespace/hyphen variance still matches what was hashed at mint time. */
-function normalise(code: string): string {
-  return code.trim().toUpperCase().replace(/[-\s]/g, "");
 }
 
 async function sha256Hex(input: string): Promise<string> {
@@ -70,7 +65,11 @@ Deno.serve(async (req) => {
       Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!,
     );
 
-    const hash = await sha256Hex(normalise(rawCode));
+    // The mint hashes the hyphenated plaintext "AL-XXXX-XXXX"; hash the same canonical form.
+    const canonical = canonicalCode(rawCode);
+    if (!canonical) return fail(404, "code_invalid", "This code isn't valid, has expired, or has already been fully used.");
+
+    const hash = await sha256Hex(canonical);
     const { data: rows, error } = await admin.rpc("redeem_code_tx", { p_hash: hash, p_user: user.id });
 
     if (error) {
