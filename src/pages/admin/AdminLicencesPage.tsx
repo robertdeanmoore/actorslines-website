@@ -33,6 +33,7 @@ export default function AdminLicencesPage() {
   const [mintMaxUses, setMintMaxUses] = useState(1);
   const [minting, setMinting] = useState(false);
   const [mintedPlaintext, setMintedPlaintext] = useState("");
+  const [mintError, setMintError] = useState("");
 
   async function loadCodes() {
     const { data } = await supabase
@@ -58,6 +59,7 @@ export default function AdminLicencesPage() {
     e.preventDefault();
     setMinting(true);
     setMintedPlaintext("");
+    setMintError("");
     const { data, error } = await supabase.rpc("admin_create_redemption_code", {
       p_product: mintProduct,
       p_expires: mintExpires ? new Date(mintExpires).toISOString() : null,
@@ -65,7 +67,10 @@ export default function AdminLicencesPage() {
     });
     setMinting(false);
     if (error) {
+      console.error("admin_create_redemption_code failed", error);
       setMintedPlaintext("");
+      setMintError(error.message);
+      await loadCodes();
       return;
     }
     setMintedPlaintext(data as string);
@@ -150,6 +155,11 @@ export default function AdminLicencesPage() {
               {minting ? "Minting…" : "Mint code"}
             </Button>
           </form>
+          {mintError && (
+            <Callout tone="error" className="mt-3">
+              Could not mint code: {mintError}
+            </Callout>
+          )}
           {mintedPlaintext && (
             <Callout tone="note" className="mt-3">
               <div className="flex items-center gap-2">
@@ -268,6 +278,11 @@ export default function AdminLicencesPage() {
             {minting ? "Minting…" : "Mint code"}
           </button>
         </form>
+        {mintError && (
+          <div role="alert" className="mt-3 rounded-md bg-red-50 px-3 py-2 text-sm text-red-700">
+            Could not mint code: {mintError}
+          </div>
+        )}
         {mintedPlaintext && (
           <div className="mt-3 flex items-center gap-2 rounded-md bg-amber-50 px-3 py-2 text-sm">
             <code className="flex-1 font-mono tracking-widest">{mintedPlaintext}</code>
