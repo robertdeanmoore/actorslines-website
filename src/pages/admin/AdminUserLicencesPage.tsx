@@ -5,6 +5,7 @@ import { fetchEntitlementsFor, formatDate } from "../../lib/entitlements";
 import type { EntitlementsResult, Licence, LicenceAuditRow, ProductCode } from "../../lib/types";
 import { PRODUCT_LABELS } from "../../lib/types";
 import { isNightTheme } from "../../lib/theme";
+import { parseRedeemOrderRef } from "../../lib/redeemOrderRef";
 import { Container } from "../../components/ui/Layout";
 import Card from "../../components/ui/Card";
 import Button from "../../components/ui/Button";
@@ -44,6 +45,7 @@ export default function AdminUserLicencesPage() {
   const [entitlements, setEntitlements] = useState<EntitlementsResult | null>(null);
   const [licences, setLicences] = useState<Licence[]>([]);
   const [audit, setAudit] = useState<LicenceAuditRow[]>([]);
+  const [who, setWho] = useState<{ email: string | null; display_name: string } | null>(null);
   const [loading, setLoading] = useState(true);
   const [message, setMessage] = useState("");
 
@@ -54,6 +56,13 @@ export default function AdminUserLicencesPage() {
   async function reload() {
     if (!userId) return;
     setEntitlements(await fetchEntitlementsFor(userId));
+    // Admin may read any profiles row (profiles_select_own: own row or is_admin()).
+    const { data: prof } = await supabase
+      .from("profiles")
+      .select("email, display_name")
+      .eq("id", userId)
+      .maybeSingle();
+    setWho((prof as { email: string | null; display_name: string } | null) ?? null);
     const { data: licenceRows } = await supabase
       .from("licences")
       .select("*")
@@ -109,6 +118,15 @@ export default function AdminUserLicencesPage() {
 
   const card = "bg-white rounded-xl shadow-sm p-6";
 
+  function sourceText(l: Licence): string {
+    const ref = parseRedeemOrderRef(l.order_ref);
+    return ref ? `Code …${ref.hint}` : l.source;
+  }
+
+  const whoLine = who
+    ? [who.display_name || "(no name)", who.email].filter(Boolean).join(" · ")
+    : null;
+
   if (loading && isNightTheme()) return <LoadingState label="Loading…" />;
   if (loading) return <p className="p-8 text-center text-gray-500">Loading…</p>;
 
@@ -116,7 +134,10 @@ export default function AdminUserLicencesPage() {
     return (
       <Container size="page" className="al-members space-y-6">
         <div className="al-page-head">
-          <h1 className="al-page-title">User licences</h1>
+          <div>
+            <h1 className="al-page-title">User licences</h1>
+            {whoLine && <p className="mt-1 text-sm text-fg-muted">{whoLine}</p>}
+          </div>
           <LinkButton to="/admin/licences" variant="ghost">← Search</LinkButton>
         </div>
 
@@ -180,7 +201,7 @@ export default function AdminUserLicencesPage() {
                 <tr key={l.id}>
                   <td>{PRODUCT_LABELS[l.product_code]}</td>
                   <td>{formatDate(l.starts_at)} – {formatDate(l.ends_at)}</td>
-                  <td>{l.source}</td>
+                  <td>{sourceText(l)}</td>
                   <td><Badge tone={l.status === "active" ? "ok" : "neutral"}>{l.status}</Badge></td>
                   <td>
                     {l.status === "active" && (
@@ -223,7 +244,10 @@ export default function AdminUserLicencesPage() {
   return (
     <div className="max-w-3xl mx-auto space-y-6">
       <div className="flex items-center gap-3">
-        <h1 className="flex-1 text-2xl font-bold text-brand">User licences</h1>
+        <div className="flex-1">
+          <h1 className="text-2xl font-bold text-brand">User licences</h1>
+          {whoLine && <p className="mt-1 text-sm text-gray-600">{whoLine}</p>}
+        </div>
         <Link to="/admin/licences" className="text-sm text-brand hover:underline">← Search</Link>
       </div>
 
@@ -291,7 +315,7 @@ export default function AdminUserLicencesPage() {
             <div key={l.id} className="flex items-center gap-3 border-b border-gray-100 py-2 text-sm last:border-0">
               <span className="flex-1 font-medium text-gray-900">{PRODUCT_LABELS[l.product_code]}</span>
               <span className="text-gray-500">{formatDate(l.starts_at)} – {formatDate(l.ends_at)}</span>
-              <span className="text-gray-400">{l.source}</span>
+              <span className="text-gray-400">{sourceText(l)}</span>
               <span
                 className={`rounded-full px-2 py-0.5 text-xs font-medium ${
                   l.status === "active" ? "bg-green-100 text-green-800" : "bg-gray-200 text-gray-600"
