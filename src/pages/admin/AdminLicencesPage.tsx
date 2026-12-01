@@ -1,10 +1,11 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { supabase } from "../../lib/supabase";
-import type { ProductCode, RedemptionCode } from "../../lib/types";
+import type { Licence, ProductCode, RedemptionCode } from "../../lib/types";
 import { PRODUCT_LABELS } from "../../lib/types";
 import { formatDate } from "../../lib/entitlements";
 import { isNightTheme } from "../../lib/theme";
+import { redeemKey, redeemKeyFromOrderRef } from "../../lib/redeemOrderRef";
 import { Container } from "../../components/ui/Layout";
 import Card from "../../components/ui/Card";
 import Button from "../../components/ui/Button";
@@ -20,6 +21,16 @@ interface UserResult {
   role: "user" | "admin";
 }
 
+interface Redeemer {
+  licenceId: number;
+  userId: string | null;
+  email: string | null;
+  startsAt: string;
+  status: string;
+}
+
+type CodeRow = RedemptionCode & { hash8: string };
+
 const MINTABLE_PRODUCTS: ProductCode[] = ["single_play_6mo", "unlimited_6mo", "comp_rolling", "admin_full"];
 
 export default function AdminLicencesPage() {
@@ -27,7 +38,8 @@ export default function AdminLicencesPage() {
   const [results, setResults] = useState<UserResult[]>([]);
   const [searching, setSearching] = useState(false);
 
-  const [codes, setCodes] = useState<RedemptionCode[]>([]);
+  const [codes, setCodes] = useState<CodeRow[]>([]);
+  const [redeemers, setRedeemers] = useState<Record<string, Redeemer[]>>({});
   const [mintProduct, setMintProduct] = useState<ProductCode>("single_play_6mo");
   const [mintExpires, setMintExpires] = useState("");
   const [mintMaxUses, setMintMaxUses] = useState(1);
@@ -36,11 +48,52 @@ export default function AdminLicencesPage() {
   const [mintError, setMintError] = useState("");
 
   async function loadCodes() {
+    // code_hash is read only to take its first 8 chars (the join key in licences.order_ref);
+    // the full hash is dropped here and never kept in state or rendered.
     const { data } = await supabase
       .from("redemption_codes")
-      .select("id, code_hint, product_code, expires_at, max_uses, redeemed_count, created_at")
+      .select("id, code_hint, code_hash, product_code, expires_at, max_uses, redeemed_count, created_at")
       .order("created_at", { ascending: false });
-    setCodes((data as RedemptionCode[]) ?? []);
+    const rows = ((data as (RedemptionCode & { code_hash: string })[]) ?? []).map(
+      ({ code_hash, ...rest }) => ({ ...rest, hash8: code_hash.slice(0, 8) }),
+    );
+    setCodes(rows);
+    await loadRedeemers();
+  }
+
+  async function loadRedeemers() {
+    const { data: licenceRows } = await supabase
+      .from("licences")
+      .select("id, user_id, status, starts_at, order_ref")
+      .like("order_ref", "redeem:%")
+      .order("starts_at", { ascending: false });
+    const lic = (licenceRows as Pick<Licence, "id" | "user_id" | "status" | "starts_at" | "order_ref">[]) ?? [];
+    const userIds = [...new Set(lic.map((l) => l.user_id).filter((id): id is string => id !== null))];
+    const emails = new Map<string, string>();
+    if (userIds.length > 0) {
+      const { data: profiles } = await supabase.from("profiles").select("id, email").in("id", userIds);
+      for (const pr of (profiles as { id: string; email: string | null }[]) ?? []) {
+        if (pr.email) emails.set(pr.id, pr.email);
+      }
+    }
+    const grouped: Record<string, Redeemer[]> = {};
+    for (const l of lic) {
+      const key = redeemKeyFromOrderRef(l.order_ref);
+      if (!key) continue;
+      (grouped[key] ??= []).push({
+        licenceId: l.id,
+        userId: l.user_id,
+        email: l.user_id ? (emails.get(l.user_id) ?? null) : null,
+        startsAt: l.starts_at,
+        status: l.status,
+      });
+    }
+    setRedeemers(grouped);
+  }
+
+  function redeemerText(r: Redeemer): string {
+    if (r.userId === null) return "deleted account";
+    return r.email ?? "(email unavailable)";
   }
 
   useEffect(() => {
@@ -173,14 +226,30 @@ export default function AdminLicencesPage() {
           )}
 
           <ul className="al-card-list mt-4">
-            {codes.map((c) => (
-              <li key={c.id} className="flex items-center gap-3 py-2 text-sm">
-                <code>…{c.code_hint}</code>
-                <span className="flex-1 font-medium">{PRODUCT_LABELS[c.product_code]}</span>
-                <span>{c.redeemed_count}/{c.max_uses} used</span>
-                <span>{c.expires_at ? `expires ${formatDate(c.expires_at)}` : "no expiry"}</span>
-              </li>
-            ))}
+            {codes.map((c) => {
+              const people = redeemers[redeemKey(c.code_hint, c.hash8)] ?? [];
+              return (
+                <li key={c.id} className="py-2 text-sm">
+                  <div className="flex items-center gap-3">
+                    <code>…{c.code_hint}</code>
+                    <span className="flex-1 font-medium">{PRODUCT_LABELS[c.product_code]}</span>
+                    <span>{c.redeemed_count}/{c.max_uses} used</span>
+                    <span>{c.expires_at ? `expires ${formatDate(c.expires_at)}` : "no expiry"}</span>
+                  </div>
+                  {people.length > 0 && (
+                    <ul className="mt-1 ml-6 space-y-1 text-fg-muted" aria-label={`Redeemed by, code ending ${c.code_hint}`}>
+                      {people.map((r) => (
+                        <li key={r.licenceId} className="flex flex-wrap items-center gap-3">
+                          <span>{redeemerText(r)}</span>
+                          <span>{formatDate(r.startsAt)}</span>
+                          <Badge tone={r.status === "active" ? "ok" : "neutral"}>{r.status === "active" ? "active" : "revoked"}</Badge>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </li>
+              );
+            })}
           </ul>
           {codes.length === 0 && <p className="text-sm">No codes minted yet.</p>}
         </Card>
@@ -297,14 +366,36 @@ export default function AdminLicencesPage() {
         )}
 
         <div className="mt-4 space-y-1">
-          {codes.map((c) => (
-            <div key={c.id} className="flex items-center gap-3 border-b border-gray-100 py-2 text-sm last:border-0">
-              <code className="text-gray-500">…{c.code_hint}</code>
-              <span className="flex-1 font-medium text-gray-900">{PRODUCT_LABELS[c.product_code]}</span>
-              <span className="text-gray-500">{c.redeemed_count}/{c.max_uses} used</span>
-              <span className="text-gray-500">{c.expires_at ? `expires ${formatDate(c.expires_at)}` : "no expiry"}</span>
-            </div>
-          ))}
+          {codes.map((c) => {
+            const people = redeemers[redeemKey(c.code_hint, c.hash8)] ?? [];
+            return (
+              <div key={c.id} className="border-b border-gray-100 py-2 text-sm last:border-0">
+                <div className="flex items-center gap-3">
+                  <code className="text-gray-500">…{c.code_hint}</code>
+                  <span className="flex-1 font-medium text-gray-900">{PRODUCT_LABELS[c.product_code]}</span>
+                  <span className="text-gray-500">{c.redeemed_count}/{c.max_uses} used</span>
+                  <span className="text-gray-500">{c.expires_at ? `expires ${formatDate(c.expires_at)}` : "no expiry"}</span>
+                </div>
+                {people.length > 0 && (
+                  <ul className="mt-1 ml-6 space-y-1 text-xs text-gray-600" aria-label={`Redeemed by, code ending ${c.code_hint}`}>
+                    {people.map((r) => (
+                      <li key={r.licenceId} className="flex flex-wrap items-center gap-3">
+                        <span>{redeemerText(r)}</span>
+                        <span className="text-gray-500">{formatDate(r.startsAt)}</span>
+                        <span
+                          className={`rounded-full px-2 py-0.5 text-xs font-medium ${
+                            r.status === "active" ? "bg-green-100 text-green-800" : "bg-gray-200 text-gray-600"
+                          }`}
+                        >
+                          {r.status === "active" ? "active" : "revoked"}
+                        </span>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </div>
+            );
+          })}
           {codes.length === 0 && <p className="text-sm text-gray-500">No codes minted yet.</p>}
         </div>
       </div>
