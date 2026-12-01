@@ -7,8 +7,6 @@ import StatusBadge from "../../components/StatusBadge";
 import { isNightTheme } from "../../lib/theme";
 import { Container } from "../../components/ui/Layout";
 import Card from "../../components/ui/Card";
-import Button from "../../components/ui/Button";
-import LinkButton from "../../components/ui/LinkButton";
 import { Badge, StatusBadge as UiStatusBadge } from "../../components/ui/Badge";
 import { LoadingState, EmptyState } from "../../components/ui/States";
 
@@ -42,20 +40,20 @@ export default function AdminQueuePage() {
       <Container size="page" className="al-members">
         <section>
           <h1 className="al-page-title">Admin — request queue</h1>
-          <div className="mt-4 flex flex-wrap gap-2">
-            {FILTERS.map((f) => (
-              <Button key={f} variant={filter === f ? "primary" : "secondary"}
-                aria-pressed={filter === f} onClick={() => setFilter(f)}>
-                {f === "all" ? "All" : STATUS_LABELS[f]}
-              </Button>
+          <div className="mt-4 flex flex-wrap items-center gap-2" role="group" aria-label="Filter by request type">
+            {KIND_FILTERS.map((k) => (
+              <button key={k} type="button" className={`al-queue-seg${kindFilter === k ? " al-queue-seg--active" : ""}`}
+                aria-pressed={kindFilter === k} onClick={() => setKindFilter(k)}>
+                {k === "all" ? "All" : KIND_LABELS[k]}
+              </button>
             ))}
           </div>
-          <div className="mt-2 flex flex-wrap gap-2" role="group" aria-label="Filter by type">
-            {KIND_FILTERS.map((k) => (
-              <Button key={k} variant={kindFilter === k ? "primary" : "secondary"}
-                aria-pressed={kindFilter === k} onClick={() => setKindFilter(k)}>
-                {k === "all" ? "All types" : KIND_LABELS[k]}
-              </Button>
+          <div className="mt-3 flex flex-wrap items-center gap-1.5" role="group" aria-label="Filter by status">
+            {FILTERS.map((f) => (
+              <button key={f} type="button" className={`al-queue-chip${filter === f ? " al-queue-chip--active" : ""}`}
+                aria-pressed={filter === f} onClick={() => setFilter(f)}>
+                {f === "all" ? "All" : STATUS_LABELS[f]}
+              </button>
             ))}
           </div>
           <div className="mt-6">
@@ -81,35 +79,6 @@ export default function AdminQueuePage() {
           </div>
         </section>
 
-        <section className="mt-10">
-          <h2 className="al-section__title">Admin resources</h2>
-          <p className="mt-1 text-sm al-panel-text">
-            Knowledge-base articles are edited via Decap CMS (signs in with GitHub) at{" "}
-            <code>/cms/</code>. User accounts (view, reset password, delete) are managed in
-            Supabase's own dashboard — neither can be embedded here (both block being framed for
-            security), so both open in a new tab.
-          </p>
-          <div className="mt-4 flex flex-wrap gap-2">
-            <LinkButton to="/admin/invites" variant="secondary">
-              Invites →
-            </LinkButton>
-            <LinkButton to="/admin/licences" variant="secondary">
-              Box office →
-            </LinkButton>
-            <LinkButton to="/admin/beta" variant="secondary">
-              Beta applications →
-            </LinkButton>
-            <LinkButton to="/admin/telemetry" variant="secondary">
-              Usage telemetry →
-            </LinkButton>
-            <LinkButton href="/cms/" newTab variant="secondary">
-              Manage knowledge base (GitHub) →
-            </LinkButton>
-            <LinkButton href="https://supabase.com/dashboard/project/dicywovaxxuwnkidinpn/auth/users" newTab variant="secondary">
-              Manage users (Supabase) →
-            </LinkButton>
-          </div>
-        </section>
       </Container>
     );
   }
@@ -118,12 +87,26 @@ export default function AdminQueuePage() {
     <div className="max-w-4xl mx-auto space-y-10">
       <section>
         <h1 className="text-2xl font-bold text-brand">Admin — request queue</h1>
-        <div className="mt-4 flex flex-wrap gap-2">
+        <div className="mt-4 flex flex-wrap items-center gap-2" role="group" aria-label="Filter by request type">
+          {KIND_FILTERS.map((k) => (
+            <button key={k} type="button"
+              onClick={() => setKindFilter(k)} aria-pressed={kindFilter === k}
+              className={`rounded-full px-3 text-xs font-semibold ${
+                kindFilter === k ? "bg-brand text-white" : "bg-gray-200 text-gray-700 hover:bg-gray-300"
+              }`}
+              style={{ minHeight: "2.375rem", paddingInline: "1rem" }}>
+              {k === "all" ? "All" : KIND_LABELS[k]}
+            </button>
+          ))}
+        </div>
+        <div className="mt-3 flex flex-wrap items-center gap-1.5" role="group" aria-label="Filter by status">
           {FILTERS.map((f) => (
-            <button key={f} onClick={() => setFilter(f)}
-              className={`rounded-full px-3 py-1 text-xs font-medium ${
+            <button key={f} type="button"
+              onClick={() => setFilter(f)} aria-pressed={filter === f}
+              className={`rounded-full px-3 py-1 text-xs font-semibold ${
                 filter === f ? "bg-brand text-white" : "bg-gray-200 text-gray-700 hover:bg-gray-300"
-              }`}>
+              }`}
+              style={{ minHeight: "2.375rem" }}>
               {f === "all" ? "All" : STATUS_LABELS[f]}
             </button>
           ))}
@@ -144,50 +127,6 @@ export default function AdminQueuePage() {
               <StatusBadge status={r.status} />
             </Link>
           ))}
-        </div>
-      </section>
-
-      <section>
-        <h2 className="text-2xl font-bold text-brand">Admin resources</h2>
-        <p className="mt-1 text-xs text-gray-400">
-          Knowledge-base articles are edited via Decap CMS (signs in with GitHub) at{" "}
-          <code>/cms/</code>. User accounts (view, reset password, delete) are managed in
-          Supabase's own dashboard — neither can be embedded here (both block being framed for
-          security), so both open in a new tab.
-        </p>
-        <div className="mt-4 flex flex-wrap gap-2">
-          <Link
-            to="/admin/invites"
-            className="rounded-md bg-gray-200 px-3 py-1.5 text-xs font-semibold text-gray-700 hover:bg-gray-300"
-          >
-            Invites →
-          </Link>
-          <Link
-            to="/admin/licences"
-            className="rounded-md bg-gray-200 px-3 py-1.5 text-xs font-semibold text-gray-700 hover:bg-gray-300"
-          >
-            Box office →
-          </Link>
-          <Link
-            to="/admin/telemetry"
-            className="rounded-md bg-gray-200 px-3 py-1.5 text-xs font-semibold text-gray-700 hover:bg-gray-300"
-          >
-            Usage telemetry →
-          </Link>
-          <a
-            href="/cms/"
-            target="_blank" rel="noreferrer"
-            className="rounded-md bg-gray-200 px-3 py-1.5 text-xs font-semibold text-gray-700 hover:bg-gray-300"
-          >
-            Manage knowledge base (GitHub) →
-          </a>
-          <a
-            href="https://supabase.com/dashboard/project/dicywovaxxuwnkidinpn/auth/users"
-            target="_blank" rel="noreferrer"
-            className="rounded-md bg-gray-200 px-3 py-1.5 text-xs font-semibold text-gray-700 hover:bg-gray-300"
-          >
-            Manage users (Supabase) →
-          </a>
         </div>
       </section>
     </div>

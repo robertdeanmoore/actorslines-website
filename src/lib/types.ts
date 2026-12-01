@@ -182,12 +182,29 @@ export const PRODUCT_LABELS: Record<ProductCode, string> = {
   admin_full: "Admin",
 };
 
+// ── Inlet dispatches (WIP #272): private NAS-side defect/enhancement prompt log ────────────────
+export type InletDispatchStatus = "pending" | "acked" | "ingested" | "failed";
+export type InletDispatchKind = "defect" | "enhancement";
+
+export interface InletDispatch {
+  submission_id: string;
+  request_id: number;
+  kind: InletDispatchKind;
+  admin_prompt: string;
+  payload_snapshot?: Record<string, unknown>;
+  status: InletDispatchStatus;
+  acked_at: string | null;
+  linked_refs: string[];
+  created_by?: string | null;
+  created_at: string;
+}
+
 export const STATUS_LABELS: Record<RequestStatus, string> = {
   submitted: "Submitted",
   reported: "AI report ready",
   published: "On the board",
   planned: "Plan ready",
-  ready_for_dev: "Ready for development",
+  ready_for_dev: "Under Consideration",
   implemented: "Implemented",
   closed: "Closed",
   rejected: "Rejected",

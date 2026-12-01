@@ -33,10 +33,28 @@ const NIGHT_MEMBER_LINKS: NavItem[] = [
   { to: "/support", label: "Support" },
 ];
 
-const ADMIN_LINKS: NavItem[] = [
-  { to: "/admin", label: "Admin" },
+type AdminNavItem = NavItem & { end?: boolean; active?: (pathname: string) => boolean };
+
+const ADMIN_TABS: AdminNavItem[] = [
+  {
+    to: "/admin", label: "Request Queue", end: true,
+    active: (p) => p === "/admin" || p.startsWith("/admin/requests"),
+  },
+  { to: "/admin/invites", label: "Invites" },
   { to: "/admin/licences", label: "Box office" },
+  { to: "/admin/beta", label: "Beta applications" },
+  { to: "/admin/telemetry", label: "Usage telemetry" },
 ];
+
+function ExtIcon() {
+  return (
+    <svg aria-hidden="true" width="14" height="14" viewBox="0 0 14 14" fill="none"
+      stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round">
+      <path d="M6 3H3.5A1.5 1.5 0 0 0 2 4.5v6A1.5 1.5 0 0 0 3.5 12h6A1.5 1.5 0 0 0 11 10.5V8" />
+      <path d="M8.5 2H12v3.5M12 2 6.75 7.25" />
+    </svg>
+  );
+}
 
 export default function Layout() {
   const { session, profile, signOut } = useAuth();
@@ -124,11 +142,34 @@ export default function Layout() {
           {signedIn && isAdmin && (
             <nav aria-label="Admin" className="al-admin-bar">
               <div className="al-admin-bar__inner">
-                {ADMIN_LINKS.map((item) => (
-                  <NavLink key={item.to} to={item.to} end className="al-nav-link">
+                {ADMIN_TABS.map((item) => (
+                  <NavLink
+                    key={item.to}
+                    to={item.to}
+                    end={item.end}
+                    className={({ isActive }) =>
+                      `al-admin-tab${item.active?.(pathname) || (isActive && item.end) ? " al-admin-tab--active" : ""}`
+                    }
+                    aria-current={item.active?.(pathname) ? "page" : undefined}
+                  >
                     {item.label}
                   </NavLink>
                 ))}
+                <span className="al-admin-bar__divider" aria-hidden="true" />
+                <a className="al-admin-bar__ext" href="/cms/" target="_blank" rel="noopener noreferrer">
+                  Manage knowledge base
+                  <ExtIcon />
+                  <span className="sr-only"> (opens in new tab)</span>
+                </a>
+                <a
+                  className="al-admin-bar__ext"
+                  href="https://supabase.com/dashboard/project/dicywovaxxuwnkidinpn/auth/users"
+                  target="_blank" rel="noopener noreferrer"
+                >
+                  Manage users
+                  <ExtIcon />
+                  <span className="sr-only"> (opens in new tab)</span>
+                </a>
               </div>
             </nav>
           )}
