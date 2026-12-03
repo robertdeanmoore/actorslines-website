@@ -192,8 +192,9 @@ export default function BetaPage() {
     <Container size="page" className="al-members">
       <h1 className="al-page-title">Join the Actors Lines beta programme</h1>
       <p className="al-panel-text">
-        The beta is for Android phones only, and places are limited. Every application is read
-        and reviewed.
+        This is the interest list for the Android beta programme. Places are limited and I read every
+        application. I will email you once I have reviewed it. The beta is not open yet, so I cannot
+        say when Google Play access will be ready, and applying does not guarantee a place.
       </p>
       <form onSubmit={submit} noValidate style={{ maxWidth: "48rem" }}>
         {problems.length > 0 && submitCount > 0 && (
