@@ -39,6 +39,17 @@ export default function SupportPage() {
         </ul>
       </section>
 
+      <section className="al-mkt-group" aria-labelledby="al-support-report">
+        <h2 id="al-support-report">Report a problem</h2>
+        <p>
+          Signed-in members can also log a Support request: use the{" "}
+          <Link to="/requests/new">new request form</Link>, choose Support (something is wrong), say
+          what you did just before it happened, and follow it on{" "}
+          <Link to="/requests">My requests</Link>. You can do the same from the app: Settings, then
+          Diagnostics, then Report a problem or suggestion.
+        </p>
+      </section>
+
       <section className="al-mkt-group" aria-labelledby="al-support-feature">
         <h2 id="al-support-feature">Suggest a feature</h2>
         <p>
@@ -55,7 +66,7 @@ export default function SupportPage() {
             compared with other members&apos; suggestions. See our{" "}
             <Link to="/privacy">privacy policy</Link>.
           </li>
-          <li>The form is for ideas. For a fault or an account problem, email us instead.</li>
+          <li>Choose Enhancement for ideas and Support for faults. For an account or sign-in problem, email us instead.</li>
         </ul>
         <p>
           Not signed in? <Link to="/login">Sign in</Link> (accounts are by invitation) or{" "}

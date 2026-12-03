@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import type { CSSProperties } from "react";
 import { Link, useParams } from "react-router-dom";
 import { supabase } from "../../lib/supabase";
 import {
@@ -24,6 +25,17 @@ import { ErrorState, EmptyState, LoadingState } from "../../components/ui/States
 function when(value: string | null): string {
   return value ? new Date(value).toLocaleString() : "—";
 }
+
+const DT_STYLE: CSSProperties = {
+  fontWeight: 700,
+  marginTop: 12,
+  fontSize: "0.8125rem",
+  letterSpacing: "0.04em",
+  textTransform: "uppercase",
+  opacity: 0.8,
+};
+
+const DD_STYLE: CSSProperties = { margin: "2px 0 0 0" };
 
 type DecisionModal = "accept" | "reject" | "withdraw" | "group";
 
@@ -254,28 +266,28 @@ export default function AdminBetaDetailPage() {
 
       <Card as="section" className="mt-6" title="Application" headingLevel={2}>
         <dl className="al-panel-text">
-          <dt>Name</dt>
-          <dd>{row.name}</dd>
-          <dt>Email</dt>
-          <dd>{row.email}</dd>
-          <dt>Google account email</dt>
-          <dd>{row.google_email}</dd>
-          <dt>Town</dt>
-          <dd>{row.town}</dd>
-          <dt>Actor type</dt>
-          <dd>{row.actor_type === "professional" ? "Professional" : "Amateur"}</dd>
-          <dt>Member of a company</dt>
-          <dd>{row.in_company ? "Yes" : "No"}</dd>
+          <dt style={DT_STYLE}>Name</dt>
+          <dd style={DD_STYLE}>{row.name}</dd>
+          <dt style={DT_STYLE}>Email</dt>
+          <dd style={DD_STYLE}>{row.email}</dd>
+          <dt style={DT_STYLE}>Google account email</dt>
+          <dd style={DD_STYLE}>{row.google_email}</dd>
+          <dt style={DT_STYLE}>Town</dt>
+          <dd style={DD_STYLE}>{row.town}</dd>
+          <dt style={DT_STYLE}>Actor type</dt>
+          <dd style={DD_STYLE}>{row.actor_type === "professional" ? "Professional" : "Amateur"}</dd>
+          <dt style={DT_STYLE}>Member of a company</dt>
+          <dd style={DD_STYLE}>{row.in_company ? "Yes" : "No"}</dd>
           {row.in_company && row.company_name && (
             <>
-              <dt>Company</dt>
-              <dd>{row.company_name}</dd>
+              <dt style={DT_STYLE}>Company</dt>
+              <dd style={DD_STYLE}>{row.company_name}</dd>
             </>
           )}
-          <dt>Why they would like to join</dt>
-          <dd style={{ whiteSpace: "pre-wrap" }}>{row.reason}</dd>
-          <dt>Consent</dt>
-          <dd>
+          <dt style={DT_STYLE}>Why they would like to join</dt>
+          <dd style={{ ...DD_STYLE, whiteSpace: "pre-wrap" }}>{row.reason}</dd>
+          <dt style={DT_STYLE}>Consent</dt>
+          <dd style={DD_STYLE}>
             Given {new Date(row.consent_at).toLocaleString()} ({row.consent_version})
           </dd>
         </dl>

@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import { supabase } from "../../lib/supabase";
 import {
   BETA_CAP,
@@ -25,6 +25,7 @@ const STATUS_TONE: Record<BetaStatus, "neutral" | "ok" | "danger" | "warn"> = {
 const FILTERS: (BetaStatus | "all")[] = ["all", "pending", "approved", "rejected", "withdrawn"];
 
 export default function AdminBetaListPage() {
+  const navigate = useNavigate();
   const [rows, setRows] = useState<BetaApplication[]>([]);
   const [filter, setFilter] = useState<BetaStatus | "all">("pending");
   const [search, setSearch] = useState("");
@@ -112,9 +113,9 @@ export default function AdminBetaListPage() {
             </thead>
             <tbody>
               {visible.map((r) => (
-                <tr key={r.id}>
+                <tr key={r.id} onClick={() => navigate(`/admin/beta/${r.id}`)} style={{ cursor: "pointer" }}>
                   <td>
-                    <Link to={`/admin/beta/${r.id}`}>{r.name}</Link>
+                    <Link to={`/admin/beta/${r.id}`} onClick={(e) => e.stopPropagation()}>{r.name}</Link>
                     {r.existing_user && <> <Badge tone="info">Existing account</Badge></>}
                     {r.reapplied && <> <Badge tone="warn">Re-applied</Badge></>}
                   </td>
