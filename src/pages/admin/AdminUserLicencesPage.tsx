@@ -138,7 +138,7 @@ export default function AdminUserLicencesPage() {
             <h1 className="al-page-title">User licences</h1>
             {whoLine && <p className="mt-1 text-sm text-fg-muted">{whoLine}</p>}
           </div>
-          <LinkButton to="/admin/licences" variant="ghost">← Search</LinkButton>
+          <LinkButton to="/admin/licences" variant="ghost">← Box office</LinkButton>
         </div>
 
         <Card as="article">
@@ -248,7 +248,7 @@ export default function AdminUserLicencesPage() {
           <h1 className="text-2xl font-bold text-brand">User licences</h1>
           {whoLine && <p className="mt-1 text-sm text-gray-600">{whoLine}</p>}
         </div>
-        <Link to="/admin/licences" className="text-sm text-brand hover:underline">← Search</Link>
+        <Link to="/admin/licences" className="text-sm text-brand hover:underline">← Box office</Link>
       </div>
 
       <div className={card}>

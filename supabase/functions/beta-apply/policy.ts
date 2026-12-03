@@ -108,7 +108,7 @@ export function applicantReply(name: string): { subject: string; text: string } 
     text: `Hello ${oneLine(firstName(name), 60)},\n\n` +
       `Thank you for applying to test Actors Lines. This is just to say your application has arrived.\n\n` +
       `I read every application myself and will reply once I've reviewed it. I may write to you first if I have a question. Places are limited, so it may take a little while.\n\n` +
-      `You don't need to do anything else for now. Please don't reply to this automatic message; if you need to reach me, write to ${REPLY_TO}.\n\n` +
+      `You don't need to do anything else for now. If you need to reach me, just reply to this email or write to ${REPLY_TO}.\n\n` +
       `We've kept the details you gave only to review your application. You can ask us to delete them at any time by writing to the address above.\n\n` +
       `Rob Moore, You Never Know Productions\n`,
   };

@@ -39,3 +39,11 @@
 - BETA-10: withdraw frees the place and revokes a granted licence through `admin_revoke_licence` under the admin's own JWT. No email is sent.
 - BETA-11: an unaccepted invite older than 14 days is replaced with Resend invite; the old link stops working.
 
+
+## Batch 4 changes (2026-12-03, Robert's test feedback)
+
+- `/beta` is full site width on desktop; the apply form is for signed-out visitors only. A signed-in user sees "You're signed in as <email>. Beta applications are made signed out; sign out to apply with another email." with Sign out and My requests (`betaFormGate` in `src/lib/beta.ts`).
+- The Google Play tick in `/admin/beta/:id` is disabled with "Available after you accept." until the application is Approved (`groupTickState`).
+- All beta emails (beta-apply and beta-decide) are sent with a branded HTML part (logo, brand-colour rule, signature with the website link) plus a text signature, from `email_brand.ts`. beta-apply keeps a byte-identical copy (functions cannot import across directories); `email_brand.test.ts` asserts they match.
+- The application receipt no longer says "do not reply"; the acceptance emails name Settings, Diagnostics, Report a problem or suggestion as well as actorslines.app.
+- Box office (`/admin/licences`) lists the 20 newest users with their current licence by default; search filters. Redemption codes and minting moved to `/admin/codes`; code rows read "N of M uses".

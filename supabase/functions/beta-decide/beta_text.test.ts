@@ -95,3 +95,10 @@ test("google email with replacement patterns is inserted literally", () => {
     assert.ok(!text.includes("{GOOGLE_EMAIL}"));
   }
 });
+test("F11: both acceptance emails point to the in-app report path and actorslines.app", () => {
+  for (const { text } of [acceptanceEmail(acceptance), acceptanceExistingAccountEmail(existing)]) {
+    assert.ok(text.includes("Settings, then Diagnostics"));
+    assert.ok(text.includes("Report a problem or suggestion"));
+    assert.ok(text.includes("actorslines.app after signing in"));
+  }
+});

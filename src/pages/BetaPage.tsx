@@ -4,8 +4,12 @@ import type { TurnstileInstance } from "@marsidev/react-turnstile";
 import { supabase, supabaseConfigured } from "../lib/supabase";
 import {
   BETA_CONSENT_LABEL,
+  betaFormGate,
+  betaSignedInNotice,
   SUPPORT_EMAIL,
 } from "../lib/beta";
+import { useAuth } from "../auth/AuthContext";
+import { LoadingState } from "../components/ui/States";
 import TurnstileWidget, { turnstileConfigured, useNightWidgetSize } from "../components/TurnstileWidget";
 import Button from "../components/ui/Button";
 import Callout from "../components/ui/Callout";
@@ -49,6 +53,7 @@ const INITIAL: FormState = {
 };
 
 export default function BetaPage() {
+  const { session, loading: authLoading, signOut } = useAuth();
   const [form, setForm] = useState<FormState>(INITIAL);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [submitCount, setSubmitCount] = useState(0);
@@ -76,7 +81,7 @@ export default function BetaPage() {
     if (!form.sameGoogleEmail) {
       const google = form.googleEmail.trim();
       if (google.length < 6 || google.length > 254 || !EMAIL_RE.test(google)) {
-        errs.googleEmail = "Enter the Google account email, or tick “Same as my email above”.";
+        errs.googleEmail = "Enter the Google account email, or tick the box to say it is the same as your email above.";
       }
     }
     if (form.town.trim().length === 0) errs.town = "Enter your town or city.";
@@ -140,8 +145,9 @@ export default function BetaPage() {
 
   if (doneStatus) {
     return (
-      <Container size="form" className="al-members">
+      <Container size="page" className="al-members">
         <h1 className="al-page-title">Join the Actors Lines beta programme</h1>
+        <div className="mt-6">
         {doneStatus === "received" ? (
           <Callout tone="success">
             Thank you. Your application has arrived. I will email you once I have reviewed it.
@@ -153,12 +159,37 @@ export default function BetaPage() {
             reach us, write to {SUPPORT_EMAIL}.
           </Callout>
         )}
+        </div>
+      </Container>
+    );
+  }
+
+  if (authLoading) {
+    return (
+      <Container size="page" className="al-members">
+        <LoadingState label="Loading…" />
+      </Container>
+    );
+  }
+
+  const gate = betaFormGate(session?.user.email);
+  if (gate.mode === "signed_in") {
+    return (
+      <Container size="page" className="al-members">
+        <h1 className="al-page-title">Join the Actors Lines beta programme</h1>
+        <div className="mt-6">
+          <Callout tone="note">{betaSignedInNotice(gate.email)}</Callout>
+        </div>
+        <div className="mt-4 flex flex-wrap items-center gap-3">
+          <Button type="button" onClick={() => void signOut()}>Sign out</Button>
+          <Link to="/requests">My requests</Link>
+        </div>
       </Container>
     );
   }
 
   return (
-    <Container size="form" className="al-members">
+    <Container size="page" className="al-members">
       <h1 className="al-page-title">Join the Actors Lines beta programme</h1>
       <p className="al-panel-text">
         The beta is for Android phones only, and places are limited. Every application is read
@@ -195,7 +226,8 @@ export default function BetaPage() {
         <Checkbox
           checked={form.sameGoogleEmail}
           onChange={(e) => set("sameGoogleEmail", e.target.checked)}
-          label="Same as my email above"
+          label="My Google account on my Android phone uses the same email address as above"
+          help="Untick this if you sign in to Google Play with a different email."
         />
         {!form.sameGoogleEmail && (
           <Field
@@ -261,8 +293,18 @@ export default function BetaPage() {
           <Input id="beta-website" name="website" tabIndex={-1} autoComplete="off"
             value={form.website} onChange={(e) => set("website", e.target.value)} />
         </div>
-        <TurnstileWidget ref={turnstileRef} onToken={setCaptchaToken} theme="dark" size={widgetSize} />
-        {formError && <Callout tone="error">{formError}</Callout>}
+        <TurnstileWidget
+          ref={turnstileRef}
+          onToken={setCaptchaToken}
+          theme="dark"
+          size={widgetSize}
+          className="my-6 flex min-h-[65px] justify-start"
+        />
+        {formError && (
+          <div className="my-6">
+            <Callout tone="error">{formError}</Callout>
+          </div>
+        )}
         <Button type="submit" block busy={busy}
           disabledReason={
             turnstileConfigured && !captchaToken ? "Complete the security check to continue." : undefined

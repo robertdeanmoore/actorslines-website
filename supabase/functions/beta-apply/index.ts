@@ -17,6 +17,7 @@ import {
   applicantReply, BETA_CAP, CONSENT_VERSION, notifyEmail, REPLY_TO, SITE_URL, validateApplication,
   withinReapplyWindow,
 } from "./policy.ts";
+import { messageFields } from "./email_brand.ts";
 
 const ALLOWED_ORIGINS = new Set(["https://actorslines.app", "https://www.actorslines.app"]);
 
@@ -57,7 +58,9 @@ async function verifyTurnstile(token: unknown, remoteip?: string): Promise<boole
   }
 }
 
-async function sendEmail(to: string, subject: string, text: string): Promise<boolean> {
+async function sendEmail(
+  to: string, subject: string, text: string, audience: "applicant" | "admin" = "applicant",
+): Promise<boolean> {
   const [fromName, fromEmail] =
     (Deno.env.get("MAIL_FROM") ?? "Actors Lines <hello@actorslines.app>")
       .match(/^(.*) <(.*)>$/)?.slice(1) ?? ["Actors Lines", "hello@actorslines.app"];
@@ -68,8 +71,7 @@ async function sendEmail(to: string, subject: string, text: string): Promise<boo
       sender: { name: fromName, email: fromEmail },
       replyTo: { email: REPLY_TO },
       to: [{ email: to }],
-      subject,
-      textContent: text,
+      ...messageFields({ subject, text }, audience),
     }),
   });
   if (!resp.ok) {
@@ -175,7 +177,7 @@ Deno.serve(async (req) => {
     const notifyTo = Deno.env.get("REQUEST_NOTIFY_EMAIL");
     if (notifyTo) {
       const note = notifyEmail(app, created.id, used ?? 0);
-      sends.push(sendEmail(notifyTo, note.subject, note.text).catch(() => console.error("[beta-apply] notify email threw")));
+      sends.push(sendEmail(notifyTo, note.subject, note.text, "admin").catch(() => console.error("[beta-apply] notify email threw")));
     } else {
       console.error("[beta-apply] REQUEST_NOTIFY_EMAIL not configured; skipping notification");
     }

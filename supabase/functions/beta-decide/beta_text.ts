@@ -18,7 +18,7 @@ function oneLine(s: string, max = 100): string {
 }
 
 export const SIGN_OFF = "Rob Moore, You Never Know Productions";
-export const IN_APP_REPORT_FORM_AVAILABLE = false; // WIP #269 D7: in-app form ships in the first app update
+export const IN_APP_REPORT_FORM_AVAILABLE = true; // WIP #269 D7 / F11 (Robert 2026-12-03): in-app form has shipped to the TEST build
 
 export type Email = { subject: string; text: string };
 

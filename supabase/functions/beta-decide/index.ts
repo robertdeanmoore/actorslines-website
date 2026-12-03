@@ -25,6 +25,7 @@ import {
   acceptOutcome, acceptStep, classifyAccount, formatExpiry, inviteLink, parseRequest, UNCONFIRMED_ACCOUNT_MESSAGE,
   type AccountState,
 } from "./decide_policy.ts";
+import { brandEmail } from "./email_brand.ts";
 
 const ALLOWED_ORIGINS = new Set(["https://actorslines.app", "https://www.actorslines.app"]);
 
@@ -41,6 +42,7 @@ async function sendEmail(to: string, email: Email): Promise<boolean> {
   const [fromName, fromEmail] =
     (Deno.env.get("MAIL_FROM") ?? "Actors Lines <hello@actorslines.app>")
       .match(/^(.*) <(.*)>$/)?.slice(1) ?? ["Actors Lines", "hello@actorslines.app"];
+  const branded = brandEmail(email);
   try {
     const resp = await fetch("https://api.brevo.com/v3/smtp/email", {
       method: "POST",
@@ -49,8 +51,9 @@ async function sendEmail(to: string, email: Email): Promise<boolean> {
         sender: { name: fromName, email: fromEmail },
         replyTo: { email: REPLY_TO },
         to: [{ email: to }],
-        subject: email.subject,
-        textContent: email.text,
+        subject: branded.subject,
+        textContent: branded.text,
+        htmlContent: branded.html,
       }),
     });
     // Status only: the provider's response body can echo the recipient address.
