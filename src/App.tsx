@@ -23,6 +23,7 @@ import AdminRequestPage from "./pages/admin/AdminRequestPage";
 import AdminInvitesPage from "./pages/admin/AdminInvitesPage";
 import AdminLicencesPage from "./pages/admin/AdminLicencesPage";
 import AdminUserLicencesPage from "./pages/admin/AdminUserLicencesPage";
+import AdminCodesPage from "./pages/admin/AdminCodesPage";
 import TelemetryPage from "./pages/admin/TelemetryPage";
 import AdminBetaListPage from "./pages/admin/AdminBetaListPage";
 import AdminBetaDetailPage from "./pages/admin/AdminBetaDetailPage";
@@ -81,6 +82,7 @@ export default function App() {
             <Route path="/admin/invites" element={<AdminInvitesPage />} />
             <Route path="/admin/licences" element={<AdminLicencesPage />} />
             <Route path="/admin/licences/:userId" element={<AdminUserLicencesPage />} />
+            <Route path="/admin/codes" element={<AdminCodesPage />} />
             <Route path="/admin/telemetry" element={<TelemetryPage />} />
             <Route path="/admin/beta" element={<AdminBetaListPage />} />
             <Route path="/admin/beta/:id" element={<AdminBetaDetailPage />} />

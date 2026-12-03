@@ -75,6 +75,7 @@ export const KNOWN_ROUTES: readonly string[] = [
   "/admin/invites",
   "/admin/licences",
   "/admin/licences/:userId",
+  "/admin/codes",
   "/admin/telemetry",
   "/admin/beta",
   "/admin/beta/:id",

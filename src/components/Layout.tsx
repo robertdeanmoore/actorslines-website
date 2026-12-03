@@ -41,7 +41,8 @@ const ADMIN_TABS: AdminNavItem[] = [
     active: (p) => p === "/admin" || p.startsWith("/admin/requests"),
   },
   { to: "/admin/invites", label: "Invites" },
-  { to: "/admin/licences", label: "Box office" },
+  { to: "/admin/licences", label: "Box office", active: (p) => p.startsWith("/admin/licences") },
+  { to: "/admin/codes", label: "Redemption codes" },
   { to: "/admin/beta", label: "Beta applications" },
   { to: "/admin/telemetry", label: "Usage telemetry" },
 ];
