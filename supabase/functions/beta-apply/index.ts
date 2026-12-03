@@ -17,6 +17,7 @@ import {
   applicantReply, BETA_CAP, CONSENT_VERSION, notifyEmail, REPLY_TO, SITE_URL, validateApplication,
   withinReapplyWindow,
 } from "./policy.ts";
+import { brandEmail } from "./email_brand.ts";
 
 const ALLOWED_ORIGINS = new Set(["https://actorslines.app", "https://www.actorslines.app"]);
 
@@ -61,6 +62,7 @@ async function sendEmail(to: string, subject: string, text: string): Promise<boo
   const [fromName, fromEmail] =
     (Deno.env.get("MAIL_FROM") ?? "Actors Lines <hello@actorslines.app>")
       .match(/^(.*) <(.*)>$/)?.slice(1) ?? ["Actors Lines", "hello@actorslines.app"];
+  const branded = brandEmail({ subject, text });
   const resp = await fetch("https://api.brevo.com/v3/smtp/email", {
     method: "POST",
     headers: { "api-key": Deno.env.get("BREVO_API_KEY") ?? "", "Content-Type": "application/json" },
@@ -68,8 +70,9 @@ async function sendEmail(to: string, subject: string, text: string): Promise<boo
       sender: { name: fromName, email: fromEmail },
       replyTo: { email: REPLY_TO },
       to: [{ email: to }],
-      subject,
-      textContent: text,
+      subject: branded.subject,
+      textContent: branded.text,
+      htmlContent: branded.html,
     }),
   });
   if (!resp.ok) {
