@@ -16,7 +16,7 @@ const kbSlugs = readdirSync(new URL("../src/content/kb/", import.meta.url))
   .map((f) => f.replace(/\.md$/, ""))
   .sort();
 
-const PUBLIC_PAGES = ["/", "/features", "/faq", "/support", "/tutorials", "/kb", "/privacy", "/delete-account", "/terms"];
+const PUBLIC_PAGES = ["/", "/features", "/faq", "/support", "/tutorials", "/kb", "/privacy", "/delete-account", "/terms", "/beta"];
 const FILES = { "/robots.txt": "text/plain", "/sitemap.xml": "application/xml", "/llms.txt": "text/plain" } as const;
 
 function env(files: Record<string, string>) {
@@ -56,6 +56,7 @@ test("robots.txt: allows the site, blocks account and token routes, points at th
     assert.match(robots, new RegExp(`^Disallow: ${p}$`, "m"), p);
   }
   assert.match(robots, /^Sitemap: https:\/\/actorslines\.app\/sitemap\.xml$/m);
+  assert.doesNotMatch(robots, /^Disallow: \/beta/m);
 });
 
 test("sitemap.xml lists exactly the public pages and every KB article, canonical form", () => {

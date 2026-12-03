@@ -150,7 +150,7 @@ export default function BetaPage() {
         <div className="mt-6">
         {doneStatus === "received" ? (
           <Callout tone="success">
-            Thank you. Your application has arrived. I will email you once I have reviewed it.
+            Thank you. Your application has arrived. The beta is not open yet. I will review applications and email you when places open.
             If you do not see the confirmation, check your spam folder.
           </Callout>
         ) : (
@@ -192,8 +192,8 @@ export default function BetaPage() {
     <Container size="page" className="al-members">
       <h1 className="al-page-title">Join the Actors Lines beta programme</h1>
       <p className="al-panel-text">
-        The beta is for Android phones only, and places are limited. Every application is read
-        and reviewed.
+        This is the interest list for the Android beta programme. Places are limited and applying does not
+        guarantee a place. The beta is not open yet. I will review applications and email you when places open. I cannot say yet when Google Play access will be ready.
       </p>
       <form onSubmit={submit} noValidate>
         {problems.length > 0 && submitCount > 0 && (

@@ -28,9 +28,9 @@ export default function FaqPage() {
           </AccordionItem>
           <AccordionItem summary="How do I get the app?">
             <p>
-              Actors Lines is not on Google Play yet. Email{" "}
-              <a href={"mailto:" + SUPPORT_EMAIL}>{SUPPORT_EMAIL}</a> and ask to be told when it is
-              ready.
+              Actors Lines is not on Google Play yet. You can{" "}
+              <Link to="/beta">apply to join the Android beta programme</Link>. The beta is not open
+              yet. I will review applications and email you when places open.
             </p>
           </AccordionItem>
           <AccordionItem summary="How do I get an account?">

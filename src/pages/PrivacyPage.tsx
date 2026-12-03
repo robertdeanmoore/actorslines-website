@@ -117,6 +117,14 @@ export default function PrivacyPage() {
           ],
           [
             <>
+              <strong>Beta application:</strong> name, reason, email, Google account email, town, actor type, company
+              membership and name, and the date and time you agreed to this notice
+            </>,
+            "To review your application, write to you about it and, if accepted, add you to the Google Play testers list",
+            "Consent",
+          ],
+          [
+            <>
               <strong>Emails you send us</strong> to hello@actorslines.app, including asking for an invitation, asking
               to be told when the Android app is on Google Play, or asking us to change the iPhone notify list. They
               pass through Cloudflare (which forwards them) and arrive in a Gmail mailbox run by Google; we reply using
@@ -172,7 +180,8 @@ export default function PrivacyPage() {
 
       <h2 className="mt-6 font-semibold">What the Actors Lines app sends</h2>
       <p className={P}>
-        Your scripts are stored on your phone, not uploaded to us. The same goes for your recordings and notes. The
+        Your scripts are stored on your phone, not uploaded to us. The same goes for your recordings and notes, unless you choose to send us a report with an attachment (see the table
+        above and the beta section). The
         only script text that ever leaves the app to us is a recognition report you choose to send (see the table
         above); if you optionally connect your own OpenRouter account for Script Analysis, only the selected script
         context is sent directly from your phone to OpenRouter (never to us). (The separate Learn Lines page on the
@@ -187,10 +196,11 @@ export default function PrivacyPage() {
         </li>
         <li>download voice and speech models from public GitHub releases when you ask (only the download request is sent);</li>
         <li>
-          use your phone&apos;s speech recogniser to score your lines. The app asks for the microphone permission for
-          this. Depending on your phone, your speech may be
-          processed by the recogniser&apos;s provider (for example Google) rather than on the phone. We do not receive
-          it;
+          use your phone&apos;s own speech service to score your lines: usually the default Android recogniser, which
+          may send your speech to its provider (for example Google) to be processed online, or an optional offline
+          speech model you can download. We ask the phone&apos;s service to work offline where it can, but that is a
+          request, not a guarantee. The app asks for the microphone permission for this. How the phone&apos;s service
+          handles your audio is governed by its provider, not by us. We do not receive it;
         </li>
         <li>
           <strong>Script Analysis (optional, Bring Your Own Key via OpenRouter):</strong> if you choose to connect
@@ -229,6 +239,34 @@ export default function PrivacyPage() {
         a restore or transfer you sign in and reconnect OpenRouter again, and your recordings are not restored from
         Google backup. If you move to a new phone using Android&apos;s phone-to-phone transfer, recordings may be
         copied across.
+      </p>
+
+      <h2 id="beta" className="mt-6 font-semibold">The Actors Lines beta programme</h2>
+      {/* BETA-RETENTION-GOLIVE-GATE: the 12-month and approved-without-account retention lines here and in "How long we keep it"
+          are true only once the G1 retention migration is applied and the purge function deployed (WIP #269, Holly M1/M2). */}
+      <p className={P}>
+        If you apply to join the beta programme, I ask for your name, why you would like to join, your email address,
+        the Google account email on your Android phone, your town or city, whether you are a professional or amateur
+        actor, whether you belong to a company (and its name if you do), and I record the date and time you agreed to
+        this notice. I use these details to read and decide on your application and to write to you about it. The
+        Android beta is not open yet. Applying is how you tell me you are interested, and it does not guarantee you a
+        place: places are limited and I may say no.
+      </p>
+      <p className={P}>
+        I and anyone I authorise as an admin can read your application in my admin area. Your details are held for me by
+        the services that run Actors Lines (Supabase for the database, Brevo to send you email, and Cloudflare for the
+        website and the security check on the form), as set out in &ldquo;Who else handles your information&rdquo;. I
+        use the Google account email for one thing only: if I accept you, I add it to the list of testers on Google Play
+        so that your phone can install the beta. Google then handles that email under its own terms.
+      </p>
+      <p className={P}>
+        <strong>How long I keep it.</strong> If I reject your application, I delete your details 6 months after I decide.
+        If your application is pending or you withdraw it, I delete it 12 months after it last changed (usually the
+        day you applied or withdrew). If I accept you, I keep your application until you delete your account; if you
+        never accept my invitation, I delete it 12 months after I accepted you. You can ask me to delete your application at
+        any time by emailing <a href="mailto:hello@actorslines.app">hello@actorslines.app</a>, and I will do it. My lawful
+        basis is your consent, which you can withdraw in the same way. If you send a bug report with a screenshot or
+        recording from the app during the beta, I delete the attachment about 90 days after I close the report.
       </p>
 
       <h2 className="mt-6 font-semibold">Who else handles your information (processors)</h2>
@@ -354,6 +392,12 @@ export default function PrivacyPage() {
         <li>
           <strong>Invitations:</strong> until used or expired, then removed within 90 days. Deleting your account does
           not remove an invitation record sooner.
+        </li>
+        <li>
+          <strong>Beta applications:</strong> rejected, deleted 6 months after I decide; pending or withdrawn, deleted 12
+          months after the application last changed; accepted, kept until you delete your account, or deleted 12 months
+          after acceptance if you never accept my invitation. Attachments to beta bug reports are deleted about 90 days after I
+          close the report. See &ldquo;The Actors Lines beta programme&rdquo; above.
         </li>
         <li>
           <strong>Emails to us:</strong> while we help you, then deleted within 12 months. Invitation requests we do not
