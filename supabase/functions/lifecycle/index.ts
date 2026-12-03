@@ -73,7 +73,7 @@ Deno.serve(async (req) => {
     notifyPurged: 0, notifyPurgeErrors: 0,
     trialMaintenance: null as unknown,
     usagePurged: { telemetry_events: 0, recognition_reports: 0, request_messages: 0, trusted_devices: 0, invites: 0 }, usagePurgeErrors: 0,
-    betaPurged: { rejected_applications: 0, attachments: 0 }, attachmentFilesRemoved: 0, betaPurgeErrors: 0,
+    betaPurged: { rejected_applications: 0, pending_applications: 0, withdrawn_applications: 0, approved_no_account_applications: 0, attachments: 0 }, attachmentFilesRemoved: 0, betaPurgeErrors: 0,
   };
 
   // Box Office: comp_rolling licences are rolling, not perpetual (golden principle #1, rules.md)
@@ -187,7 +187,7 @@ Deno.serve(async (req) => {
   }
 
   // Beta programme retention (WIP #269 P5.2, migration 0042): rejected applications 6 months after
-  // the decision, attachments 90 days after the request closes. Their database rows go first (a trigger
+  // the decision, pending, withdrawn and approved-without-account applications 12 months after the last status change (migration 0046), attachments 90 days after the request closes. Their database rows go first (a trigger
   // queues each storage path), then the queued files are removed through the Storage API. Counts only.
   const beta = await runBetaPurge((name, args) => admin.rpc(name, args), new Date(now), false);
   summary.betaPurged = beta.totals;

@@ -51,17 +51,35 @@ export async function runUsagePurge(
   return { totals, passes, errorCode: null };
 }
 
-// ── Beta programme and attachment retention (WIP #269 P5.2; SQL in migration 0042) ──────────────
-// Rejected beta applications: personal data deleted 6 months after the decision. Request
-// attachments (screenshot, audio): deleted 90 days after the request closes. The database function
-// also enforces both floors, so a wrong cutoff from here can never purge early.
+// ── Beta programme and attachment retention (WIP #269 P5.2; SQL in migrations 0042 and 0046) ────
+// Rejected beta applications: personal data deleted 6 months after the decision. Pending and withdrawn
+// applications, and approved ones whose applicant never created an account: 12 months after the last
+// status change (ADR-0184). Request attachments (screenshot, audio): deleted 90 days after the request
+// closes. The database function also enforces all three floors, so a wrong cutoff from here can never purge early.
 
 export const REJECTED_RETENTION_MONTHS = 6;
+export const INACTIVE_RETENTION_MONTHS = 12;
 export const ATTACHMENT_RETENTION_DAYS = 90;
 export const BETA_PURGE_BATCH = 1000;
 export const ATTACHMENT_DRAIN_BATCH = 500;
 
-export type BetaPurgeCounts = { rejected_applications: number; attachments: number };
+export type BetaPurgeCounts = {
+  rejected_applications: number;
+  pending_applications: number;
+  withdrawn_applications: number;
+  approved_no_account_applications: number;
+  attachments: number;
+};
+
+const BETA_COUNT_KEYS = [
+  "rejected_applications", "pending_applications", "withdrawn_applications",
+  "approved_no_account_applications", "attachments",
+] as const;
+
+const zeroBetaCounts = (): BetaPurgeCounts => ({
+  rejected_applications: 0, pending_applications: 0, withdrawn_applications: 0,
+  approved_no_account_applications: 0, attachments: 0,
+});
 
 /** Calendar-month subtraction in UTC that clamps the day (31 Aug minus 6 months is 28 or 29 Feb). */
 export function subtractMonthsUtc(from: Date, months: number): Date {
@@ -75,9 +93,10 @@ export function subtractMonthsUtc(from: Date, months: number): Date {
   ));
 }
 
-export function betaRetentionCutoffs(now: Date): { rejectedBefore: string; attachmentsClosedBefore: string } {
+export function betaRetentionCutoffs(now: Date): { rejectedBefore: string; inactiveBefore: string; attachmentsClosedBefore: string } {
   return {
     rejectedBefore: subtractMonthsUtc(now, REJECTED_RETENTION_MONTHS).toISOString(),
+    inactiveBefore: subtractMonthsUtc(now, INACTIVE_RETENTION_MONTHS).toISOString(),
     attachmentsClosedBefore: new Date(now.getTime() - ATTACHMENT_RETENTION_DAYS * 24 * 60 * 60 * 1000).toISOString(),
   };
 }
@@ -91,21 +110,24 @@ export async function runBetaPurge(
   maxPasses = PURGE_MAX_PASSES,
 ): Promise<{ totals: BetaPurgeCounts; passes: number; dryRun: boolean; errorCode: string | null }> {
   const cutoffs = betaRetentionCutoffs(now);
-  const totals: BetaPurgeCounts = { rejected_applications: 0, attachments: 0 };
+  const totals = zeroBetaCounts();
   let passes = 0;
   while (passes < (dryRun ? 1 : maxPasses)) {
     const { data, error } = await rpc("purge_beta_data", {
       p_rejected_before: cutoffs.rejectedBefore,
       p_attachments_closed_before: cutoffs.attachmentsClosedBefore,
+      p_inactive_before: cutoffs.inactiveBefore,
       p_dry_run: dryRun,
       p_batch: batch,
     });
     passes++;
     if (error) return { totals, passes, dryRun, errorCode: error.code ?? "unknown" };
     const r = (data ?? {}) as Record<string, unknown>;
-    const got = { rejected_applications: asCount(r.rejected_applications), attachments: asCount(r.attachments) };
-    totals.rejected_applications += got.rejected_applications;
-    totals.attachments += got.attachments;
+    const got = zeroBetaCounts();
+    for (const k of BETA_COUNT_KEYS) {
+      got[k] = asCount(r[k]);
+      totals[k] += got[k];
+    }
     if (dryRun || !Object.values(got).some((n) => n >= batch)) break;
   }
   return { totals, passes, dryRun, errorCode: null };
