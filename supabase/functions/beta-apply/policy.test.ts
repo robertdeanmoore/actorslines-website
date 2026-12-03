@@ -88,3 +88,10 @@ test("applicant reply says beta, never trial, and gives the shared inbox", () =>
   assert.match(m.text, /hello@actorslines\.app/);
   assert.doesNotMatch(m.text + m.subject, /trial/i);
 });
+
+test("F5: applicant receipt email invites a reply and no longer says do not reply", () => {
+  const { text } = applicantReply("Ada Lovelace");
+  assert.doesNotMatch(text, /don't reply|do not reply|automatic message/i);
+  assert.match(text, /reply to this email/i);
+  assert.ok(text.includes("hello@actorslines.app"));
+});
