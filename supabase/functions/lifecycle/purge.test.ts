@@ -229,6 +229,8 @@ test("0046 trigger restarts the clock on any status change (so a reopen is not p
   assert.match(code, /else\s+new\.status_changed_at := old\.status_changed_at/);
   assert.match(code, /before insert or update on public\.beta_applications/);
   assert.match(code, /coalesce\(decided_at, created_at\)/);
+  assert.match(code, /tg_op = 'INSERT' then\s+new\.status_changed_at := now\(\);/, "insert ignores any caller-supplied value");
+  assert.doesNotMatch(code, /coalesce\(new\.status_changed_at/);
 });
 
 test("0046 drops the old 4-argument purge function and checks every overload is service_role only", () => {

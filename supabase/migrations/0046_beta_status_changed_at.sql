@@ -31,7 +31,7 @@ alter table public.beta_applications
   alter column status_changed_at set not null;
 
 -- 4. Trigger function: status_changed_at is owned by the database, not by any writer.
---    On INSERT it defaults to now unless the caller supplied a value; on UPDATE it moves only
+--    On INSERT it is always now(), whatever the caller supplied; on UPDATE it moves only
 --    when the status itself changes, and is otherwise forced back to the old value. That means
 --    no path — including a client — can move the retention clock without changing the status.
 create or replace function public.beta_applications_touch_status()
@@ -41,7 +41,7 @@ set search_path = ''
 as $$
 begin
   if tg_op = 'INSERT' then
-    new.status_changed_at := coalesce(new.status_changed_at, now());
+    new.status_changed_at := now();
   else
     if new.status is distinct from old.status then
       new.status_changed_at := now();
