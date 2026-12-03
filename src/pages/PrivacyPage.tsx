@@ -259,9 +259,9 @@ export default function PrivacyPage() {
       </p>
       <p className={P}>
         <strong>How long I keep it.</strong> If I reject your application, I delete your details 6 months after I decide.
-        If your application is pending or you withdraw it, I delete it 12 months after it last changed (the day you
-        applied, or the day you withdrew). If I accept you, I keep your application until you delete your account; if you
-        never create an account, I delete it 12 months after I accepted you. You can ask me to delete your application at
+        If your application is pending or you withdraw it, I delete it 12 months after it last changed (usually the
+        day you applied or withdrew). If I accept you, I keep your application until you delete your account; if you
+        never accept my invitation, I delete it 12 months after I accepted you. You can ask me to delete your application at
         any time by emailing <a href="mailto:hello@actorslines.app">hello@actorslines.app</a>, and I will do it. My lawful
         basis is your consent, which you can withdraw in the same way. If you send a bug report with a screenshot or
         recording from the app during the beta, I delete the attachment about 90 days after I close the report.
@@ -394,7 +394,7 @@ export default function PrivacyPage() {
         <li>
           <strong>Beta applications:</strong> rejected, deleted 6 months after I decide; pending or withdrawn, deleted 12
           months after the application last changed; accepted, kept until you delete your account, or deleted 12 months
-          after acceptance if you never create one. Attachments to beta bug reports are deleted about 90 days after I
+          after acceptance if you never accept my invitation. Attachments to beta bug reports are deleted about 90 days after I
           close the report. See &ldquo;The Actors Lines beta programme&rdquo; above.
         </li>
         <li>
