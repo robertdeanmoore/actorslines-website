@@ -134,7 +134,7 @@ export default function LandingPage() {
             </h2>
             {!session && (
               <p className="al-panel-text" style={{ margin: "0.75rem auto 0" }}>
-                Actors Lines is not on Google Play yet. You can apply for the Android beta programme. Places are limited, I read every application, and I will email you once I have reviewed it.
+                Actors Lines is not on Google Play yet. You can apply for the Android beta programme. The beta is not open yet. I will review applications and email you when places open.
               </p>
             )}
             <div className="al-cta-band__actions">

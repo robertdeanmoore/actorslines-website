@@ -119,7 +119,7 @@ export default function FeaturesPage() {
         <Card as="section" tone="marketing" headingLevel={2} title="Want to try it?">
           <p>
             Actors Lines is not on Google Play yet. You can apply to join the Android beta programme.
-            Places are limited and applying does not guarantee one.
+            The beta is not open yet. I will review applications and email you when places open. Places are limited and applying does not guarantee one.
           </p>
           <LinkButton to="/beta">Apply to join the beta</LinkButton>
         </Card>
