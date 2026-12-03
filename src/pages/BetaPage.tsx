@@ -195,7 +195,7 @@ export default function BetaPage() {
         This is the interest list for the Android beta programme. Places are limited and applying does not
         guarantee a place. The beta is not open yet. I will review applications and email you when places open. I cannot say yet when Google Play access will be ready.
       </p>
-      <form onSubmit={submit} noValidate style={{ maxWidth: "48rem" }}>
+      <form onSubmit={submit} noValidate>
         {problems.length > 0 && submitCount > 0 && (
           <ErrorSummary problems={problems} submitCount={submitCount} />
         )}
