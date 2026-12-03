@@ -180,7 +180,8 @@ export default function PrivacyPage() {
 
       <h2 className="mt-6 font-semibold">What the Actors Lines app sends</h2>
       <p className={P}>
-        Your scripts are stored on your phone, not uploaded to us. The same goes for your recordings and notes. The
+        Your scripts are stored on your phone, not uploaded to us. The same goes for your recordings and notes, unless you choose to send us a report with an attachment (see the table
+        above and the beta section). The
         only script text that ever leaves the app to us is a recognition report you choose to send (see the table
         above); if you optionally connect your own OpenRouter account for Script Analysis, only the selected script
         context is sent directly from your phone to OpenRouter (never to us). (The separate Learn Lines page on the
@@ -195,10 +196,11 @@ export default function PrivacyPage() {
         </li>
         <li>download voice and speech models from public GitHub releases when you ask (only the download request is sent);</li>
         <li>
-          use your phone&apos;s speech recogniser to score your lines. The app asks for the microphone permission for
-          this. Depending on your phone, your speech may be
-          processed by the recogniser&apos;s provider (for example Google) rather than on the phone. We do not receive
-          it;
+          use your phone&apos;s own speech service to score your lines: usually the default Android recogniser, which
+          may send your speech to its provider (for example Google) to be processed online, or an optional offline
+          speech model you can download. We ask the phone&apos;s service to work offline where it can, but that is a
+          request, not a guarantee. The app asks for the microphone permission for this. How the phone&apos;s service
+          handles your audio is governed by its provider, not by us. We do not receive it;
         </li>
         <li>
           <strong>Script Analysis (optional, Bring Your Own Key via OpenRouter):</strong> if you choose to connect
