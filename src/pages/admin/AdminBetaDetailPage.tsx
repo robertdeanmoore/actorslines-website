@@ -4,6 +4,7 @@ import { supabase } from "../../lib/supabase";
 import {
   BETA_CAP,
   BETA_STATUS_LABELS,
+  groupTickState,
   isGmailDomain,
   placesLeft,
   type BetaApplication,
@@ -197,6 +198,7 @@ export default function AdminBetaDetailPage() {
   const googleEmailWarning = !isGmailDomain(row.google_email);
   const placesLeftNow = placesLeft(approvedCount ?? 0);
   const rejection = rejectionEmail({ name: row.name });
+  const groupTick = groupTickState(row.status);
 
   return (
     <Container size="detail" className="al-members">
@@ -366,7 +368,8 @@ export default function AdminBetaDetailPage() {
         <div className="mt-4">
           <Checkbox
             checked={groupAdded}
-            disabled={row.status !== "approved"}
+            disabled={groupTick.disabled}
+            help={groupTick.reason}
             onChange={(e) => onGroupChange(e.target.checked)}
             label="Added to the Google Group"
           />

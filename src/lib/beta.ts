@@ -55,3 +55,28 @@ export function isGmailDomain(email: string): boolean {
 export function placesLeft(approved: number): number {
   return Math.max(BETA_CAP - approved, 0);
 }
+
+/**
+ * F16 (Robert 2026-12-03): the public apply form is for signed-out visitors only. A signed-in user sees
+ * a notice instead (sign out to apply with another email). Signed-out behaviour is unchanged.
+ */
+export type BetaFormGate = { mode: "form" } | { mode: "signed_in"; email: string };
+
+export function betaFormGate(signedInEmail: string | null | undefined): BetaFormGate {
+  const email = signedInEmail?.trim();
+  return email ? { mode: "signed_in", email } : { mode: "form" };
+}
+
+export function betaSignedInNotice(email: string): string {
+  return `You're signed in as ${email}. Beta applications are made signed out; sign out to apply with another email.`;
+}
+
+/**
+ * F9: the "Added to the Google Group" tick (which emails the Play opt-in link) only works once an
+ * application is approved. Before that it is shown disabled with the reason.
+ */
+export function groupTickState(status: BetaStatus): { disabled: boolean; reason: string | undefined } {
+  return status === "approved"
+    ? { disabled: false, reason: undefined }
+    : { disabled: true, reason: "Available after you accept." };
+}
