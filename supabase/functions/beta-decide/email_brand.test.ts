@@ -1,7 +1,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { BRAND_COLOUR, BRAND_LOGO_URL, brandEmail, TEXT_SIGNATURE } from "./email_brand.ts";
+import { BRAND_COLOUR, BRAND_LOGO_URL, brandEmail, escapeHtml, messageFields, TEXT_SIGNATURE } from "./email_brand.ts";
+import { notifyEmail } from "../beta-apply/policy.ts";
 import { acceptanceEmail } from "./beta_text.ts";
 
 const sample = {
@@ -43,4 +44,23 @@ test("beta-apply keeps a byte-identical copy of the brand wrapper", () => {
   const here = readFileSync(new URL("./email_brand.ts", import.meta.url), "utf8");
   const other = readFileSync(new URL("../beta-apply/email_brand.ts", import.meta.url), "utf8");
   assert.equal(other, here);
+});
+test("C1: admin notify email is text only; a planted URL stays plain text and no anchor exists", () => {
+  const note = notifyEmail({
+    name: "Eve", reason: "Visit http://evil.example/x now please, thank you", email: "eve@example.com",
+    google_email: "eve@example.com", town: "http://evil.example/t", actor_type: "amateur",
+    in_company: true, company_name: "http://evil.example/c",
+  }, 7, 1);
+  const f = messageFields({ subject: note.subject, text: note.text }, "admin");
+  assert.equal(f.htmlContent, undefined);
+  assert.ok(!/<a\s/i.test(JSON.stringify(f)));
+  assert.ok(f.textContent.includes("http://evil.example/x"));
+  assert.equal(f.textContent, note.text);
+});
+test("C1: applicant-facing mail still gets the branded html with links", () => {
+  const f = messageFields({ subject: "s", text: "Open https://actorslines.app/invite/a" }, "applicant");
+  assert.ok(f.htmlContent?.includes('<a href="https://actorslines.app/invite/a"'));
+});
+test("escapeHtml escapes the apostrophe", () => {
+  assert.equal(escapeHtml("it's"), "it&#39;s");
 });

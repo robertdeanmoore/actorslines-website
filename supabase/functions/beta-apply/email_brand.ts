@@ -23,7 +23,8 @@ export function escapeHtml(s: string): string {
     .replaceAll("&", "&amp;")
     .replaceAll("<", "&lt;")
     .replaceAll(">", "&gt;")
-    .replaceAll('"', "&quot;");
+    .replaceAll('"', "&quot;")
+    .replaceAll("'", "&#39;");
 }
 
 /** Turns bare http(s) URLs in already-escaped text into links, leaving trailing punctuation outside. */
@@ -59,4 +60,17 @@ ${paragraphs(email.text)}
 </td></tr></table>
 </body></html>`;
   return { subject: email.subject, text: email.text.replace(/\s+$/, "\n") + TEXT_SIGNATURE, html };
+}
+
+/**
+ * Mail body fields for the provider. `audience: "applicant"` gets the branded HTML part. `"admin"` mail
+ * (it carries applicant free text) is text only, so a planted URL never becomes a link (Holly C1).
+ */
+export function messageFields(
+  email: PlainEmail,
+  audience: "applicant" | "admin",
+): { subject: string; textContent: string; htmlContent?: string } {
+  if (audience === "admin") return { subject: email.subject, textContent: email.text };
+  const b = brandEmail(email);
+  return { subject: b.subject, textContent: b.text, htmlContent: b.html };
 }
