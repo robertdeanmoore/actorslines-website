@@ -195,7 +195,7 @@ export default function BetaPage() {
         The beta is for Android phones only, and places are limited. Every application is read
         and reviewed.
       </p>
-      <form onSubmit={submit} noValidate style={{ maxWidth: "48rem" }}>
+      <form onSubmit={submit} noValidate>
         {problems.length > 0 && submitCount > 0 && (
           <ErrorSummary problems={problems} submitCount={submitCount} />
         )}

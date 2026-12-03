@@ -24,3 +24,12 @@ test("F9: group tick is enabled only when approved, otherwise disabled with the 
     assert.match(st.reason ?? "", /after you accept/i);
   }
 });
+
+import { readFileSync } from "node:fs";
+
+test("F3: the /beta form has no desktop max-width cap (phone is narrow by viewport, desktop uses the page width)", () => {
+  const src = readFileSync(new URL("../pages/BetaPage.tsx", import.meta.url), "utf8");
+  const form = src.match(/<form\b[^>]*>/)?.[0] ?? "";
+  assert.ok(form.includes("onSubmit"), "found the apply form tag");
+  assert.doesNotMatch(form, /maxWidth|max-width|max-w-/, "form tag must not cap its width");
+});
