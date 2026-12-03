@@ -47,3 +47,11 @@
 - All beta emails (beta-apply and beta-decide) are sent with a branded HTML part (logo, brand-colour rule, signature with the website link) plus a text signature, from `email_brand.ts`. beta-apply keeps a byte-identical copy (functions cannot import across directories); `email_brand.test.ts` asserts they match.
 - The application receipt no longer says "do not reply"; the acceptance emails name Settings, Diagnostics, Report a problem or suggestion as well as actorslines.app.
 - Box office (`/admin/licences`) lists the 20 newest users with their current licence by default; search filters. Redemption codes and minting moved to `/admin/codes`; code rows read "N of M uses".
+
+## Retention (G1, WIP #269, Robert's decision, ADR-0184; migrations 0042 and 0046, NOT applied)
+
+- BETA-12: rejected applications are deleted 6 months after the decision (`decided_at`). Pending and withdrawn applications are deleted 12 months after the last status change (`status_changed_at`). Approved applications whose applicant never created an account (`user_id` null) are deleted 12 months after approval. Approved applications with an account are kept until the account is deleted (foreign key cascade). Attachments on bug reports are deleted 90 days after the request closes.
+- BETA-13: `status_changed_at` is set by a database trigger (`beta_applications_touch_status`): it moves only when `status` changes, including a reopen back to Pending, and no client or edge path can move it otherwise. Existing rows were backfilled from `coalesce(decided_at, created_at)`.
+- BETA-14: `purge_beta_data` clamps every cutoff in SQL (`least(..., now() - interval '6 months' | '12 months' | '90 days')`), so a wrong cutoff from the lifecycle function can never purge early. Only `service_role` can execute it; the migration fails if more than one signature exists or any is open to `anon` or `authenticated`. The dry run (`lifecycle?dry_run=1`) returns separate counts for each class.
+- The Privacy page beta section states these periods; it must not go live before 0046 is applied and the lifecycle function redeployed.
+- 0036's header comment ("or 12 months after the beta ends") is stale; 0046 supersedes it and the committed file is not edited.

@@ -4,7 +4,13 @@ import {
   betaRetentionCutoffs, drainAttachmentDeletions, runBetaPurge, runUsagePurge, subtractMonthsUtc,
 } from "./purge.ts";
 
+import { readFileSync } from "node:fs";
+
 const ok = (d: unknown) => Promise.resolve({ data: d, error: null });
+const Z = {
+  rejected_applications: 0, pending_applications: 0, withdrawn_applications: 0,
+  approved_no_account_applications: 0, attachments: 0,
+};
 
 test("single pass when nothing hits a full batch", async () => {
   let calls = 0;
@@ -68,10 +74,11 @@ test("missing new keys from an older function version count as zero", async () =
 
 // ── Beta purge and attachment drain (WIP #269 slice 5.2c) ─────────────────────────────────────────
 
-test("betaRetentionCutoffs at 2026-11-27T12:00:00.000Z gives 6-month and 90-day cutoffs", () => {
+test("betaRetentionCutoffs at 2026-11-27T12:00:00.000Z gives 6-month, 12-month and 90-day cutoffs", () => {
   const now = new Date("2026-11-27T12:00:00.000Z");
   const c = betaRetentionCutoffs(now);
   assert.equal(c.rejectedBefore, "2026-05-27T12:00:00.000Z");
+  assert.equal(c.inactiveBefore, "2025-11-27T12:00:00.000Z");
   assert.equal(c.attachmentsClosedBefore, "2026-08-29T12:00:00.000Z");
 });
 
@@ -101,7 +108,7 @@ test("dry run makes exactly one rpc call even at a full batch", async () => {
   );
   assert.equal(calls.length, 1);
   assert.equal(calls[0].p_dry_run, true);
-  assert.deepEqual(r.totals, { rejected_applications: 10, attachments: 10 });
+  assert.deepEqual(r.totals, { ...Z, rejected_applications: 10, attachments: 10 });
   assert.equal(r.dryRun, true);
   assert.equal(r.errorCode, null);
 });
@@ -121,6 +128,7 @@ test("real run args carry p_dry_run false, p_batch and the ISO cutoffs", async (
   const c = betaRetentionCutoffs(now);
   assert.equal(calls[0].p_rejected_before, c.rejectedBefore);
   assert.equal(calls[0].p_attachments_closed_before, c.attachmentsClosedBefore);
+  assert.equal(calls[0].p_inactive_before, c.inactiveBefore);
 });
 
 test("real run loops while a table returns a full batch and sums totals independently", async () => {
@@ -128,7 +136,7 @@ test("real run loops while a table returns a full batch and sums totals independ
   let i = 0;
   const r = await runBetaPurge(() => ok(seq[i++]), new Date("2026-11-27T12:00:00.000Z"), false, 10);
   assert.equal(r.passes, 2);
-  assert.deepEqual(r.totals, { rejected_applications: 14, attachments: 10 });
+  assert.deepEqual(r.totals, { ...Z, rejected_applications: 14, attachments: 10 });
 });
 
 test("real run stops at the pass cap", async () => {
@@ -152,7 +160,7 @@ test("rpc error on the first pass: zero totals, the code, or unknown when no cod
     false,
     10,
   );
-  assert.deepEqual(r.totals, { rejected_applications: 0, attachments: 0 });
+  assert.deepEqual(r.totals, Z);
   assert.equal(r.passes, 1);
   assert.equal(r.errorCode, "42501");
   const r2 = await runBetaPurge(
@@ -169,11 +177,68 @@ test("junk payload counts as zero and terminates after one pass; negative and Na
   const r = await runBetaPurge(() => ok("nonsense"), now, false, 10);
   assert.equal(r.passes, 1);
   assert.equal(r.errorCode, null);
-  assert.deepEqual(r.totals, { rejected_applications: 0, attachments: 0 });
+  assert.deepEqual(r.totals, Z);
   const r2 = await runBetaPurge(() => ok(null), now, false, 10);
   assert.equal(r2.passes, 1);
   const r3 = await runBetaPurge(() => ok({ rejected_applications: -5, attachments: NaN }), now, false, 10);
-  assert.deepEqual(r3.totals, { rejected_applications: 0, attachments: 0 });
+  assert.deepEqual(r3.totals, Z);
+});
+
+test("new G1 classes are tallied and any one filling a batch triggers another pass", async () => {
+  const seq = [
+    { pending_applications: 10, withdrawn_applications: 3, approved_no_account_applications: 1 },
+    { pending_applications: 2, approved_no_account_applications: 10 },
+    { approved_no_account_applications: 4 },
+  ];
+  let i = 0;
+  const r = await runBetaPurge(() => ok(seq[i++]), new Date("2026-11-27T12:00:00.000Z"), false, 10);
+  assert.equal(r.passes, 3);
+  assert.deepEqual(r.totals, { ...Z, pending_applications: 12, withdrawn_applications: 3, approved_no_account_applications: 15 });
+});
+
+test("dry run reports the new classes in one call", async () => {
+  let calls = 0;
+  const r = await runBetaPurge(
+    () => { calls++; return ok({ dry_run: true, pending_applications: 7, withdrawn_applications: 2, approved_no_account_applications: 1 }); },
+    new Date("2026-11-27T12:00:00.000Z"), true, 10,
+  );
+  assert.equal(calls, 1);
+  assert.deepEqual(r.totals, { ...Z, pending_applications: 7, withdrawn_applications: 2, approved_no_account_applications: 1 });
+});
+
+// ── Migration 0046 text proofs (no database on the NAS; the rollback-wrapped SQL check is Holly's / the gated runner's) ──
+const mig = readFileSync(new URL("../../migrations/0046_beta_status_changed_at.sql", import.meta.url), "utf8");
+const code = mig.split("\n").filter((l) => !l.trim().startsWith("--")).join("\n");
+
+test("0046 clamps the inactive cutoff to 12 months with least(), whatever the caller passes", () => {
+  assert.match(code, /v_ina\s*:=\s*least\(coalesce\(p_inactive_before, now\(\)\), now\(\) - interval '12 months'\)/);
+  assert.match(code, /v_rej\s*:=\s*least\(coalesce\(p_rejected_before, now\(\)\), now\(\) - interval '6 months'\)/);
+});
+
+test("0046 measures pending, withdrawn and approved-no-account from status_changed_at, never created_at", () => {
+  for (const status of ["pending", "withdrawn"]) {
+    assert.ok(code.includes(`status = '${status}' and status_changed_at < v_ina`), status);
+  }
+  assert.ok(code.includes("status = 'approved' and user_id is null and status_changed_at < v_ina"));
+  assert.doesNotMatch(code, /created_at\s*<\s*v_ina/);
+  assert.doesNotMatch(code, /status = 'approved' and status_changed_at/, "approved rows with an account are never purged");
+});
+
+test("0046 trigger restarts the clock on any status change (so a reopen is not purged early) and on nothing else", () => {
+  assert.match(code, /new\.status is distinct from old\.status then\s+new\.status_changed_at := now\(\)/);
+  assert.match(code, /else\s+new\.status_changed_at := old\.status_changed_at/);
+  assert.match(code, /before insert or update on public\.beta_applications/);
+  assert.match(code, /coalesce\(decided_at, created_at\)/);
+  assert.match(code, /tg_op = 'INSERT' then\s+new\.status_changed_at := now\(\);/, "insert ignores any caller-supplied value");
+  assert.doesNotMatch(code, /coalesce\(new\.status_changed_at/);
+});
+
+test("0046 drops the old 4-argument purge function and checks every overload is service_role only", () => {
+  assert.match(code, /drop function if exists public\.purge_beta_data\(timestamptz, timestamptz, boolean, integer\)/);
+  assert.match(code, /where s\.nspname = 'public' and p\.proname = 'purge_beta_data'/);
+  assert.match(code, /if n <> 1 then/);
+  assert.match(code, /grant execute on function public\.purge_beta_data\(timestamptz, timestamptz, timestamptz, boolean, integer\) to service_role/);
+  assert.doesNotMatch(code, /grant execute on function public\.purge_beta_data[^;]*to (anon|authenticated|public)/);
 });
 
 test("drain happy path: batch of 2 paths removes and acks once", async () => {
