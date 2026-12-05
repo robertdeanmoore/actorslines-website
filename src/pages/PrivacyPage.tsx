@@ -95,6 +95,18 @@ export default function PrivacyPage() {
           ],
           [
             <>
+              <strong>Reports you send from the app</strong> (&ldquo;Report a problem&rdquo;, for signed-in members): the
+              subject, description and type of report, an optional screenshot, an optional audio file, and, if you leave
+              &ldquo;Include app details&rdquo; on, the app version, your phone&apos;s make and model and its Android
+              version. The report is linked to your account. The text of the report is processed by an AI service (via
+              OpenRouter); screenshots, audio files and app details are not. Only I and anyone I authorise as an admin
+              can see the attachments
+            </>,
+            "To read your report, answer you and fix problems",
+            "Legitimate interests; contract",
+          ],
+          [
+            <>
               <strong>Optional anonymous app usage data</strong> (only if you turn it on in the app; see the app section)
             </>,
             "To see which features are used",
@@ -172,7 +184,7 @@ export default function PrivacyPage() {
           "never stored" or claim training status of the host: CSAM/safety screening retention exception exists. */}
       <p className={P}>
         We do <strong>not</strong> sell your information and do not use it for marketing. We do not use automated
-        decision-making that has legal effects on you. Enhancement requests are analysed by an automated AI service
+        decision-making that has legal effects on you. Enhancement requests, and the subject and description of reports sent from the app, are analysed by an automated AI service
         (provided through OpenRouter and the AI model hosting providers it chooses from an approved list, which may be outside the UK, including the United States and Asia) to produce
         development reports, and may be compared with other members&apos; requests during that analysis (see &ldquo;Who else handles your
         information&rdquo;).
@@ -181,7 +193,7 @@ export default function PrivacyPage() {
       <h2 className="mt-6 font-semibold">What the Actors Lines app sends</h2>
       <p className={P}>
         Your scripts are stored on your phone, not uploaded to us. The same goes for your recordings and notes, unless you choose to send us a report with an attachment (see the table
-        above and the beta section). The
+        above and &ldquo;Reports from the app&rdquo; below). The
         only script text that ever leaves the app to us is a recognition report you choose to send (see the table
         above); if you optionally connect your own OpenRouter account for Script Analysis, only the selected script
         context is sent directly from your phone to OpenRouter (never to us). (The separate Learn Lines page on the
@@ -200,7 +212,8 @@ export default function PrivacyPage() {
           may send your speech to its provider (for example Google) to be processed online, or an optional offline
           speech model you can download. We ask the phone&apos;s service to work offline where it can, but that is a
           request, not a guarantee. The app asks for the microphone permission for this. How the phone&apos;s service
-          handles your audio is governed by its provider, not by us. We do not receive it;
+          handles your audio is governed by its provider, not by us. We do not receive it, unless you choose to attach an
+          audio file to a report (see &ldquo;Reports from the app&rdquo; below);
         </li>
         <li>
           <strong>Script Analysis (optional, Bring Your Own Key via OpenRouter):</strong> if you choose to connect
@@ -223,9 +236,35 @@ export default function PrivacyPage() {
         <li>
           send anonymous usage data, <strong>only if you turn it on</strong> (off by default). It contains which
           features you use, how often and how long, the app version, your phone&apos;s make, model and Android version and a random identifier not
-          linked to your name, email or account. You can reset or switch it off at any time.
+          linked to your name, email or account. You can reset or switch it off at any time;
+        </li>
+        <li>
+          send a report you write yourself, <strong>only when you tap Send</strong> (see &ldquo;Reports from the
+          app&rdquo; below).
         </li>
       </ul>
+      <h3 className="mt-4 font-semibold">Reports from the app</h3>
+      {/* APP-REPORT-GOLIVE-GATE: true once migrations 0040-0042 are applied and the submit-request-app and dispatch
+          functions and the lifecycle purge are deployed (website docs/features/app-reports-and-retention.md). */}
+      <p className={P}>
+        When you are signed in, the app can send us a report (&ldquo;Report a problem&rdquo;). Nothing is sent until you
+        tap Send. A report has a subject, a description and a type, and you can add one screenshot and one audio file
+        from your phone. If you leave &ldquo;Include app details&rdquo; on, it also carries the app version, your
+        phone&apos;s make and model and its Android version. The report is linked to your account. It is stored in our
+        database and file storage at Supabase. Screenshots and audio files are kept private: only I and anyone I
+        authorise as an admin can open them.
+      </p>
+      <p className={P}>
+        The subject and description are analysed by an AI service (via OpenRouter), with email addresses and phone
+        numbers removed first, as described in &ldquo;Who else handles your information&rdquo;. Your screenshot, audio
+        file and app details are <strong>not</strong> sent to the AI service.
+      </p>
+      <p className={P}>
+        <strong>Please do not attach anything private.</strong> A screenshot or recording may show or capture other
+        people, their names or voices, or script content that is not yours to share. An audio file is sent as it is,
+        including any title or other details stored in the file. We keep attachments for the period in &ldquo;How long
+        we keep it&rdquo;.
+      </p>
       <p className={P}>
         The app uses Google&apos;s ML Kit libraries for document scanning, text recognition and the on-device AI. Your
         scans and text are processed on the phone, but ML Kit sends Google information such as device details, app
@@ -265,8 +304,7 @@ export default function PrivacyPage() {
         day you applied or withdrew). If I accept you, I keep your application until you delete your account; if you
         never accept my invitation, I delete it 12 months after I accepted you. You can ask me to delete your application at
         any time by emailing <a href="mailto:hello@actorslines.app">hello@actorslines.app</a>, and I will do it. My lawful
-        basis is your consent, which you can withdraw in the same way. If you send a bug report with a screenshot or
-        recording from the app during the beta, I delete the attachment about 90 days after I close the report.
+        basis is your consent, which you can withdraw in the same way.
       </p>
 
       <h2 className="mt-6 font-semibold">Who else handles your information (processors)</h2>
@@ -307,15 +345,15 @@ export default function PrivacyPage() {
           [
             <strong key="s">Supabase</strong>,
             "Database, sign-in, file and functions hosting",
-            "All account, access, script, request and notify data above",
+            "All account, access, script, request, report (including attachments) and notify data above",
             "London, United Kingdom, with some support or sub-processor access possible from elsewhere",
           ],
           [
             <>
               <strong>OpenRouter</strong> (AI routing service) and the AI model hosting provider it uses
             </>,
-            "The text of a request you submit is passed, with email addresses and phone numbers removed first, through OpenRouter (an AI routing service) to an AI model run by one of several AI model hosting providers from an approved list, which may be outside the UK, including the United States and Asia. It is sent from our database and functions service (Supabase). We set OpenRouter to use only hosts that state a zero-data-retention policy and do not collect data; OpenRouter or the host may still keep content briefly for abuse and safety screening. The text may be compared with other members' requests",
-            "The text of your request (email addresses and phone numbers are removed first)",
+            "The text of a request you submit is passed, with email addresses and phone numbers removed first, through OpenRouter (an AI routing service) to an AI model run by one of several AI model hosting providers from an approved list, which may be outside the UK, including the United States and Asia. It is sent from our database and functions service (Supabase). We set OpenRouter to use only hosts that state a zero-data-retention policy and do not collect data; OpenRouter or the host may still keep content briefly for abuse and safety screening. The text may be compared with other members' requests. For a report sent from the app, only its subject and description are sent: never a screenshot, an audio file or the app details",
+            "The text of your request or report (email addresses and phone numbers are removed first)",
             "Outside the UK, including the United States and Asia, depending on the host used",
           ],
           [
@@ -386,6 +424,12 @@ export default function PrivacyPage() {
           <strong>Anonymous usage data and recognition reports:</strong> deleted after 12 months from collection.
         </li>
         <li>
+          <strong>Reports from the app:</strong> the report text is a request and follows the requests line above.
+          Attachments (screenshot, audio file) are deleted about 90 days after we close the report, or when you delete
+          your account; our daily clean-up removes the files, so a file can remain for up to a day after that. While a
+          report is open we keep its attachments.
+        </li>
+        <li>
           <strong>Support messages:</strong> the messages on a request thread are deleted 12 months after we close the
           request. Threads on open requests are kept while we are helping you.
         </li>
@@ -396,8 +440,7 @@ export default function PrivacyPage() {
         <li>
           <strong>Beta applications:</strong> rejected, deleted 6 months after I decide; pending or withdrawn, deleted 12
           months after the application last changed; accepted, kept until you delete your account, or deleted 12 months
-          after acceptance if you never accept my invitation. Attachments to beta bug reports are deleted about 90 days after I
-          close the report. See &ldquo;The Actors Lines beta programme&rdquo; above.
+          after acceptance if you never accept my invitation. See &ldquo;The Actors Lines beta programme&rdquo; above.
         </li>
         <li>
           <strong>Emails to us:</strong> while we help you, then deleted within 12 months. Invitation requests we do not

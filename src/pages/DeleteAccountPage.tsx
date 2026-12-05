@@ -56,6 +56,11 @@ export default function DeleteAccountPage() {
             on the enhancement board, comments others made on them, message threads, and AI triage reports) and votes
             you cast.
           </li>
+          <li>
+            <strong>Reports sent from the app and their attachments:</strong> the reports you sent with &ldquo;Report a
+            problem&rdquo; and any screenshot or audio file you attached. The files are removed from storage by our daily
+            clean-up, so a file can remain for up to a day after you delete your account.
+          </li>
         </ul>
       </section>
 
