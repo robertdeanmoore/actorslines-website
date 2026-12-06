@@ -47,7 +47,12 @@ function getScreenshotProps(slot: ScreenshotSlotContent): ComponentPropsWithRef<
       alt: slot.imageAlt,
     };
   }
-  return { src: slot.imageUrl, width: 864, height: 1829, alt: slot.imageAlt };
+  return {
+    src: slot.imageUrl,
+    width: slot.imageWidth ?? 864,
+    height: slot.imageHeight ?? 1829,
+    alt: slot.imageAlt,
+  };
 }
 
 function renderCaption(slot: ScreenshotSlotContent) {

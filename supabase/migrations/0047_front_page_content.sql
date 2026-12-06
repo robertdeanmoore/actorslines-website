@@ -3,7 +3,7 @@
 
 create table public.front_page_sections (
   section_key text primary key check (
-    section_key in ('hero', 'bento', 'screenshots', 'trust', 'kb_promo', 'cta_band')
+    section_key in ('hero', 'bento', 'screenshots', 'trust', 'kb_promo')
   ),
   content jsonb not null check (
     jsonb_typeof(content) = 'object' and pg_column_size(content) <= 32768
@@ -31,6 +31,7 @@ create policy "Admin AAL2 can insert front page sections"
   with check (
     public.is_admin()
     and coalesce(auth.jwt() ->> 'aal', 'aal1') = 'aal2'
+    and (updated_by is null or updated_by = auth.uid())
   );
 
 create policy "Admin AAL2 can update front page sections"
@@ -44,6 +45,7 @@ create policy "Admin AAL2 can update front page sections"
   with check (
     public.is_admin()
     and coalesce(auth.jwt() ->> 'aal', 'aal1') = 'aal2'
+    and (updated_by is null or updated_by = auth.uid())
   );
 
 create policy "Admin AAL2 can delete front page sections"
@@ -85,6 +87,7 @@ create policy "Admin AAL2 can upload front page assets"
     bucket_id = 'front-page-assets'
     and public.is_admin()
     and coalesce(auth.jwt() ->> 'aal', 'aal1') = 'aal2'
+    and name ~ '^(hero|editShot|practiceShot)-[0-9]+\.(png|jpg|webp)$'
   );
 
 drop policy if exists "Admin AAL2 can update front page assets" on storage.objects;

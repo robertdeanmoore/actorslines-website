@@ -3,8 +3,7 @@ export type FrontPageSectionKey =
   | "bento"
   | "screenshots"
   | "trust"
-  | "kb_promo"
-  | "cta_band";
+  | "kb_promo";
 
 export interface HeroContent {
   titleMain: string;
@@ -12,6 +11,8 @@ export interface HeroContent {
   lead: string;
   imageUrl: string;
   imageAlt: string;
+  imageWidth?: number;
+  imageHeight?: number;
 }
 
 export interface BentoItemContent {
@@ -29,6 +30,8 @@ export interface ScreenshotSlotContent {
   imageAlt: string;
   captionTitle: string;
   captionBody: string;
+  imageWidth?: number;
+  imageHeight?: number;
 }
 
 export interface ScreenshotsContent {
@@ -48,19 +51,12 @@ export interface KbPromoContent {
   body: string;
 }
 
-export interface CtaBandContent {
-  titleLoggedOut: string;
-  titleLoggedIn: string;
-  bodyLoggedOut: string;
-}
-
 export interface FrontPageContent {
   hero: HeroContent;
   bento: BentoContent;
   screenshots: ScreenshotsContent;
   trust: TrustContent;
   kb_promo: KbPromoContent;
-  cta_band: CtaBandContent;
 }
 
 export const frontPageDefaults: FrontPageContent = {
@@ -133,10 +129,25 @@ export const frontPageDefaults: FrontPageContent = {
     title: "Help shape Actors Lines",
     body: "Read our line-learning knowledge base, no account needed. Members, who join by invitation at present, also get a direct line to development: suggest enhancements, vote on other actors' ideas and see which ones we take forward.",
   },
-  cta_band: {
-    titleLoggedOut: "Coming soon to Google Play",
-    titleLoggedIn: "Start learning your lines",
-    bodyLoggedOut:
-      "Actors Lines is not on Google Play yet. Email us and ask to be told when it is ready.",
-  },
 };
+
+export function cloneFrontPageDefaults(): FrontPageContent {
+  return {
+    hero: { ...frontPageDefaults.hero },
+    bento: {
+      title: frontPageDefaults.bento.title,
+      items: frontPageDefaults.bento.items.map((item) => ({ ...item })),
+    },
+    screenshots: {
+      eyebrow: frontPageDefaults.screenshots.eyebrow,
+      title: frontPageDefaults.screenshots.title,
+      editShot: { ...frontPageDefaults.screenshots.editShot },
+      practiceShot: { ...frontPageDefaults.screenshots.practiceShot },
+    },
+    trust: {
+      title: frontPageDefaults.trust.title,
+      lines: [...frontPageDefaults.trust.lines] as [string, string, string],
+    },
+    kb_promo: { ...frontPageDefaults.kb_promo },
+  };
+}

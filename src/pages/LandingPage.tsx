@@ -9,11 +9,13 @@ import { Container, Section } from "../components/ui/Layout";
 import LinkButton from "../components/ui/LinkButton";
 import ScreenshotPair, { scenesShot } from "../components/ui/ScreenshotPair";
 import {
+  cloneFrontPageDefaults,
   frontPageDefaults,
   type FrontPageContent,
   type FrontPageSectionKey,
 } from "../content/frontPageDefaults";
 import {
+  deleteFrontPageAssets,
   fetchFrontPageContent,
   resetFrontPageSection,
   saveFrontPageSection,
@@ -21,10 +23,6 @@ import {
 } from "../lib/frontPage";
 import { isNightTheme } from "../lib/theme";
 import { resolveAdminAccess } from "../lib/tutorials";
-
-// Interim notify route while the Android notify list is not built (WIP #257, ADR-0160): a plain mailto to the
-// support mailbox. Clicking stores nothing; a sent email sits in the hello@ mailbox (Privacy "Emails you send us").
-const NOTIFY_MAILTO = "mailto:hello@actorslines.app?subject=Actors%20Lines%20-%20tell%20me%20when%20it%27s%20ready";
 
 const features = [
   ["Import any script", "Scan a paper script with your camera or import a PDF — Actors Lines reads it on your device and builds your scenes, characters and lines automatically."],
@@ -47,7 +45,7 @@ export default function LandingPage() {
   const { session, profile, loading: authLoading, needsMfa } = useAuth();
   const night = isNightTheme();
 
-  const [content, setContent] = useState<FrontPageContent>(frontPageDefaults);
+  const [content, setContent] = useState<FrontPageContent>(() => cloneFrontPageDefaults());
   const [isAdmin, setIsAdmin] = useState(false);
   const [editingSection, setEditingSection] = useState<FrontPageSectionKey | null>(null);
 
@@ -92,14 +90,20 @@ export default function LandingPage() {
   async function handleResetSection(key: FrontPageSectionKey) {
     const oldUrls = getSectionAssetUrls(content, key);
     await resetFrontPageSection(key, oldUrls);
-    setContent((prev) => ({ ...prev, [key]: frontPageDefaults[key] }));
+    const defaults = cloneFrontPageDefaults();
+    setContent((prev) => ({ ...prev, [key]: defaults[key] }));
     setEditingSection(null);
   }
 
   const heroShot =
     content.hero.imageUrl === frontPageDefaults.hero.imageUrl
       ? { ...scenesShot, alt: content.hero.imageAlt }
-      : { src: content.hero.imageUrl, width: 864, height: 1829, alt: content.hero.imageAlt };
+      : {
+          src: content.hero.imageUrl,
+          width: content.hero.imageWidth ?? 864,
+          height: content.hero.imageHeight ?? 1829,
+          alt: content.hero.imageAlt,
+        };
 
   return (
     <>
@@ -130,7 +134,7 @@ export default function LandingPage() {
               </h1>
               <p className="al-hero__lead">{content.hero.lead}</p>
               <div className="al-hero__cta">
-                {!session && <LinkButton href={NOTIFY_MAILTO}>Tell me when it's ready</LinkButton>}
+                {!session && <LinkButton to="/beta">Apply to join the beta</LinkButton>}
                 {session ? (
                   <Link to="/kb" className="al-btn al-btn--primary">
                     Knowledge base
@@ -257,24 +261,12 @@ export default function LandingPage() {
             </Container>
           </Section>
           <Section className="al-cta-band">
-            {isAdmin ? (
-              <div className="al-fp-section-head">
-                <button
-                  type="button"
-                  className="al-btn al-btn--secondary al-fp-edit-btn"
-                  aria-label="Edit call to action section"
-                  onClick={() => setEditingSection("cta_band")}
-                >
-                  Edit CTA band
-                </button>
-              </div>
-            ) : null}
             <h2 className="al-cta-band__title">
-              {session ? content.cta_band.titleLoggedIn : content.cta_band.titleLoggedOut}
+              {session ? "Start learning your lines" : "Coming soon to Google Play"}
             </h2>
             {!session && (
               <p className="al-panel-text" style={{ margin: "0.75rem auto 0" }}>
-                {content.cta_band.bodyLoggedOut}
+                Actors Lines is not on Google Play yet. You can apply for the Android beta programme. The beta is not open yet. I will review applications and email you when places open.
               </p>
             )}
             <div className="al-cta-band__actions">
@@ -282,7 +274,7 @@ export default function LandingPage() {
                 <LinkButton to="/board">Enhancement board</LinkButton>
               ) : (
                 <>
-                  <LinkButton href={NOTIFY_MAILTO}>Tell me when it's ready</LinkButton>
+                  <LinkButton to="/beta">Apply to join the beta</LinkButton>
                   <LinkButton to="/login" variant="secondary">Sign in</LinkButton>
                 </>
               )}
@@ -296,6 +288,7 @@ export default function LandingPage() {
               onSave={handleSaveSection}
               onReset={handleResetSection}
               onUploadImage={uploadFrontPageAsset}
+              onDeleteAssets={deleteFrontPageAssets}
             />
           ) : null}
         </>

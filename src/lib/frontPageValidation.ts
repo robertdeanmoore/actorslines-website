@@ -1,7 +1,6 @@
 import type {
   BentoContent,
   BentoItemContent,
-  CtaBandContent,
   FrontPageContent,
   FrontPageSectionKey,
   HeroContent,
@@ -23,16 +22,32 @@ export const FRONT_PAGE_LIMITS = {
   screenshots: { eyebrow: 30, title: 50, captionTitle: 40, captionBody: 160, imageAlt: 160 },
   trust: { title: 50, lines: 3, line: 180 },
   kb_promo: { title: 50, body: 240 },
-  cta_band: { titleLoggedOut: 50, titleLoggedIn: 50, bodyLoggedOut: 240 },
 } as const;
 
 const CONTROL_CHARS_RE = /[\x00-\x1F\x7F]/;
 const MAX_UPLOAD_BYTES = 2097152;
+const DEFAULT_SUPABASE_ORIGIN = "https://dicywovaxxuwnkidinpn.supabase.co";
+const FRONT_PAGE_ASSET_PREFIX_PATH = "/storage/v1/object/public/front-page-assets/";
 
 const APP_SCREENSHOT_URL_RE = /^\/app-screenshots\/[A-Za-z0-9._/-]+\.(?:png|jpe?g|webp)$/;
 const IMAGES_URL_RE = /^\/images\/[A-Za-z0-9._/-]+\.(?:png|jpe?g|webp)$/;
-const SUPABASE_FRONT_PAGE_URL_RE =
-  /^https:\/\/dicywovaxxuwnkidinpn\.supabase\.co\/storage\/v1\/object\/public\/front-page-assets\/[A-Za-z0-9._/-]+\.(?:png|jpe?g|webp)$/;
+const ASSET_REL_PATH_RE = /^[A-Za-z0-9._/-]+\.(?:png|jpe?g|webp)$/;
+
+export function getSupabaseOrigin(): string {
+  const env =
+    typeof import.meta !== "undefined"
+      ? (import.meta as { env?: Record<string, string | undefined> }).env
+      : undefined;
+  const raw = env?.VITE_SUPABASE_URL?.trim();
+  if (raw) {
+    try {
+      return new URL(raw).origin;
+    } catch {
+      // Fall back to default origin if VITE_SUPABASE_URL is malformed.
+    }
+  }
+  return DEFAULT_SUPABASE_ORIGIN;
+}
 
 interface NormalizedText {
   error: string | null;
@@ -77,10 +92,12 @@ export function validateFrontPageImageUrl(url: string): string | null {
   if (trimmed.includes("?") || trimmed.includes("#")) {
     return "Image URL must not contain a query or fragment.";
   }
+  const supabasePrefix = `${getSupabaseOrigin()}${FRONT_PAGE_ASSET_PREFIX_PATH}`;
   if (
     APP_SCREENSHOT_URL_RE.test(trimmed) ||
     IMAGES_URL_RE.test(trimmed) ||
-    SUPABASE_FRONT_PAGE_URL_RE.test(trimmed)
+    (trimmed.startsWith(supabasePrefix) &&
+      ASSET_REL_PATH_RE.test(trimmed.slice(supabasePrefix.length)))
   ) {
     return null;
   }
@@ -152,6 +169,10 @@ export function validatePortraitAspect(width: number, height: number): string | 
   return null;
 }
 
+function optionalPositiveInt(value: unknown): number | undefined {
+  return typeof value === "number" && Number.isInteger(value) && value > 0 ? value : undefined;
+}
+
 export function validateHeroContent(input: unknown): SectionValidation<HeroContent> {
   const record = asRecord(input);
   if (!record) return fail("Hero content must be an object.");
@@ -171,15 +192,22 @@ export function validateHeroContent(input: unknown): SectionValidation<HeroConte
   if (Object.keys(fieldErrors).length > 0) {
     return fail("Fix the highlighted hero fields.", fieldErrors);
   }
+  const imageWidth = optionalPositiveInt(record.imageWidth);
+  const imageHeight = optionalPositiveInt(record.imageHeight);
+  const data: HeroContent = {
+    titleMain: titleMain.value,
+    titleAccent: titleAccent.value,
+    lead: lead.value,
+    imageUrl: imageUrl.value,
+    imageAlt: imageAlt.value,
+  };
+  if (imageWidth !== undefined && imageHeight !== undefined) {
+    data.imageWidth = imageWidth;
+    data.imageHeight = imageHeight;
+  }
   return {
     valid: true,
-    data: {
-      titleMain: titleMain.value,
-      titleAccent: titleAccent.value,
-      lead: lead.value,
-      imageUrl: imageUrl.value,
-      imageAlt: imageAlt.value,
-    },
+    data,
   };
 }
 
@@ -248,6 +276,12 @@ function validateScreenshotSlot(
   value.imageAlt = imageAlt.value;
   value.captionTitle = captionTitle.value;
   value.captionBody = captionBody.value;
+  const imageWidth = optionalPositiveInt(record.imageWidth);
+  const imageHeight = optionalPositiveInt(record.imageHeight);
+  if (imageWidth !== undefined && imageHeight !== undefined) {
+    value.imageWidth = imageWidth;
+    value.imageHeight = imageHeight;
+  }
   return { errors, value };
 }
 
@@ -321,31 +355,6 @@ export function validateKbPromoContent(input: unknown): SectionValidation<KbProm
   return { valid: true, data: { title: title.value, body: body.value } };
 }
 
-export function validateCtaBandContent(input: unknown): SectionValidation<CtaBandContent> {
-  const record = asRecord(input);
-  if (!record) return fail("Call-to-action band content must be an object.");
-  const fieldErrors: Record<string, string> = {};
-
-  const titleLoggedOut = normalizeText(record.titleLoggedOut, FRONT_PAGE_LIMITS.cta_band.titleLoggedOut);
-  if (titleLoggedOut.error) fieldErrors.titleLoggedOut = titleLoggedOut.error;
-  const titleLoggedIn = normalizeText(record.titleLoggedIn, FRONT_PAGE_LIMITS.cta_band.titleLoggedIn);
-  if (titleLoggedIn.error) fieldErrors.titleLoggedIn = titleLoggedIn.error;
-  const bodyLoggedOut = normalizeText(record.bodyLoggedOut, FRONT_PAGE_LIMITS.cta_band.bodyLoggedOut);
-  if (bodyLoggedOut.error) fieldErrors.bodyLoggedOut = bodyLoggedOut.error;
-
-  if (Object.keys(fieldErrors).length > 0) {
-    return fail("Fix the highlighted call-to-action band fields.", fieldErrors);
-  }
-  return {
-    valid: true,
-    data: {
-      titleLoggedOut: titleLoggedOut.value,
-      titleLoggedIn: titleLoggedIn.value,
-      bodyLoggedOut: bodyLoggedOut.value,
-    },
-  };
-}
-
 export function validateSectionContent(
   key: FrontPageSectionKey,
   input: unknown,
@@ -361,8 +370,6 @@ export function validateSectionContent(
       return validateTrustContent(input);
     case "kb_promo":
       return validateKbPromoContent(input);
-    case "cta_band":
-      return validateCtaBandContent(input);
     default:
       return fail(`Unknown front page section "${String(key)}".`);
   }

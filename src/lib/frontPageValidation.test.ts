@@ -3,7 +3,6 @@ import test, { describe } from "node:test";
 import {
   FRONT_PAGE_LIMITS,
   validateBentoContent,
-  validateCtaBandContent,
   validateFrontPageImageUrl,
   validateHeroContent,
   validateImageUploadFile,
@@ -24,7 +23,6 @@ const SECTIONS: FrontPageSectionKey[] = [
   "screenshots",
   "trust",
   "kb_promo",
-  "cta_band",
 ];
 
 const repeat = (length: number, char = "a") => char.repeat(length);
@@ -49,10 +47,6 @@ const kbPromoWith = (overrides: Record<string, unknown>): Record<string, unknown
   ...frontPageDefaults.kb_promo,
   ...overrides,
 });
-const ctaBandWith = (overrides: Record<string, unknown>): Record<string, unknown> => ({
-  ...frontPageDefaults.cta_band,
-  ...overrides,
-});
 
 describe("frontPageDefaults", () => {
   test("every section passes validateSectionContent", () => {
@@ -68,7 +62,6 @@ describe("frontPageDefaults", () => {
     assert.equal(validateScreenshotsContent(frontPageDefaults.screenshots).valid, true);
     assert.equal(validateTrustContent(frontPageDefaults.trust).valid, true);
     assert.equal(validateKbPromoContent(frontPageDefaults.kb_promo).valid, true);
-    assert.equal(validateCtaBandContent(frontPageDefaults.cta_band).valid, true);
   });
 
   test("default alt texts sit within the 160-character cap", () => {
@@ -100,8 +93,6 @@ describe("frontPageDefaults", () => {
     assert.equal(frontPageDefaults.hero.titleAccent, "Your way.");
     assert.equal(frontPageDefaults.bento.items.length, 6);
     assert.equal(frontPageDefaults.trust.lines.length, 3);
-    assert.equal(frontPageDefaults.cta_band.titleLoggedOut, "Coming soon to Google Play");
-    assert.equal(frontPageDefaults.cta_band.titleLoggedIn, "Start learning your lines");
   });
 });
 
@@ -317,19 +308,22 @@ describe("validateKbPromoContent", () => {
   });
 });
 
-describe("validateCtaBandContent", () => {
-  test("title caps are 50 and body cap is 240", () => {
-    assert.equal(validateCtaBandContent(ctaBandWith({ titleLoggedOut: repeat(50) })).valid, true);
-    assert.equal(validateCtaBandContent(ctaBandWith({ titleLoggedOut: repeat(51) })).valid, false);
-    assert.equal(validateCtaBandContent(ctaBandWith({ titleLoggedIn: repeat(50) })).valid, true);
-    assert.equal(validateCtaBandContent(ctaBandWith({ titleLoggedIn: repeat(51) })).valid, false);
-    assert.equal(validateCtaBandContent(ctaBandWith({ bodyLoggedOut: repeat(240) })).valid, true);
-    assert.equal(validateCtaBandContent(ctaBandWith({ bodyLoggedOut: repeat(241) })).valid, false);
+describe("validateHeroContent optional dimensions", () => {
+  test("preserves valid positive integer imageWidth and imageHeight", () => {
+    const result = validateHeroContent(heroWith({ imageWidth: 720, imageHeight: 1500 }));
+    assert.equal(result.valid, true);
+    if (result.valid) {
+      assert.equal(result.data.imageWidth, 720);
+      assert.equal(result.data.imageHeight, 1500);
+    }
   });
 
-  test("rejects non-object input", () => {
-    for (const value of [null, undefined, 42, "text", []]) {
-      assert.equal(validateCtaBandContent(value).valid, false);
+  test("omits invalid or partial dimensions", () => {
+    const result = validateHeroContent(heroWith({ imageWidth: 720, imageHeight: -1 }));
+    assert.equal(result.valid, true);
+    if (result.valid) {
+      assert.equal(result.data.imageWidth, undefined);
+      assert.equal(result.data.imageHeight, undefined);
     }
   });
 });
