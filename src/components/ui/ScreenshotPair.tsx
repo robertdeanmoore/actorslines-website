@@ -1,4 +1,6 @@
+import type { ComponentPropsWithRef } from "react";
 import DeviceFrame from "./DeviceFrame";
+import { frontPageDefaults, type ScreenshotSlotContent } from "../../content/frontPageDefaults";
 
 const SIZES = "(min-width: 48rem) 20rem, min(18.75rem, 78vw)";
 const DIR = "/app-screenshots";
@@ -32,29 +34,48 @@ export const scenesShot = {
   alt: "Phone screen of the Actors Lines scenes list in the Light Paper theme: a search bar, then five scene cards, each showing its recording status for All and C2C, its section, line and hidden counts, its hidden-line ratio, and a coloured bar of who speaks.",
 };
 
-// Captions: Clarity-approved text (Screenshots Copy Review 2026-11-13). Android screens only.
-/** Edit and Practice screens side by side (stacked on a phone). Night look only. */
-export default function ScreenshotPair() {
+function getScreenshotProps(slot: ScreenshotSlotContent): ComponentPropsWithRef<typeof DeviceFrame>["shot"] {
+  const isAppScreenshot = slot.imageUrl === "/app-screenshots/al-edit-864.webp" || slot.imageUrl === "/app-screenshots/al-practice-864.webp";
+  if (isAppScreenshot) {
+    const srcSetDir = slot.imageUrl.replace("-864.webp", "");
+    return {
+      src: slot.imageUrl,
+      srcSet: `${srcSetDir}-540.webp 540w, ${srcSetDir}-864.webp 864w`,
+      sizes: SIZES,
+      width: 864,
+      height: 1829,
+      alt: slot.imageAlt,
+    };
+  }
+  return { src: slot.imageUrl, width: 864, height: 1829, alt: slot.imageAlt };
+}
+
+function renderCaption(slot: ScreenshotSlotContent) {
+  return (
+    <>
+      <span className="al-device__caption-title">{slot.captionTitle}</span>
+      {slot.captionBody}
+    </>
+  );
+}
+
+// Hero image under the hero call-to-action button. Play title redacted (blocked out) in the pixels.
+export default function ScreenshotPair({
+  editShot = frontPageDefaults.screenshots.editShot,
+  practiceShot = frontPageDefaults.screenshots.practiceShot,
+}: {
+  editShot?: ScreenshotSlotContent;
+  practiceShot?: ScreenshotSlotContent;
+}) {
   return (
     <div className="al-shots">
       <DeviceFrame
-        shot={editShot}
-        caption={
-          <>
-            <span className="al-device__caption-title">Edit: build your script.</span>
-            Check your script text, add sound, light and stage cues, and skip or page-mark lines.
-          </>
-        }
+        shot={getScreenshotProps(editShot)}
+        caption={renderCaption(editShot)}
       />
       <DeviceFrame
-        shot={practiceShot}
-        caption={
-          <>
-            <span className="al-device__caption-title">Practice: hide lines, recall them.</span>
-            Hide words or whole lines, then say them from memory. You choose how much is hidden, and it can
-            differ from line to line. The app shows the count.
-          </>
-        }
+        shot={getScreenshotProps(practiceShot)}
+        caption={renderCaption(practiceShot)}
       />
     </div>
   );

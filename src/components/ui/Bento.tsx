@@ -16,6 +16,7 @@ export interface BentoTileProps {
   headingLevel?: 2 | 3 | 4;
   hero?: boolean;
   wide?: boolean;
+  span?: 2;
   to?: string;
   linkLabel?: string;
   className?: string;
@@ -29,6 +30,7 @@ export function BentoTile({
   headingLevel = 3,
   hero = false,
   wide = false,
+  span,
   to,
   linkLabel = "Learn more",
   className,
@@ -42,6 +44,7 @@ export function BentoTile({
       className={className ? `al-tile ${className}` : "al-tile"}
       data-hero={hero || undefined}
       data-wide={wide || undefined}
+      data-span={span || undefined}
     >
       {eyebrow ? <p className="al-tile__eyebrow">{eyebrow}</p> : null}
       <Heading className="al-tile__title">{title}</Heading>

@@ -6,6 +6,29 @@ function cx(...parts: Array<string | false | undefined>): string {
   return parts.filter(Boolean).join(" ");
 }
 
+export function getBentoTileLayout(index: number, total: number): { hero: boolean; wide: boolean; span?: 2 } {
+  if (total === 1) {
+    return { hero: false, wide: true };
+  }
+  if (total === 2) {
+    return { hero: false, wide: false, span: index === 1 ? 2 : undefined };
+  }
+  if (total === 3) {
+    if (index === 0) return { hero: true, wide: false };
+    return { hero: false, wide: false, span: 2 };
+  }
+  if (total === 4) {
+    if (index === 0) return { hero: true, wide: false };
+    if (index === 3) return { hero: false, wide: false, span: 2 };
+    return { hero: false, wide: false };
+  }
+  const rem = (total - 5) % 3;
+  const hero = index === 0;
+  const wide = rem === 1 && index === total - 1;
+  const span = rem === 2 && index === total - 1 ? 2 : undefined;
+  return { hero, wide, span };
+}
+
 function CheckIcon() {
   return (
     <svg
@@ -128,20 +151,24 @@ export function FeatureSection({
         </ol>
       ) : (
         <Bento>
-          {items.map((item, index) => (
-            <BentoTile
-              key={item.title}
-              eyebrow={item.eyebrow}
-              title={item.title}
-              headingLevel={itemLevel}
-              hero={index === 0}
-              wide={items.length === 6 && index === items.length - 1}
-              to={item.to}
-              linkLabel={item.linkLabel}
-            >
-              {item.body}
-            </BentoTile>
-          ))}
+          {items.map((item, index) => {
+            const layout = getBentoTileLayout(index, items.length);
+            return (
+              <BentoTile
+                key={`${index}-${item.title}`}
+                eyebrow={item.eyebrow}
+                title={item.title}
+                headingLevel={itemLevel}
+                hero={layout.hero}
+                wide={layout.wide}
+                span={layout.span}
+                to={item.to}
+                linkLabel={item.linkLabel}
+              >
+                {item.body}
+              </BentoTile>
+            );
+          })}
         </Bento>
       )}
     </section>
