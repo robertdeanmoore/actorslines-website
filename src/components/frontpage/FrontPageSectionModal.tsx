@@ -27,8 +27,8 @@ function useImagePreview(url: string, onUpload: (file: File) => Promise<string>)
     try {
       const newUrl = await onUpload(file);
       setPreviewUrl(newUrl);
-    } catch {
-      setError("Image upload failed. Please try again.");
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Image upload failed. Please try again.");
     } finally {
       setIsUploading(false);
     }

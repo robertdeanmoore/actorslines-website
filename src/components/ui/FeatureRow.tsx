@@ -1,32 +1,12 @@
 import type { ReactNode } from "react";
 import { Link } from "react-router-dom";
 import { Bento, BentoTile } from "./Bento";
+import { getBentoTileLayout } from "./bentoLayout";
+
+export { getBentoTileLayout };
 
 function cx(...parts: Array<string | false | undefined>): string {
   return parts.filter(Boolean).join(" ");
-}
-
-export function getBentoTileLayout(index: number, total: number): { hero: boolean; wide: boolean; span?: 2 } {
-  if (total === 1) {
-    return { hero: false, wide: true };
-  }
-  if (total === 2) {
-    return { hero: false, wide: false, span: index === 1 ? 2 : undefined };
-  }
-  if (total === 3) {
-    if (index === 0) return { hero: true, wide: false };
-    return { hero: false, wide: false, span: 2 };
-  }
-  if (total === 4) {
-    if (index === 0) return { hero: true, wide: false };
-    if (index === 3) return { hero: false, wide: false, span: 2 };
-    return { hero: false, wide: false };
-  }
-  const rem = (total - 5) % 3;
-  const hero = index === 0;
-  const wide = rem === 1 && index === total - 1;
-  const span = rem === 2 && index === total - 1 ? 2 : undefined;
-  return { hero, wide, span };
 }
 
 function CheckIcon() {
