@@ -5,6 +5,7 @@ import { formatPence } from "../lib/entitlements";
 import type { PricingQuote, PricingTierCode, PublicPricingOffer } from "../lib/pricing";
 import { computeDiscountPct, formatLondonDeadline } from "../lib/pricing";
 import PricingCard, { type PricingProduct } from "../components/ui/PricingCard";
+import CompetitorComparisonTable from "../components/pricing/CompetitorComparisonTable";
 
 interface TierView {
   name: string;
@@ -54,6 +55,8 @@ function offerToProduct(
   const personalRule = quote?.winning_rule && quote.winning_rule !== "rrp";
   return {
     name: tier.name,
+    bestValue: offer.product_code === "unlimited_6mo",
+    price: formatPence(offer.effective_price_pence),
     rrpPence: offer.rrp_pence,
     salePricePence: onSale ? offer.sale_price_pence : null,
     discountPct: onSale
@@ -177,8 +180,10 @@ export default function PricingPage() {
       )}
 
       <p className="al-pricing-footnotes">
-        Prices include VAT where applicable. Sale deadlines are shown in UK time (Europe/London).
+        Sale deadlines are shown in UK time (Europe/London).
       </p>
+
+      <CompetitorComparisonTable />
     </div>
   );
 }

@@ -171,7 +171,7 @@ function AdminPricingPanels() {
     const [rrps, tiers, pol] = await Promise.all([
       supabase.from("public_pricing_offers").select("product_code, rrp_pence, effective_price_pence"),
       supabase.from("pricing_tier_sales").select("*").order("updated_at", { ascending: false }),
-      supabase.from("pricing_policy").select("*").limit(1),
+      supabase.from("pricing_policy_config").select("*").limit(1),
     ]);
     if (rrps.error || tiers.error || pol.error) {
       setLoadError("Pricing configuration could not be loaded.");
