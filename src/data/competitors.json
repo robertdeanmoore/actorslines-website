@@ -26,7 +26,8 @@
       "source_url": "https://apps.apple.com/gb/app/coldread/id1264354117",
       "source_type": "app_store_gb",
       "auto_check": true,
-      "auto_check_reason": null
+      "auto_check_reason": null,
+      "last_verified": "2026-12-05"
     },
     {
       "id": "linus",
@@ -43,7 +44,8 @@
       "source_url": "https://www.getlinus.app/pricing",
       "source_type": "vendor_pricing",
       "auto_check": false,
-      "auto_check_reason": "Android Google Play price unverified (page truncated)"
+      "auto_check_reason": "Android Google Play price unverified (page truncated)",
+      "last_verified": "2026-12-05"
     },
     {
       "id": "qbuddy",
@@ -60,7 +62,8 @@
       "source_url": "https://qbuddy.ai/pricing",
       "source_type": "vendor_pricing",
       "auto_check": true,
-      "auto_check_reason": null
+      "auto_check_reason": null,
+      "last_verified": "2026-12-05"
     },
     {
       "id": "counterpart",
@@ -74,10 +77,11 @@
       "feature_count": 9,
       "platform": "iPhone, iPad, Mac",
       "notes": "Reads partner lines, moves on when you say your cue word",
-      "source_url": "https://apps.apple.com/gb/app/id6755987894",
+      "source_url": "https://apps.apple.com/gb/app/counterpart-learn-lines-tape/id6755987894",
       "source_type": "app_store_gb",
       "auto_check": true,
-      "auto_check_reason": null
+      "auto_check_reason": null,
+      "last_verified": "2026-12-05"
     },
     {
       "id": "cueline",
@@ -91,10 +95,11 @@
       "feature_count": 10,
       "platform": "iPhone",
       "notes": "Reads cues aloud and scores your spoken lines",
-      "source_url": "https://apps.apple.com/gb/app/id6759760764",
+      "source_url": "https://apps.apple.com/gb/app/cue-line-actor-line-learning/id6759760764",
       "source_type": "app_store_gb",
       "auto_check": true,
-      "auto_check_reason": null
+      "auto_check_reason": null,
+      "last_verified": "2026-12-05"
     },
     {
       "id": "actingpal",
@@ -111,7 +116,8 @@
       "source_url": "https://apps.apple.com/gb/app/id6736730265",
       "source_type": "app_store_gb",
       "auto_check": false,
-      "auto_check_reason": "Android Google Play price unverified (page truncated)"
+      "auto_check_reason": "Android Google Play price unverified (page truncated)",
+      "last_verified": "2026-12-05"
     },
     {
       "id": "linelearnerai",
@@ -128,7 +134,8 @@
       "source_url": "https://apps.apple.com/gb/app/line-learner-ai/id6738027914",
       "source_type": "app_store_gb",
       "auto_check": true,
-      "auto_check_reason": null
+      "auto_check_reason": null,
+      "last_verified": "2026-12-05"
     },
     {
       "id": "offbook",
@@ -145,7 +152,8 @@
       "source_url": "https://www.offbook.com/pricing",
       "source_type": "blog",
       "auto_check": false,
-      "auto_check_reason": "Monthly rate sourced from blog; not auto-checked"
+      "auto_check_reason": "Monthly rate sourced from blog; not auto-checked",
+      "last_verified": null
     },
     {
       "id": "scenepartner",
@@ -162,7 +170,8 @@
       "source_url": "https://scenepartner.club/",
       "source_type": "vendor_pricing",
       "auto_check": false,
-      "auto_check_reason": "Currency not stated on vendor page (Holly M8)"
+      "auto_check_reason": "Currency not stated on vendor page (Holly M8)",
+      "last_verified": null
     },
     {
       "id": "blablabla",
@@ -179,7 +188,8 @@
       "source_url": "https://sayblablabla.com/pricing",
       "source_type": "vendor_pricing",
       "auto_check": false,
-      "auto_check_reason": "Android Google Play price unverified (page truncated)"
+      "auto_check_reason": "Android Google Play price unverified (page truncated)",
+      "last_verified": "2026-12-05"
     },
     {
       "id": "callforline",
@@ -196,7 +206,8 @@
       "source_url": "https://www.callforline.com/pricing",
       "source_type": "vendor_pricing",
       "auto_check": true,
-      "auto_check_reason": null
+      "auto_check_reason": null,
+      "last_verified": "2026-12-05"
     },
     {
       "id": "scriptrehearser",
@@ -213,7 +224,8 @@
       "source_url": "https://apps.apple.com/gb/app/script-rehearser/id1441908800",
       "source_type": "app_store_gb",
       "auto_check": false,
-      "auto_check_reason": "Android Google Play price unverified (page truncated)"
+      "auto_check_reason": "Android Google Play price unverified (page truncated)",
+      "last_verified": "2026-12-05"
     },
     {
       "id": "learnmylines",
@@ -226,11 +238,12 @@
       "six_month_cost_display": "$24.99 USD one-off",
       "feature_count": 8,
       "platform": "iPhone",
-      "notes": "Script memorising with AI voices (UK App Store page 404)",
+      "notes": "Script memorising with AI voices (UK & US App Store pages returned 404)",
       "source_url": "https://apps.apple.com/us/app/-/id6751444669",
       "source_type": "app_store_us",
-      "auto_check": true,
-      "auto_check_reason": null
+      "auto_check": false,
+      "auto_check_reason": "US and UK App Store pages returned HTTP 404 (2026-12-07); held out of auto-check",
+      "last_verified": "2026-12-05"
     },
     {
       "id": "rehearsalpro",
@@ -247,7 +260,8 @@
       "source_url": "https://apps.apple.com/gb/app/rehearsal-pro/id1116896197",
       "source_type": "app_store_gb",
       "auto_check": true,
-      "auto_check_reason": null
+      "auto_check_reason": null,
+      "last_verified": "2026-12-05"
     },
     {
       "id": "linelearner",
@@ -264,7 +278,8 @@
       "source_url": "https://apps.apple.com/gb/app/linelearner/id368070258",
       "source_type": "app_store_gb",
       "auto_check": false,
-      "auto_check_reason": "Android Google Play price unverified / blog-sourced"
+      "auto_check_reason": "Android Google Play price unverified / blog-sourced",
+      "last_verified": "2026-12-05"
     },
     {
       "id": "scenestudy",
@@ -281,7 +296,8 @@
       "source_url": "https://apps.apple.com/gb/app/scene-study/id406805077",
       "source_type": "app_store_gb",
       "auto_check": true,
-      "auto_check_reason": null
+      "auto_check_reason": null,
+      "last_verified": "2026-12-05"
     },
     {
       "id": "scriptbuddy",
@@ -295,10 +311,11 @@
       "feature_count": 5,
       "platform": "iPhone, iPad",
       "notes": "Runs lines with on-device speech recognition",
-      "source_url": "https://apps.apple.com/gb/app/id1534270183",
+      "source_url": "https://apps.apple.com/gb/app/script-buddy-actor-rehearsal/id1534270183",
       "source_type": "app_store_gb",
       "auto_check": true,
-      "auto_check_reason": null
+      "auto_check_reason": null,
+      "last_verified": "2026-12-05"
     },
     {
       "id": "offbookfree",
@@ -312,10 +329,11 @@
       "feature_count": 6,
       "platform": "iPhone",
       "notes": "Record lines, rehearse hands-free",
-      "source_url": "https://apps.apple.com/gb/app/id921046788",
+      "source_url": "https://apps.apple.com/gb/app/off-book/id921046788",
       "source_type": "app_store_gb",
       "auto_check": true,
-      "auto_check_reason": null
+      "auto_check_reason": null,
+      "last_verified": "2026-12-05"
     },
     {
       "id": "actoncue",
@@ -332,7 +350,8 @@
       "source_url": "https://actoncue.com/blog/best-line-learning-apps",
       "source_type": "blog",
       "auto_check": false,
-      "auto_check_reason": "Vendor blog-sourced pricing only, unverified (Holly M8)"
+      "auto_check_reason": "Vendor blog-sourced pricing only, unverified (Holly M8)",
+      "last_verified": null
     }
   ]
 }

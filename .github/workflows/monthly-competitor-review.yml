@@ -2,7 +2,7 @@ name: Monthly Competitor Pricing Review
 
 on:
   schedule:
-    - cron: "0 9 1 * *"
+    - cron: "17 6 1 * *"
   workflow_dispatch:
 
 permissions:
@@ -11,12 +11,13 @@ permissions:
 jobs:
   competitor-review:
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
-          node-version: "26"
+          node-version: "22"
           cache: npm
 
       - run: npm ci --ignore-scripts
@@ -27,11 +28,13 @@ jobs:
       - name: Run monthly competitor review
         env:
           BREVO_API_KEY: ${{ secrets.BREVO_API_KEY }}
+          REQUEST_NOTIFY_EMAIL: ${{ secrets.REQUEST_NOTIFY_EMAIL }}
           ADMIN_EMAIL: ${{ secrets.ADMIN_EMAIL }}
           MAIL_FROM: ${{ secrets.MAIL_FROM }}
         run: node scripts/competitor-review.ts --send-email
 
       - name: Commit updated competitors.json on clean pass
+        if: github.ref == 'refs/heads/main'
         run: |
           if git diff --quiet -- src/data/competitors.json; then
             echo "No changes to src/data/competitors.json"

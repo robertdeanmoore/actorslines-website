@@ -1,8 +1,9 @@
 import Callout from "../ui/Callout";
+import { formatPence } from "../../lib/entitlements";
 import { formatLondonDeadline } from "../../lib/pricing";
 
 export interface BasketPriceChangeBannerProps {
-  /** What caused the change, e.g. "sale" or "introductory offer" — shown in the sentence. */
+  /** What caused the change, e.g. "sale" or "early-renewal window" — shown in the sentence. */
   reasonLabel: string;
   /** ISO instant the old price stopped being available. */
   deadlineIso: string;
@@ -19,13 +20,24 @@ export default function BasketPriceChangeBanner({
   newPricePence,
   className,
 }: BasketPriceChangeBannerProps) {
-  const gb = (p: number) => `£${(p / 100).toFixed(2)}`;
+  const hasDeadline = Boolean(deadlineIso) && Number.isFinite(Date.parse(deadlineIso));
   return (
     <Callout tone="warning" className={className}>
       <span aria-live="polite">
-        Price updated before payment: The {reasonLabel} ended at {formatLondonDeadline(deadlineIso)},
-        so your total has updated from {gb(oldPricePence)} to {gb(newPricePence)}. Please review and
-        confirm to continue.
+        {hasDeadline ? (
+          <>
+            Price updated before payment: The {reasonLabel} ended at{" "}
+            {formatLondonDeadline(deadlineIso)}, so your total has updated from{" "}
+            {formatPence(oldPricePence)} to {formatPence(newPricePence)}. Please review and confirm
+            to continue.
+          </>
+        ) : (
+          <>
+            Price updated before payment: The {reasonLabel} changed, so your total has updated from{" "}
+            {formatPence(oldPricePence)} to {formatPence(newPricePence)}. Please review and confirm
+            to continue.
+          </>
+        )}
       </span>
     </Callout>
   );

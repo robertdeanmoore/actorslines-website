@@ -11,11 +11,14 @@ import Table from "../../components/ui/Table";
 import { formatPence } from "../../lib/entitlements";
 import type { PricingTierCode, PricingTierSaleRow } from "../../lib/pricing";
 import {
+  buildSavePolicyParams,
+  buildSaveTierSaleParams,
   computeDiscountPct,
   formatLondonDeadline,
   getSaleStatus,
+  isAdminMutationAuditAction,
+  londonInputToUtc,
   utcToLondonInput,
-  validateSaleInput,
 } from "../../lib/pricing";
 import { resolveAdminAccess } from "../../lib/tutorials";
 
@@ -23,9 +26,10 @@ type PageMode = "loading" | "public" | "stepup" | "admin";
 
 interface PolicyRow {
   price_lock_enabled: boolean;
-  upgrade_delta_enabled: boolean;
+  price_lock_upgrade_delta_enabled: boolean;
   returning_discount_pence: number;
   returning_window_days: number;
+  eligible_sources: string[];
 }
 
 interface PreviewBreakdown {
@@ -57,25 +61,21 @@ const toPence = (gbpStr: string): number | null => {
   return Number.isFinite(v) ? Math.round(v * 100) : null;
 };
 
-/**
- * "YYYY-MM-DDTHH:mm" typed as Europe/London wall time -> UTC ISO. DST transitions can be
- * ambiguous; the offset that applies just after the instant is used, which is right for
- * everything except a start time falling inside the spring-forward gap.
- */
-function londonInputToUtc(londonLocal: string): string | null {
-  if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(londonLocal)) return null;
-  const naiveMs = Date.parse(`${londonLocal}:00Z`); // pretend UTC first
-  if (!Number.isFinite(naiveMs)) return null;
-  const parts = new Intl.DateTimeFormat("en-GB", {
-    timeZone: "Europe/London",
-    timeZoneName: "longOffset",
-  }).formatToParts(new Date(naiveMs));
-  const tz = parts.find((p) => p.type === "timeZoneName")?.value ?? "GMT+00:00";
-  const m = tz.match(/^GMT([+-])(\d{1,2})(?::(\d{2}))?$/);
-  const sign = m && m[1] === "-" ? 1 : -1; // London is ahead of UTC, so subtract a positive offset
-  const hh = m ? Number.parseInt(m[2], 10) : 0;
-  const mm = m && m[3] ? Number.parseInt(m[3], 10) : 0;
-  return new Date(naiveMs + sign * (hh * 60 + mm) * 60000).toISOString();
+function mapSaleRpcError(message: string | undefined, fallback: string): string {
+  if (!message) return fallback;
+  if (message.includes("active_unlimited_sale_depends_on_single_floor")) {
+    return "End or raise the Unlimited Plays sale first — its price relies on the Single Play sale floor.";
+  }
+  if (message.includes("unlimited_sale_below_effective_single_floor")) {
+    return "Unlimited sale price cannot be lower than the effective Single Play price during its window.";
+  }
+  if (message.includes("sale_end_must_be_future_and_after_start")) {
+    return "End time must be in the future and after the start time.";
+  }
+  if (message.includes("sale_price_must_be_below_rrp")) {
+    return "Sale price must be less than the full price.";
+  }
+  return fallback;
 }
 
 export default function AdminPricingPage() {
@@ -240,6 +240,8 @@ function AdminPricingPanels() {
   })();
 
   async function saveBaseRrps() {
+    setRrpErr(null);
+    setRrpMsg(null);
     const s = toPence(rrpSingle);
     const u = toPence(rrpUnlimited);
     if (s == null || u == null || s <= 0 || u <= 0) return setRrpErr("Enter both prices in pounds, more than £0.");
@@ -263,35 +265,26 @@ function AdminPricingPanels() {
 
   async function saveTierSale(tier: PricingTierCode) {
     setSaleErr(null);
+    setSaleMsg(null);
     const form = saleForm[tier];
-    const price = toPence(form.price);
-    const startsIso = londonInputToUtc(form.starts);
-    const endsIso = londonInputToUtc(form.ends);
-    const otherRrp = toPence(tier === "unlimited_6mo" ? rrpSingle : rrpUnlimited) ?? 0;
-    if (price == null) return setSaleErr("Enter a nominated sale price.");
-    if (startsIso == null || endsIso == null) return setSaleErr("Enter both a start and an end date and time (UK).");
-    const validation = validateSaleInput({
+    const built = buildSaveTierSaleParams({
       tier,
-      rrpPence: tier === "single_play_6mo" ? singleRrp : otherRrp,
-      salePricePence: price,
+      rrpSinglePence: toPence(rrpSingle),
+      rrpUnlimitedPence: toPence(rrpUnlimited),
+      pricePence: toPence(form.price),
       startsLondon: form.starts,
       endsLondon: form.ends,
-      // For unlimited, the floor is Single Play's current effective price. The inverse guard
-      // (single sale must not undercut unlimited) is enforced in SQL.
+      // For unlimited, the floor is Single Play's current effective price. Full window overlap
+      // and the inverse guard (single sale must not undercut unlimited) are enforced in SQL.
       effectiveSinglePence: tier === "unlimited_6mo" ? effectiveSingle : 0,
+      note: null,
     });
-    if (validation) return setSaleErr(validation);
+    if (!built.ok) return setSaleErr(built.error);
     setSavingSale(true);
-    const { error } = await supabase.rpc("admin_save_tier_sale", {
-      p_product_code: tier,
-      p_sale_price_pence: price,
-      p_starts_at: startsIso,
-      p_ends_at: endsIso,
-      p_note: null,
-    });
+    const { error } = await supabase.rpc("admin_save_tier_sale", built.payload);
     setSavingSale(false);
     if (error) {
-      setSaleErr("Saving the sale failed — try again.");
+      setSaleErr(mapSaleRpcError(error.message, "Saving the sale failed — try again."));
       return;
     }
     setSaleMsg(`Saved ${tier === "single_play_6mo" ? "Single Play" : "Unlimited Plays"} sale.`);
@@ -300,12 +293,14 @@ function AdminPricingPanels() {
   }
 
   async function endTierSale(tier: PricingTierCode) {
+    setSaleErr(null);
+    setSaleMsg(null);
     setSavingSale(true);
     const { error } = await supabase.rpc("admin_end_tier_sale", { p_product_code: tier, p_note: null });
     setSavingSale(false);
     setEndingSale(null);
     if (error) {
-      setSaleErr("Ending the sale failed — try again.");
+      setSaleErr(mapSaleRpcError(error.message, "Ending the sale failed — try again."));
       return;
     }
     setSaleMsg("Sale ended.");
@@ -314,18 +309,17 @@ function AdminPricingPanels() {
   }
 
   async function savePolicy() {
-    const disc = toPence(returningDiscount);
-    const days = Number.parseInt(returningWindow, 10);
-    if (disc == null || disc < 0) return setPolicyErr("Enter the returning discount in pounds (0 or more).");
-    if (!Number.isFinite(days) || days < 0) return setPolicyErr("Enter the returning window in whole days (0 or more).");
-    setSavingPolicy(true);
-    const { error } = await supabase.rpc("admin_save_pricing_policy", {
-      p_price_lock_enabled: policy?.price_lock_enabled ?? true,
-      p_upgrade_delta_enabled: policy?.upgrade_delta_enabled ?? true,
-      p_returning_discount_pence: disc,
-      p_returning_window_days: days,
-      p_note: null,
+    setPolicyErr(null);
+    setPolicyMsg(null);
+    const built = buildSavePolicyParams({
+      policy,
+      returningDiscountPence: toPence(returningDiscount),
+      returningWindowInput: returningWindow,
+      note: null,
     });
+    if (!built.ok) return setPolicyErr(built.error);
+    setSavingPolicy(true);
+    const { error } = await supabase.rpc("admin_save_pricing_policy", built.payload);
     setSavingPolicy(false);
     if (error) {
       setPolicyErr("Saving the rules failed — try again.");
@@ -478,6 +472,11 @@ function AdminPricingPanels() {
 
       <section aria-labelledby="pricing-sales-h">
         <h2 id="pricing-sales-h">Sale scheduler</h2>
+        <Callout tone="warning" title="UK pricing rule (DMCC Act 2024)" className="mb-4">
+          Launch at the standard RRP (£9.99 / £14.99) first before running any sale (planned Jan
+          2027). Under UK CMA / DMCC Act 2024 rules, struck-through “was” prices and “% off” badges
+          may only be shown after the RRP has been genuinely charged for a reasonable period.
+        </Callout>
         {saleErr ? <p role="alert">{saleErr}</p> : null}
         {saleMsg ? <Callout tone="success">{saleMsg}</Callout> : null}
         <div className="grid gap-6 md:grid-cols-2">
@@ -517,9 +516,9 @@ function AdminPricingPanels() {
                 value={returningDiscount} onChange={(e) => setReturningDiscount(e.target.value)} />
             )}
           </Field>
-          <Field label="Returning window (days)" required help="How long after a licence ends a customer still counts as returning.">
+          <Field label="Returning window (days)" required help="How long after a licence ends a customer still counts as returning (1 to 3650 days).">
             {(control) => (
-              <Input {...control} type="number" step="1" min="0" inputMode="numeric"
+              <Input {...control} type="number" step="1" min="1" max="3650" inputMode="numeric"
                 value={returningWindow} onChange={(e) => setReturningWindow(e.target.value)} />
             )}
           </Field>
@@ -602,7 +601,12 @@ function AdminPricingPanels() {
           </thead>
           <tbody>
             {audit.map((a) => (
-              <tr key={a.id} className={a.action.startsWith("save") ? "al-pricing-table-row--highlight" : undefined}>
+              <tr
+                key={a.id}
+                className={
+                  isAdminMutationAuditAction(a.action) ? "al-pricing-table-row--highlight" : undefined
+                }
+              >
                 <td>{formatLondonDeadline(a.created_at)}</td>
                 <td>{a.scope}</td>
                 <td>{a.action}</td>

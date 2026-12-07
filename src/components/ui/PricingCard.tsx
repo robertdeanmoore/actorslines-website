@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import { Badge } from "./Badge";
+import Button from "./Button";
 import { formatLondonDeadline } from "../../lib/pricing";
 import LinkButton from "./LinkButton";
 
@@ -8,7 +9,14 @@ export interface PricingProduct {
   price?: ReactNode;
   period?: string;
   included: string[];
-  cta: { label: string; to?: string; href?: string };
+  cta: {
+    label: string;
+    to?: string;
+    href?: string;
+    onClick?: () => void;
+    busy?: boolean;
+    disabled?: boolean;
+  };
   smallPrint?: ReactNode;
   /** Shows a "Best value" badge above the name. */
   bestValue?: boolean;
@@ -113,7 +121,17 @@ export default function PricingCard({ product, headingLevel = 3, className }: Pr
         ))}
       </ul>
       <div className="al-pricing__cta">
-        {product.cta.to !== undefined ? (
+        {product.cta.onClick !== undefined ? (
+          <Button
+            variant="primary"
+            block
+            busy={product.cta.busy}
+            disabled={product.cta.disabled}
+            onClick={product.cta.onClick}
+          >
+            {product.cta.label}
+          </Button>
+        ) : product.cta.to !== undefined ? (
           <LinkButton variant="primary" block to={product.cta.to}>
             {product.cta.label}
           </LinkButton>
