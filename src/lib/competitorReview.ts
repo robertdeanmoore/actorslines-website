@@ -253,7 +253,7 @@ function sixMonthEquivalent(label: string, amount: number, billingDuration?: str
 
   const l = label.toLowerCase();
   if (/\b(?:week|weekly|\/wk|per\s+week|a\s+week)\b/.test(l)) return round2(amount * 26);
-  if (/\b(?:3\s*months?|quarter|trimonthly|90\s*[-]?\s*days?)\b/.test(l)) return round2(amount * 2);
+  if (/\b(?:3\s*months?|quarter|trimonthly|90\s*[-]?\s*days?|production\s+pass)\b/.test(l)) return round2(amount * 2);
   if (/\b(?:6\s*months?|half[\s-]?year)\b/.test(l)) return round2(amount);
   if (/\b(?:month|monthly|\/mo|per\s+month|a\s+month)\b/.test(l)) return round2(amount * 6);
   if (/\b(?:year|yearly|annual|annually|\/yr|per\s+year|a\s+year)\b/.test(l)) return round2(amount);
