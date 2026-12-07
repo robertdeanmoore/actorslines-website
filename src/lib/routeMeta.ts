@@ -46,6 +46,11 @@ const STATIC_META: Record<string, Partial<RouteMeta>> = {
     description: "Actors Lines sign-up is by invitation.",
   },
   "/tutorials": { title: `Tutorials${SUFFIX}` },
+  "/pricing": {
+    title: `Pricing${SUFFIX}`,
+    description:
+      "Actors Lines pricing: one-off 6-month licences, never a subscription. Manual renewal — nothing is auto-billed.",
+  },
   // WIP #257 marketing pages (copy: Clarity 2026-11-14). Indexable from go-live (WIP #257 slice 6a).
   "/features": {
     title: `Features${SUFFIX}`,

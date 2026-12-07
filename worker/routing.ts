@@ -54,6 +54,7 @@ export const KNOWN_ROUTES: readonly string[] = [
   "/faq",
   "/support",
   "/beta",
+  "/pricing",
   "/login",
   "/register",
   "/notify/:action/:token",
@@ -79,6 +80,7 @@ export const KNOWN_ROUTES: readonly string[] = [
   "/admin/telemetry",
   "/admin/beta",
   "/admin/beta/:id",
+  "/admin/pricing",
 ];
 
 const splitPath = (p: string) => p.split("/").filter((s) => s !== "");

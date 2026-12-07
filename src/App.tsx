@@ -33,6 +33,8 @@ import LearnScriptsPage from "./pages/learn-lines/LearnScriptsPage";
 import LearnPracticePage from "./pages/learn-lines/LearnPracticePage";
 import UiGalleryRoute from "./pages/dev/UiGalleryRoute";
 import TutorialsPage from "./pages/TutorialsPage";
+import PricingPage from "./pages/PricingPage";
+import AdminPricingPage from "./pages/admin/AdminPricingPage";
 import FeaturesPage from "./pages/FeaturesPage";
 import FaqPage from "./pages/FaqPage";
 import SupportPage from "./pages/SupportPage";
@@ -55,6 +57,7 @@ export default function App() {
         <Route path="/faq" element={<FaqPage />} />
         <Route path="/support" element={<SupportPage />} />
         <Route path="/beta" element={<BetaPage />} />
+        <Route path="/pricing" element={<PricingPage />} />
         <Route path="/login" element={<LoginPage />} />
         <Route path="/register" element={<RegisterPage />} />
         <Route path="/notify/:action/:token" element={<NotifyLinkPage />} />
@@ -84,6 +87,7 @@ export default function App() {
             <Route path="/admin/licences/:userId" element={<AdminUserLicencesPage />} />
             <Route path="/admin/codes" element={<AdminCodesPage />} />
             <Route path="/admin/telemetry" element={<TelemetryPage />} />
+            <Route path="/admin/pricing" element={<AdminPricingPage />} />
             <Route path="/admin/beta" element={<AdminBetaListPage />} />
             <Route path="/admin/beta/:id" element={<AdminBetaDetailPage />} />
           </Route>

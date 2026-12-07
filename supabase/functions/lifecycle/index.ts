@@ -15,6 +15,7 @@ import { runTrialMaintenance } from "./trial_maintenance.ts";
 import { runInactivity } from "./inactivity.ts";
 import { secretMatches } from "./secret_compare.ts";
 import { licenceDisplayName } from "./licence_text.ts";
+import { shouldSuppressExpiryWarning, type WarnLicenceLike } from "./licence_warn.ts";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
@@ -116,7 +117,26 @@ Deno.serve(async (req) => {
   if (expiringQueryErr) {
     console.error("[lifecycle] failed to query expiring licences", expiringQueryErr);
   }
+  // P2.2a: all active licences per user, so a stacked higher-rank renewal can suppress the
+  // expiry warning for the older licence about to lapse.
+  const { data: allActive, error: allActiveErr } = await admin
+    .from("licences")
+    .select("id, user_id, product_code, ends_at")
+    .eq("status", "active")
+    .not("user_id", "is", null)
+    .gt("ends_at", new Date(now).toISOString());
+  if (allActiveErr) {
+    console.error("[lifecycle] failed to query active licences for warning suppression", allActiveErr);
+  }
+  const activeByUser = new Map<string, WarnLicenceLike[]>();
+  for (const l of (allActive ?? []) as WarnLicenceLike[]) {
+    if (!l.user_id) continue;
+    const list = activeByUser.get(l.user_id) ?? [];
+    list.push(l);
+    activeByUser.set(l.user_id, list);
+  }
   for (const l of expiringLicences ?? []) {
+    if (shouldSuppressExpiryWarning(l, activeByUser.get(l.user_id) ?? [])) continue;
     const { data: { user } } = await admin.auth.admin.getUserById(l.user_id);
     const email = user?.email;
     if (!email) continue;
