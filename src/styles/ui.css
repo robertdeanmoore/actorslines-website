@@ -573,6 +573,9 @@
     :where(.al-bento > [data-wide]) {
       grid-column: 1 / -1;
     }
+    :where(.al-bento > [data-span="2"]) {
+      grid-column: span 2;
+    }
   }
   :where(.al-tile) {
     display: flex;

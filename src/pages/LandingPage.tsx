@@ -1,13 +1,28 @@
-import type { ReactNode } from "react";
+import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { useAuth } from "../auth/AuthContext";
 import NotifyIphoneSection from "../components/NotifyIphoneSection";
+import FrontPageSectionModal from "../components/frontpage/FrontPageSectionModal";
 import DeviceFrame from "../components/ui/DeviceFrame";
 import { FeatureSection } from "../components/ui/FeatureRow";
 import { Container, Section } from "../components/ui/Layout";
 import LinkButton from "../components/ui/LinkButton";
 import ScreenshotPair, { scenesShot } from "../components/ui/ScreenshotPair";
+import {
+  cloneFrontPageDefaults,
+  frontPageDefaults,
+  type FrontPageContent,
+  type FrontPageSectionKey,
+} from "../content/frontPageDefaults";
+import {
+  deleteFrontPageAssets,
+  fetchFrontPageContent,
+  resetFrontPageSection,
+  saveFrontPageSection,
+  uploadFrontPageAsset,
+} from "../lib/frontPage";
 import { isNightTheme } from "../lib/theme";
+import { resolveAdminAccess } from "../lib/tutorials";
 
 const features = [
   ["Import any script", "Scan a paper script with your camera or import a PDF — Actors Lines reads it on your device and builds your scenes, characters and lines automatically."],
@@ -18,65 +33,127 @@ const features = [
   ["Private by design", "Everything happens on your device. Your scripts are your business."],
 ] as const;
 
-// Night-look bento: Clarity's ranked six (Interview Pack section 2), shipped features only. No Rehearse, no
-// "nothing leaves your phone" and no "on-device speech recognition" (Clarity, Pricing Page Structure Update 3).
-// [COPY: Clarity to approve at the slice 3 gate]
-const bentoItems = [
-  { title: "Scan or import your script", body: "Scan a paper script with your camera or import a PDF. Actors Lines builds your scenes, characters and lines from it." },
-  { title: "Hide and reveal your lines", body: "Choose how much you see: reveal modes, My Lines Only, cue-to-cue and sections, so you practise the way you learn." },
-  { title: "Hear the other parts", body: "Natural voices, or recordings of your own, read every other character while you play yours." },
-  { title: "See how each line went", body: "Say a line and get an accuracy score. A heat-map shows which lines and scenes need more work." },
-  { title: "Built for theatre", body: "Entrances and exits, sound and lighting cues, collapsible sections, and a jump to the next entrance." },
-  { title: "Self-tape cues", body: "Record cue lines in your own voice for self-tapes and practice runs." },
-];
-
-// Trust strip: Clarity's wording (Pricing Page Structure Update 2, item 7). The "We never see your card details" line
-// waits for checkout (ADR-0155). [HOLLY CHECK] on the scripts line.
-const trustLines: ReactNode[] = [
-  <>
-    In the app, your scripts are stored on your phone and are not uploaded to us. Android backup and speech
-    recognition can involve Google: see our <Link to="/privacy">privacy policy</Link>.
-  </>,
-  "This website sets no advertising or analytics cookies.",
-  "Made by You Never Know Productions.",
-];
+function getSectionAssetUrls(content: FrontPageContent, key: FrontPageSectionKey): string[] {
+  if (key === "hero") return [content.hero.imageUrl];
+  if (key === "screenshots") {
+    return [content.screenshots.editShot.imageUrl, content.screenshots.practiceShot.imageUrl];
+  }
+  return [];
+}
 
 export default function LandingPage() {
-  const { session } = useAuth();
-  // Production keeps the pre-redesign hero until the single release after slice 6 (Robert, WIP #257).
+  const { session, profile, loading: authLoading, needsMfa } = useAuth();
   const night = isNightTheme();
+
+  const [content, setContent] = useState<FrontPageContent>(() => cloneFrontPageDefaults());
+  const [isAdmin, setIsAdmin] = useState(false);
+  const [editingSection, setEditingSection] = useState<FrontPageSectionKey | null>(null);
+
+  useEffect(() => {
+    if (!night) return;
+    let active = true;
+    void fetchFrontPageContent().then((loaded) => {
+      if (active) setContent(loaded);
+    });
+    return () => {
+      active = false;
+    };
+  }, [night]);
+
+  useEffect(() => {
+    if (authLoading) return;
+    if (!profile || profile.role !== "admin" || needsMfa) {
+      setIsAdmin(false);
+      return;
+    }
+    let active = true;
+    void resolveAdminAccess(profile, needsMfa).then((access) => {
+      if (active) setIsAdmin(access === "admin");
+    });
+    return () => {
+      active = false;
+    };
+  }, [authLoading, needsMfa, profile]);
+
+  async function handleSaveSection(
+    key: FrontPageSectionKey,
+    nextData: FrontPageContent[FrontPageSectionKey],
+  ) {
+    if (!profile) {
+      throw new Error("Admin session required.");
+    }
+    const saved = await saveFrontPageSection(key, nextData, profile.id);
+    setContent((prev) => ({ ...prev, [key]: saved }));
+    setEditingSection(null);
+  }
+
+  async function handleResetSection(key: FrontPageSectionKey) {
+    const oldUrls = getSectionAssetUrls(content, key);
+    await resetFrontPageSection(key, oldUrls);
+    const defaults = cloneFrontPageDefaults();
+    setContent((prev) => ({ ...prev, [key]: defaults[key] }));
+    setEditingSection(null);
+  }
+
+  const heroShot =
+    content.hero.imageUrl === frontPageDefaults.hero.imageUrl
+      ? { ...scenesShot, alt: content.hero.imageAlt }
+      : {
+          src: content.hero.imageUrl,
+          width: content.hero.imageWidth ?? 864,
+          height: content.hero.imageHeight ?? 1829,
+          alt: content.hero.imageAlt,
+        };
+
   return (
     <>
       {night ? (
-        <section className="al-hero" aria-labelledby="hero-heading">
-          <div className="al-hero__inner">
-            <h1 id="hero-heading" className="al-hero__title">
-              Learn your lines. <span className="al-hero__accent">Your way.</span>
-            </h1>
-            <p className="al-hero__lead">
-              Actors Lines is the line-learning app for actors, from a scanned script to a
-              word-perfect performance, with every other part read aloud for you.
-            </p>
-            <div className="al-hero__cta">
-              {!session && <LinkButton to="/beta">Apply to join the beta</LinkButton>}
-              {session ? (
-                <Link to="/kb" className="al-btn al-btn--primary">
-                  Knowledge base
-                </Link>
-              ) : (
-                <Link to="/login" className="al-btn al-btn--secondary">
-                  Sign in
-                </Link>
-              )}
+        <>
+          {isAdmin ? (
+            <div className="al-fp-admin-bar">
+              <span className="al-badge al-badge--info">Admin view</span>
             </div>
-            {!session && (
-              <p className="al-panel-text" style={{ margin: "1rem auto 0" }}>
-                The Android app is coming soon to Google Play.
-              </p>
-            )}
-            <DeviceFrame shot={scenesShot} priority />
-          </div>
-        </section>
+          ) : null}
+          <section className="al-hero" aria-labelledby="hero-heading">
+            <div className="al-hero__inner">
+              {isAdmin ? (
+                <div className="al-fp-section-head">
+                  <button
+                    type="button"
+                    className="al-btn al-btn--secondary al-fp-edit-btn"
+                    aria-label="Edit hero section"
+                    onClick={() => setEditingSection("hero")}
+                  >
+                    Edit hero
+                  </button>
+                </div>
+              ) : null}
+              <h1 id="hero-heading" className="al-hero__title">
+                {content.hero.titleMain}{" "}
+                <span className="al-hero__accent">{content.hero.titleAccent}</span>
+              </h1>
+              <p className="al-hero__lead">{content.hero.lead}</p>
+              <div className="al-hero__cta">
+                {!session && <LinkButton to="/beta">Apply to join the beta</LinkButton>}
+                {session ? (
+                  <Link to="/kb" className="al-btn al-btn--primary">
+                    Knowledge base
+                  </Link>
+                ) : (
+                  <Link to="/login" className="al-btn al-btn--secondary">
+                    Sign in
+                  </Link>
+                )}
+              </div>
+              {!session && (
+                <p className="al-panel-text" style={{ margin: "1rem auto 0" }}>
+                  The Android app is coming soon to Google Play.
+                </p>
+              )}
+              <DeviceFrame shot={heroShot} priority />
+            </div>
+          </section>
+        </>
       ) : (
         <section className="text-center pt-16 pb-8 mx-auto w-full max-w-5xl px-4">
           <h1 className="text-4xl sm:text-5xl font-extrabold text-brand">
@@ -101,24 +178,79 @@ export default function LandingPage() {
       {night ? (
         <>
           <Section>
-            <FeatureSection title="What Actors Lines does" variant="bento" items={bentoItems} />
+            {isAdmin ? (
+              <div className="al-fp-section-head">
+                <button
+                  type="button"
+                  className="al-btn al-btn--secondary al-fp-edit-btn"
+                  aria-label="Edit features bento section"
+                  onClick={() => setEditingSection("bento")}
+                >
+                  Edit features
+                </button>
+              </div>
+            ) : null}
+            <FeatureSection
+              title={content.bento.title}
+              variant="bento"
+              items={content.bento.items}
+            />
           </Section>
-          <Section eyebrow="The app" title="See it in action" id="screenshots">
-            <ScreenshotPair />
+          <Section
+            eyebrow={content.screenshots.eyebrow}
+            title={content.screenshots.title}
+            id="screenshots"
+          >
+            {isAdmin ? (
+              <div className="al-fp-section-head">
+                <button
+                  type="button"
+                  className="al-btn al-btn--secondary al-fp-edit-btn"
+                  aria-label="Edit screenshots section"
+                  onClick={() => setEditingSection("screenshots")}
+                >
+                  Edit screenshots
+                </button>
+              </div>
+            ) : null}
+            <ScreenshotPair
+              editShot={content.screenshots.editShot}
+              practiceShot={content.screenshots.practiceShot}
+            />
           </Section>
-          <Section tone="surface" title="Why actors trust it">
+          <Section tone="surface" title={content.trust.title}>
+            {isAdmin ? (
+              <div className="al-fp-section-head">
+                <button
+                  type="button"
+                  className="al-btn al-btn--secondary al-fp-edit-btn"
+                  aria-label="Edit trust section"
+                  onClick={() => setEditingSection("trust")}
+                >
+                  Edit trust
+                </button>
+              </div>
+            ) : null}
             <ul className="al-trust">
-              {trustLines.map((line, i) => (
+              {content.trust.lines.map((line, i) => (
                 <li key={i} className="al-trust__item">{line}</li>
               ))}
             </ul>
           </Section>
-          <Section title="Help shape Actors Lines">
-            <p className="al-panel-text">
-              Read our line-learning knowledge base, no account needed. Members, who join by
-              invitation at present, also get a direct line to development: suggest enhancements,
-              vote on other actors' ideas and see which ones we take forward.
-            </p>
+          <Section title={content.kb_promo.title}>
+            {isAdmin ? (
+              <div className="al-fp-section-head">
+                <button
+                  type="button"
+                  className="al-btn al-btn--secondary al-fp-edit-btn"
+                  aria-label="Edit knowledge base promo section"
+                  onClick={() => setEditingSection("kb_promo")}
+                >
+                  Edit KB promo
+                </button>
+              </div>
+            ) : null}
+            <p className="al-panel-text">{content.kb_promo.body}</p>
             <div className="al-notify__cta">
               <LinkButton to="/kb" variant="secondary">Read the knowledge base</LinkButton>
             </div>
@@ -148,29 +280,40 @@ export default function LandingPage() {
               )}
             </div>
           </Section>
+          {isAdmin && editingSection ? (
+            <FrontPageSectionModal
+              sectionKey={editingSection}
+              initialData={content[editingSection]}
+              onClose={() => setEditingSection(null)}
+              onSave={handleSaveSection}
+              onReset={handleResetSection}
+              onUploadImage={uploadFrontPageAsset}
+              onDeleteAssets={deleteFrontPageAssets}
+            />
+          ) : null}
         </>
       ) : (
-      <div className="mx-auto w-full max-w-5xl px-4 py-8 space-y-16">
-        <section className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
-          {features.map(([title, body]) => (
-            <div key={title} className="bg-white rounded-xl shadow-sm p-6">
-              <h2 className="font-semibold text-brand">{title}</h2>
-              <p className="mt-2 text-sm text-gray-600">{body}</p>
-            </div>
-          ))}
-        </section>
+        <div className="mx-auto w-full max-w-5xl px-4 py-8 space-y-16">
+          <section className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
+            {features.map(([title, body]) => (
+              <div key={title} className="bg-white rounded-xl shadow-sm p-6">
+                <h2 className="font-semibold text-brand">{title}</h2>
+                <p className="mt-2 text-sm text-gray-600">{body}</p>
+              </div>
+            ))}
+          </section>
 
-        <section className="bg-white rounded-xl shadow-sm p-8 text-center">
-          <h2 className="text-2xl font-bold text-brand">Help shape Actors Lines</h2>
-          <p className="mt-3 text-gray-600 max-w-2xl mx-auto">
-            Registered members get our line-learning knowledge base and a direct
-            line to development: suggest enhancements, vote on other actors' ideas,
-            and watch the best ones get built.
-          </p>
-        </section>
+          <section className="bg-white rounded-xl shadow-sm p-8 text-center">
+            <h2 className="text-2xl font-bold text-brand">Help shape Actors Lines</h2>
+            <p className="mt-3 text-gray-600 max-w-2xl mx-auto">
+              Registered members get our line-learning knowledge base and a direct
+              line to development: suggest enhancements, vote on other actors' ideas,
+              and watch the best ones get built.
+            </p>
+          </section>
 
-        <NotifyIphoneSection />
-      </div>
+          <NotifyIphoneSection />
+        </div>
       )}
     </>
   );

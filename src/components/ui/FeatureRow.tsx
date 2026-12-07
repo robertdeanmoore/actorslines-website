@@ -1,6 +1,9 @@
 import type { ReactNode } from "react";
 import { Link } from "react-router-dom";
 import { Bento, BentoTile } from "./Bento";
+import { getBentoTileLayout } from "./bentoLayout";
+
+export { getBentoTileLayout };
 
 function cx(...parts: Array<string | false | undefined>): string {
   return parts.filter(Boolean).join(" ");
@@ -128,20 +131,24 @@ export function FeatureSection({
         </ol>
       ) : (
         <Bento>
-          {items.map((item, index) => (
-            <BentoTile
-              key={item.title}
-              eyebrow={item.eyebrow}
-              title={item.title}
-              headingLevel={itemLevel}
-              hero={index === 0}
-              wide={items.length === 6 && index === items.length - 1}
-              to={item.to}
-              linkLabel={item.linkLabel}
-            >
-              {item.body}
-            </BentoTile>
-          ))}
+          {items.map((item, index) => {
+            const layout = getBentoTileLayout(index, items.length);
+            return (
+              <BentoTile
+                key={`${index}-${item.title}`}
+                eyebrow={item.eyebrow}
+                title={item.title}
+                headingLevel={itemLevel}
+                hero={layout.hero}
+                wide={layout.wide}
+                span={layout.span}
+                to={item.to}
+                linkLabel={item.linkLabel}
+              >
+                {item.body}
+              </BentoTile>
+            );
+          })}
         </Bento>
       )}
     </section>
