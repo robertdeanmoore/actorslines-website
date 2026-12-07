@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { supabase } from "../../lib/supabase";
 import { fetchMyLicences, formatDate, formatPence } from "../../lib/entitlements";
+import { PRODUCT_RANK } from "../../lib/licenceList";
 import type { Licence } from "../../lib/types";
 import { PRODUCT_LABELS } from "../../lib/types";
 import { isNightTheme } from "../../lib/theme";
@@ -22,8 +23,13 @@ function currentLicence(licences: Licence[]): Licence | null {
   const now = Date.now();
   const active = licences.filter((l) => l.status === "active" && new Date(l.ends_at).getTime() > now);
   if (active.length === 0) return null;
-  // Mirrors entitlements_for()'s tie-break: no per-row rank here, so just the latest ends_at.
-  return active.sort((a, b) => new Date(b.ends_at).getTime() - new Date(a.ends_at).getTime())[0];
+  // P2.2a: highest tier rank wins first, then latest ends_at -- mirrors the website's
+  // PRODUCT_RANK and the app's entitlements stacking.
+  return active.sort(
+    (a, b) =>
+      PRODUCT_RANK[b.product_code] - PRODUCT_RANK[a.product_code] ||
+      new Date(b.ends_at).getTime() - new Date(a.ends_at).getTime(),
+  )[0];
 }
 
 export default function LicencePanel() {
