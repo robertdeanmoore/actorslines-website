@@ -204,6 +204,32 @@ test("parseRivalPricingFromHtml extracts prices deterministically and fails clos
     ok: false,
     reason: "missing_app_store_offer",
   });
+
+  const qbuddyAppHtml = `
+    <html><head>
+      <script type="application/ld+json">{"@type":"SoftwareApplication","offers":{"@type":"Offer","price":0,"priceCurrency":"GBP"}}</script>
+      <script id="serialized-server-data">{"items":[{"title":"In-App Purchases","summary":"Yes","items":[{"$kind":"textPair","leadingText":"Production Pass","trailingText":"£17.99"},{"$kind":"textPair","leadingText":"Premium monthly","trailingText":"£4.49"},{"$kind":"textPair","leadingText":"Premium yearly","trailingText":"£35.99"}]}]}</script>
+    </head><body>ok</body></html>`;
+  const qbuddyPrev: CompetitorRival = {
+    ...makeRival(35.98, "GBP"),
+    id: "qbuddy",
+    source_url: "https://apps.apple.com/gb/app/qbuddy-learn-your-lines/id6825966447",
+    source_type: "app_store_gb",
+  };
+  const parsedQbuddy = parseRivalPricingFromHtml(qbuddyPrev, qbuddyAppHtml);
+  assert.equal(parsedQbuddy.ok, true);
+  if (parsedQbuddy.ok) {
+    assert.equal(parsedQbuddy.currency, "GBP");
+    assert.equal(parsedQbuddy.sixMonthNativeAmount, 26.94);
+    const evaluated = evaluateRivalUpdate(qbuddyPrev, {
+      ...qbuddyPrev,
+      currency: parsedQbuddy.currency,
+      six_month_native_amount: parsedQbuddy.sixMonthNativeAmount,
+      price_shown: parsedQbuddy.priceShown,
+      six_month_cost_display: parsedQbuddy.sixMonthCostDisplay,
+    });
+    assert.equal(evaluated.tripped, false);
+  }
 });
 
 test("rival update circuit breaker enforces ±50%, currency change, control char stripping, and secret blocking (M-B2)", () => {
