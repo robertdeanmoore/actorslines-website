@@ -5,7 +5,7 @@
 //   -> 200 { ok: true, status: "received" }   new pending application stored
 //   -> 200 { ok: true, status: "already" }    a live or recent application exists (no second row, no email)
 //
-// Order: honeypot, validation, Turnstile, rate limits, insert, then emails. An email failure never
+// Order: honeypot, validation, Turnstile, rate limits (global, IP, email), insert, then emails. An email failure never
 // loses the application (the row is written first; send failures are logged without addresses).
 //
 // Secrets (names only): TURNSTILE_SECRET_KEY, BREVO_API_KEY, MAIL_FROM, REQUEST_NOTIFY_EMAIL,
@@ -121,6 +121,7 @@ Deno.serve(async (req) => {
     };
     const ipKey = await saltedHash(ip);
     const emailKey = await saltedHash(app.email);
+    if (!Deno.env.get("IP_HASH_SALT")) console.error("[beta-apply] IP_HASH_SALT not set: shared rate bucket");
     for (const c of rateChecks(ipKey, emailKey)) {
       if (!(await limitOk(c.bucket, c.max, c.window))) return fail(429, RATE_LIMIT_MESSAGE);
     }

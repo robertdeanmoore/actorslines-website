@@ -28,15 +28,19 @@ export const RATE_LIMIT_MESSAGE =
 
 export type RateCheck = { bucket: string; max: number; window: string };
 
-/** Checks run in this order and stop at the first denial (a denied hit is not recorded). */
+/**
+ * Checks run in this order and stop at the first denial. A denied hit is not recorded in the bucket that denied
+ * it, but hits already recorded in earlier buckets stay. Global runs first so a full day's global limit
+ * does not also use up each applicant's IP and email slot.
+ */
 export function rateChecks(ipKey: string | null, emailKey: string | null): RateCheck[] {
   const checks: RateCheck[] = [
+    { bucket: "beta-global-d", max: GLOBAL_PER_DAY, window: RATE_WINDOW },
     ipKey === null
       ? { bucket: "beta-ip-d:shared", max: UNKNOWN_IP_PER_DAY, window: RATE_WINDOW }
       : { bucket: `beta-ip-d:${ipKey}`, max: PER_IP_PER_DAY, window: RATE_WINDOW },
   ];
   if (emailKey !== null) checks.push({ bucket: `beta-email-d:${emailKey}`, max: PER_EMAIL_PER_DAY, window: RATE_WINDOW });
-  checks.push({ bucket: "beta-global-d", max: GLOBAL_PER_DAY, window: RATE_WINDOW });
   return checks;
 }
 

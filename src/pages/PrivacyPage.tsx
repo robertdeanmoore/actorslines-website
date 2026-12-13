@@ -132,7 +132,7 @@ export default function PrivacyPage() {
               <strong>Beta application:</strong> name, reason, email, Google account email, town, actor type, company
               membership and name, and the date and time you agreed to this notice
             </>,
-            "To review your application, write to you about it and, if accepted, add you to the Google Play testers list",
+            "To review your application, write to you about it and, if accepted, add you to the Google Group that I use for the Google Play testers list",
             "Consent",
           ],
           [
@@ -220,7 +220,8 @@ export default function PrivacyPage() {
           your own OpenRouter account and run a Script Analysis query, only the selected script context and your prompt
           are sent directly from your device to OpenRouter (never to Actors Lines servers). Every request enforces
           Zero Data Retention (<code>zdr: true</code>, <code>data_collection: &quot;deny&quot;</code>, with
-          ZDR-verified failover only) so ZDR endpoints do not train on or retain prompts under the request policy,
+          ZDR-verified failover only). OpenRouter describes ZDR endpoints as ones that do not train on or retain
+          prompts; we ask for these endpoints on every request but cannot check what each host does. This is also
           subject to your OpenRouter account privacy settings (at{" "}
           <a href="https://openrouter.ai/settings/privacy" target="_blank" rel="noopener noreferrer">
             openrouter.ai/settings/privacy
