@@ -150,7 +150,7 @@ export default function BetaPage() {
         <div className="mt-6">
         {doneStatus === "received" ? (
           <Callout tone="success">
-            Thank you. Your application has arrived. The beta is not open yet. I will review applications and email you when places open.
+            Thank you. Your application has arrived. I will review applications and email you if I can offer you a place in the beta programme.
             If you do not see the confirmation, check your spam folder.
           </Callout>
         ) : (
@@ -193,7 +193,10 @@ export default function BetaPage() {
       <h1 className="al-page-title">Join the Actors Lines beta programme</h1>
       <p className="al-panel-text">
         This is the interest list for the Android beta programme. Places are limited and applying does not
-        guarantee a place. The beta is not open yet. I will review applications and email you when places open. I cannot say yet when Google Play access will be ready.
+        guarantee a place. I review each application and email you if I can offer you a place. If I do, I add the Google account email you give below to a Google Group so that Google Play can recognise you as a tester.
+      </p>
+      <p className="al-panel-text">
+        The Android beta is open to people in the UK only for now (Google Play tester access is limited to the UK).
       </p>
       <form onSubmit={submit} noValidate>
         {problems.length > 0 && submitCount > 0 && (
@@ -227,7 +230,7 @@ export default function BetaPage() {
           checked={form.sameGoogleEmail}
           onChange={(e) => set("sameGoogleEmail", e.target.checked)}
           label="My Google account on my Android phone uses the same email address as above"
-          help="Untick this if you sign in to Google Play with a different email."
+          help="Untick this if you sign in to Google Play with a different email. The Android beta is open to people in the UK only for now (Google Play tester access is limited to the UK)."
         />
         {!form.sameGoogleEmail && (
           <Field

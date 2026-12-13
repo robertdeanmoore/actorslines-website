@@ -63,7 +63,7 @@ const STATIC_META: Record<string, Partial<RouteMeta>> = {
   },
   "/beta": {
     title: `Join the beta programme${SUFFIX}`,
-    description: "Apply to join the Actors Lines beta programme for Android. Places are limited and the beta is not open yet.",
+    description: "Apply to join the Actors Lines beta programme for Android. Applications are reviewed and accepted applicants are invited. Places are limited.",
   },
   "/support": {
     title: `Support${SUFFIX}`,

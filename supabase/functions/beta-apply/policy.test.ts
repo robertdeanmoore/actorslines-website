@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
-  applicantReply, BETA_CAP, firstName, notifyEmail, oneLine, REAPPLY_AFTER_DAYS, validateApplication,
+  applicantReply, BETA_CAP, GLOBAL_PER_DAY, PER_EMAIL_PER_DAY, PER_IP_PER_DAY, RATE_LIMIT_MESSAGE, rateChecks, UNKNOWN_IP_PER_DAY, firstName, notifyEmail, oneLine, REAPPLY_AFTER_DAYS, validateApplication,
   withinReapplyWindow,
 } from "./policy.ts";
 
@@ -94,4 +94,44 @@ test("F5: applicant receipt email invites a reply and no longer says do not repl
   assert.doesNotMatch(text, /don't reply|do not reply|automatic message/i);
   assert.match(text, /reply to this email/i);
   assert.ok(text.includes("hello@actorslines.app"));
+  assert.match(text, /UK only for now/);
+});
+
+test("rate limits: one per IP per day, 2 per email, 50 global, in chain order (global last)", () => {
+  const c = rateChecks("iphash", "emailhash");
+  assert.deepEqual(c.map((x) => [x.bucket, x.max, x.window]), [
+    ["beta-ip-d:iphash", 1, "24 hours"],
+    ["beta-email-d:emailhash", 2, "24 hours"],
+    ["beta-global-d", 50, "24 hours"],
+  ]);
+  assert.equal(PER_IP_PER_DAY, 1);
+  assert.equal(PER_EMAIL_PER_DAY, 2);
+  assert.equal(GLOBAL_PER_DAY, 50);
+});
+
+test("rate limits: no hourly bucket, email check skipped without a salt", () => {
+  const c = rateChecks("iphash", null);
+  assert.deepEqual(c.map((x) => x.bucket), ["beta-ip-d:iphash", "beta-global-d"]);
+  assert.ok(!c.some((x) => x.bucket.startsWith("beta-ip-h")));
+});
+
+test("rate limits: unknown IP shares one looser bucket so one applicant cannot block everyone", () => {
+  const first = rateChecks(null, "e").find((x) => x.bucket.startsWith("beta-ip-d:"))!;
+  assert.equal(first.bucket, "beta-ip-d:shared");
+  assert.equal(first.max, UNKNOWN_IP_PER_DAY);
+  assert.ok(UNKNOWN_IP_PER_DAY > PER_IP_PER_DAY);
+});
+
+test("rate limits: salt unset gives only the shared IP bucket and the global bucket", () => {
+  assert.deepEqual(rateChecks(null, null).map((x) => x.bucket), ["beta-ip-d:shared", "beta-global-d"]);
+});
+
+test("429 text keeps the original sentence and points to the contact address", () => {
+  assert.ok(RATE_LIMIT_MESSAGE.startsWith("Too many applications right now. Please try again later."));
+  assert.match(RATE_LIMIT_MESSAGE, /email hello@actorslines\.app/);
+  assert.doesNotMatch(RATE_LIMIT_MESSAGE, /trial/i);
+});
+
+test("applicant reply no longer says the beta is not open yet", () => {
+  assert.doesNotMatch(applicantReply("Ada Lovelace").text, /not open yet/i);
 });

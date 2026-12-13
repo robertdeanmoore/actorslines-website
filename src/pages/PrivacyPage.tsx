@@ -132,7 +132,7 @@ export default function PrivacyPage() {
               <strong>Beta application:</strong> name, reason, email, Google account email, town, actor type, company
               membership and name, and the date and time you agreed to this notice
             </>,
-            "To review your application, write to you about it and, if accepted, add you to the Google Play testers list",
+            "To review your application, write to you about it and, if accepted, add you to the Google Group that I use for the Google Play testers list",
             "Consent",
           ],
           [
@@ -179,9 +179,9 @@ export default function PrivacyPage() {
         Everything else is optional unless the table says it is needed to give you a feature you ask for.
       </p>
       {/* OPENROUTER-GOLIVE-GATE: this paragraph and the OpenRouter rows describe request analysis through OpenRouter
-          (zero data retention required; hosts chosen from an approved list). True only after the OpenRouter triage build is live and
-          Robert's OpenRouter dashboard settings are done (Holly ruling 2026-11-17, checklist steps 1-9). Do not write
-          "never stored" or claim training status of the host: CSAM/safety screening retention exception exists. */}
+          (hosts chosen from an approved list). True only after the OpenRouter triage build is live. Retention and training claims
+          about OpenRouter or its hosts were removed 2026-12-13 (Holly F5/C4: ZDR and DPA unproved); do not reinstate them
+          without Holly's proof (dashboard ZDR-only, DPA saved, served-provider record). */}
       <p className={P}>
         We do <strong>not</strong> sell your information and do not use it for marketing. We do not use automated
         decision-making that has legal effects on you. Enhancement requests, and the subject and description of reports sent from the app, are analysed by an automated AI service
@@ -220,7 +220,8 @@ export default function PrivacyPage() {
           your own OpenRouter account and run a Script Analysis query, only the selected script context and your prompt
           are sent directly from your device to OpenRouter (never to Actors Lines servers). Every request enforces
           Zero Data Retention (<code>zdr: true</code>, <code>data_collection: &quot;deny&quot;</code>, with
-          ZDR-verified failover only) so ZDR endpoints do not train on or retain prompts under the request policy,
+          ZDR-verified failover only). OpenRouter describes ZDR endpoints as ones that do not train on or retain
+          prompts; we ask for these endpoints on every request but cannot check what each host does. This is also
           subject to your OpenRouter account privacy settings (at{" "}
           <a href="https://openrouter.ai/settings/privacy" target="_blank" rel="noopener noreferrer">
             openrouter.ai/settings/privacy
@@ -287,16 +288,18 @@ export default function PrivacyPage() {
         If you apply to join the beta programme, I ask for your name, why you would like to join, your email address,
         the Google account email on your Android phone, your town or city, whether you are a professional or amateur
         actor, whether you belong to a company (and its name if you do), and I record the date and time you agreed to
-        this notice. I use these details to read and decide on your application and to write to you about it. The
-        Android beta is not open yet. Applying is how you tell me you are interested, and it does not guarantee you a
-        place: places are limited and I may say no.
+        this notice. I use these details to read and decide on your application and to write to you about it. Applying
+        is how you tell me you are interested, and it does not guarantee you a place: places are limited and I may say
+        no. If I can offer you a place, I email you.
       </p>
       <p className={P}>
         I and anyone I authorise as an admin can read your application in my admin area. Your details are held for me by
         the services that run Actors Lines (Supabase for the database, Brevo to send you email, and Cloudflare for the
         website and the security check on the form), as set out in &ldquo;Who else handles your information&rdquo;. I
-        use the Google account email for one thing only: if I accept you, I add it to the list of testers on Google Play
-        so that your phone can install the beta. Google then handles that email under its own terms.
+        use the Google account email for one thing only: if I accept you, I add it to a Google Group that only I can see,
+        so that Google Play can recognise you as a tester and your phone can install the beta. Google handles that
+        email under its own terms. If you withdraw your application or ask me to delete it, I also remove you from
+        the Group.
       </p>
       <p className={P}>
         <strong>How long I keep it.</strong> If I reject your application, I delete your details 6 months after I decide.
@@ -309,13 +312,12 @@ export default function PrivacyPage() {
 
       <h2 className="mt-6 font-semibold">Who else handles your information (processors)</h2>
       <p className={P}>
-        Most act on our instructions. Google (Gmail, and your phone&apos;s Google services) and GitHub (when it records
+        Most act on our instructions. Google (Gmail, Google Groups and Google Play for the beta tester list, and your phone&apos;s Google services) and GitHub (when it records
         visits to public files) decide for themselves how they handle what they see.
       </p>
-      {/* VERIFY (Supabase): the London claim rests on the project region setting; Robert or Kate confirm eu-west-2 in
-          the Supabase dashboard. */}
-      {/* OPENROUTER-GOLIVE-GATE (processors row below): true only after the OpenRouter triage build is live and
-          Robert's dashboard settings are done. After PR 70 triage runs in the dispatch edge function and calls OpenRouter
+      {/* Supabase London claim: project region eu-west-2 confirmed live by Slog 2026-12-13. */}
+      {/* OPENROUTER-GOLIVE-GATE (processors row below): true only after the OpenRouter triage build is live.
+          After PR 70 triage runs in the dispatch edge function and calls OpenRouter
           directly (no GitHub trigger), so GitHub has its own row for model downloads and the public status file (IP logs). Anthropic removed for the request-analysis role only; re-add if Anthropic is
           used for anything else with member data (it must not be). */}
       <LegalTable
@@ -330,10 +332,10 @@ export default function PrivacyPage() {
           ],
           [
             <>
-              <strong>Google</strong> (Gmail)
+              <strong>Google</strong> (Gmail, and Google Groups for the beta tester list)
             </>,
-            "Receives the emails Cloudflare forwards from hello@actorslines.app, and holds our replies, in a personal Google account used by the site's owner. Google decides how it handles that account under its own terms; it is not acting on our instructions",
-            "Sender address, content, headers, our replies",
+            "Receives the emails Cloudflare forwards from hello@actorslines.app, and holds our replies, in a personal Google account used by the site's owner. If you are accepted into the beta programme, it also holds a Google Group, visible only to the site's owner, containing your Google account email so that Google Play can recognise you as a tester. Google decides how it handles that account under its own terms; it is not acting on our instructions",
+            "Sender address, content, headers, our replies; for beta testers, the Google account email you gave us",
             "Google's servers worldwide, including the United States",
           ],
           [
@@ -352,7 +354,7 @@ export default function PrivacyPage() {
             <>
               <strong>OpenRouter</strong> (AI routing service) and the AI model hosting provider it uses
             </>,
-            "The text of a request you submit is passed, with email addresses and phone numbers removed first, through OpenRouter (an AI routing service) to an AI model run by one of several AI model hosting providers from an approved list, which may be outside the UK, including the United States and Asia. It is sent from our database and functions service (Supabase). We set OpenRouter to use only hosts that state a zero-data-retention policy and do not collect data; OpenRouter or the host may still keep content briefly for abuse and safety screening. The text may be compared with other members' requests. For a report sent from the app, only its subject and description are sent: never a screenshot, an audio file or the app details",
+            "The text of a request you submit is passed, with email addresses and phone numbers removed first, through OpenRouter (an AI routing service) to an AI model run by one of several AI model hosting providers from an approved list, which may be outside the UK, including the United States and Asia. It is sent from our database and functions service (Supabase). How long the host keeps the text, and whether it uses it for anything else, is governed by that host's and OpenRouter's own terms; OpenRouter or the host may keep content, for example for abuse and safety screening. The text may be compared with other members' requests. For a report sent from the app, only its subject and description are sent: never a screenshot, an audio file or the app details",
             "The text of your request or report (email addresses and phone numbers are removed first)",
             "Outside the UK, including the United States and Asia, depending on the host used",
           ],
@@ -372,15 +374,11 @@ export default function PrivacyPage() {
           ],
         ]}
       />
-      {/* OPENROUTER-GOLIVE-GATE: "OpenRouter's data processing agreement" needs the DPA accepted and
-          saved (Holly checklist step 8); the last sentence of the paragraph stays until the model host's own transfer
-          mechanism is confirmed (step 9). If the DPA cannot be accepted, escalate to Holly: blocks go-live. */}
       <p className={P}>
         Some of these providers are outside the UK, mainly in the United States. Where your information goes outside the
         UK, the provider relies on a UK-approved safeguard: the UK Data Bridge (the UK extension to the Data Privacy
         Framework) where the provider is certified, or the International Data Transfer Addendum to the EU standard
-        contractual clauses (Cloudflare, Supabase, GitHub, Brevo&apos;s data processing agreement and OpenRouter&apos;s data processing
-        agreement). Our AI model hosts are chosen from an approved list and may be in the United States or Asia. OpenRouter&apos;s data processing agreement covers the transfer to OpenRouter. We send the hosts only the text of your request, with email addresses and phone numbers removed first, and only to hosts that state a zero-data-retention policy; we have not verified each host&apos;s transfer safeguard separately. Google (Gmail)
+        contractual clauses (Cloudflare, Supabase, GitHub, Brevo&apos;s data processing agreement). Our AI model hosts are chosen from an approved list and may be in the United States or Asia. We send the hosts only the text of your request, with email addresses and phone numbers removed first; we have not verified each host&apos;s or OpenRouter&apos;s transfer safeguard separately. Google (Gmail)
         uses its own safeguards under its terms. Videos are explained in the &ldquo;Videos&rdquo; section below.
       </p>
 
