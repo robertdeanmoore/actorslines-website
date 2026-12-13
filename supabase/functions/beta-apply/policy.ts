@@ -29,18 +29,19 @@ export const RATE_LIMIT_MESSAGE =
 export type RateCheck = { bucket: string; max: number; window: string };
 
 /**
- * Checks run in this order and stop at the first denial. A denied hit is not recorded in the bucket that denied
- * it, but hits already recorded in earlier buckets stay. Global runs first so a full day's global limit
- * does not also use up each applicant's IP and email slot.
+ * Checks run in this order and stop at the first denial: IP (or the shared unknown-IP bucket), then email, then
+ * global. A denied hit is not recorded in the bucket that denied it, but hits already recorded in earlier buckets
+ * stay. Global runs last so repeats refused by IP or email cannot use up the global daily limit and lock out
+ * everyone else.
  */
 export function rateChecks(ipKey: string | null, emailKey: string | null): RateCheck[] {
   const checks: RateCheck[] = [
-    { bucket: "beta-global-d", max: GLOBAL_PER_DAY, window: RATE_WINDOW },
     ipKey === null
       ? { bucket: "beta-ip-d:shared", max: UNKNOWN_IP_PER_DAY, window: RATE_WINDOW }
       : { bucket: `beta-ip-d:${ipKey}`, max: PER_IP_PER_DAY, window: RATE_WINDOW },
   ];
   if (emailKey !== null) checks.push({ bucket: `beta-email-d:${emailKey}`, max: PER_EMAIL_PER_DAY, window: RATE_WINDOW });
+  checks.push({ bucket: "beta-global-d", max: GLOBAL_PER_DAY, window: RATE_WINDOW });
   return checks;
 }
 
@@ -140,7 +141,7 @@ export function applicantReply(name: string): { subject: string; text: string } 
     subject: "We've received your Actors Lines beta application",
     text: `Hello ${oneLine(firstName(name), 60)},\n\n` +
       `Thank you for applying to test Actors Lines. This is just to say your application has arrived.\n\n` +
-      `I will review applications and email you if I can offer you a place in the beta programme. I may write to you first if I have a question. Places are limited.\n\n` +
+      `I will review applications and email you if I can offer you a place in the beta programme. I may write to you first if I have a question. Places are limited, and the Android beta is open to people in the UK only for now (Google Play tester access is limited to the UK).\n\n` +
       `You don't need to do anything else for now. If you need to reach me, just reply to this email or write to ${REPLY_TO}.\n\n` +
       `We've kept the details you gave only to review your application. You can ask us to delete them at any time by writing to the address above.\n\n` +
       `Rob Moore, You Never Know Productions\n`,

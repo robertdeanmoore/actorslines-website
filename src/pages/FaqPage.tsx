@@ -30,7 +30,7 @@ export default function FaqPage() {
             <p>
               Actors Lines is not on Google Play yet. You can{" "}
               <Link to="/beta">apply to join the Android beta programme</Link>. I review applications and
-              invite accepted applicants. Places are limited and applying does not guarantee one.
+              invite accepted applicants. Places are limited and applying does not guarantee one. The Android beta is open to people in the UK only for now (Google Play tester access is limited to the UK).
             </p>
           </AccordionItem>
           <AccordionItem summary="How do I get an account?">

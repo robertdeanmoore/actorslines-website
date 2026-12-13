@@ -94,14 +94,15 @@ test("F5: applicant receipt email invites a reply and no longer says do not repl
   assert.doesNotMatch(text, /don't reply|do not reply|automatic message/i);
   assert.match(text, /reply to this email/i);
   assert.ok(text.includes("hello@actorslines.app"));
+  assert.match(text, /UK only for now/);
 });
 
-test("rate limits: global first, then one per IP per day, 2 per email, in chain order", () => {
+test("rate limits: one per IP per day, 2 per email, 50 global, in chain order (global last)", () => {
   const c = rateChecks("iphash", "emailhash");
   assert.deepEqual(c.map((x) => [x.bucket, x.max, x.window]), [
-    ["beta-global-d", 50, "24 hours"],
     ["beta-ip-d:iphash", 1, "24 hours"],
     ["beta-email-d:emailhash", 2, "24 hours"],
+    ["beta-global-d", 50, "24 hours"],
   ]);
   assert.equal(PER_IP_PER_DAY, 1);
   assert.equal(PER_EMAIL_PER_DAY, 2);
@@ -110,7 +111,7 @@ test("rate limits: global first, then one per IP per day, 2 per email, in chain 
 
 test("rate limits: no hourly bucket, email check skipped without a salt", () => {
   const c = rateChecks("iphash", null);
-  assert.deepEqual(c.map((x) => x.bucket), ["beta-global-d", "beta-ip-d:iphash"]);
+  assert.deepEqual(c.map((x) => x.bucket), ["beta-ip-d:iphash", "beta-global-d"]);
   assert.ok(!c.some((x) => x.bucket.startsWith("beta-ip-h")));
 });
 
@@ -122,7 +123,7 @@ test("rate limits: unknown IP shares one looser bucket so one applicant cannot b
 });
 
 test("rate limits: salt unset gives only the shared IP bucket and the global bucket", () => {
-  assert.deepEqual(rateChecks(null, null).map((x) => x.bucket), ["beta-global-d", "beta-ip-d:shared"]);
+  assert.deepEqual(rateChecks(null, null).map((x) => x.bucket), ["beta-ip-d:shared", "beta-global-d"]);
 });
 
 test("429 text keeps the original sentence and points to the contact address", () => {
