@@ -14,6 +14,8 @@
 //
 // Secrets (names only): SUPABASE_URL, SUPABASE_ANON_KEY, SUPABASE_SERVICE_ROLE_KEY, BREVO_API_KEY,
 // MAIL_FROM. Config (not a credential): BETA_PLAY_OPT_IN_URL, the Play opt-in link for the 4.6 email.
+// TODO(WIP #265 G3): Robert supplies the real link (Supabase secret) after the Group is on the Alpha track; do not guess it.
+// Until it is set, group_added returns 503 below.
 // No real sends happen until the function is deployed and an admin presses a button.
 
 import { createClient } from "jsr:@supabase/supabase-js@2";

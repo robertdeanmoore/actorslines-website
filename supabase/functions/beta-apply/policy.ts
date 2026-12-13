@@ -11,6 +11,35 @@ export const SITE_URL = "https://actorslines.app";
 /** Stored with each row as the record of which consent wording was shown. */
 export const CONSENT_VERSION = "2026-11-26-v1";
 
+/**
+ * Abuse limits for beta-apply (Robert, 2026-12-13: one application per machine per day, "tighten the numbers").
+ * Window strings are Postgres intervals passed to public.rate_limit_hit.
+ */
+export const PER_IP_PER_DAY = 1;
+export const PER_EMAIL_PER_DAY = 2;
+export const GLOBAL_PER_DAY = 50;
+/** Used only when no IP or no IP_HASH_SALT is available: every caller then shares one bucket, so it must not be 1. */
+export const UNKNOWN_IP_PER_DAY = 10;
+const RATE_WINDOW = "24 hours";
+
+export const RATE_LIMIT_MESSAGE =
+  "Too many applications right now. Please try again later. " +
+  "If you think this block is wrong, email hello@actorslines.app and I will look into it.";
+
+export type RateCheck = { bucket: string; max: number; window: string };
+
+/** Checks run in this order and stop at the first denial (a denied hit is not recorded). */
+export function rateChecks(ipKey: string | null, emailKey: string | null): RateCheck[] {
+  const checks: RateCheck[] = [
+    ipKey === null
+      ? { bucket: "beta-ip-d:shared", max: UNKNOWN_IP_PER_DAY, window: RATE_WINDOW }
+      : { bucket: `beta-ip-d:${ipKey}`, max: PER_IP_PER_DAY, window: RATE_WINDOW },
+  ];
+  if (emailKey !== null) checks.push({ bucket: `beta-email-d:${emailKey}`, max: PER_EMAIL_PER_DAY, window: RATE_WINDOW });
+  checks.push({ bucket: "beta-global-d", max: GLOBAL_PER_DAY, window: RATE_WINDOW });
+  return checks;
+}
+
 export const LIMITS = {
   name: [1, 120],
   reason: [20, 1000],
@@ -107,7 +136,7 @@ export function applicantReply(name: string): { subject: string; text: string } 
     subject: "We've received your Actors Lines beta application",
     text: `Hello ${oneLine(firstName(name), 60)},\n\n` +
       `Thank you for applying to test Actors Lines. This is just to say your application has arrived.\n\n` +
-      `The beta is not open yet. I will review applications and email you when places open. I may write to you first if I have a question. Places are limited.\n\n` +
+      `I will review applications and email you if I can offer you a place in the beta programme. I may write to you first if I have a question. Places are limited.\n\n` +
       `You don't need to do anything else for now. If you need to reach me, just reply to this email or write to ${REPLY_TO}.\n\n` +
       `We've kept the details you gave only to review your application. You can ask us to delete them at any time by writing to the address above.\n\n` +
       `Rob Moore, You Never Know Productions\n`,

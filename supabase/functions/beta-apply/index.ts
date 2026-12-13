@@ -14,17 +14,13 @@
 
 import { createClient } from "jsr:@supabase/supabase-js@2";
 import {
-  applicantReply, BETA_CAP, CONSENT_VERSION, notifyEmail, REPLY_TO, SITE_URL, validateApplication,
+  applicantReply, BETA_CAP, CONSENT_VERSION, notifyEmail, RATE_LIMIT_MESSAGE, rateChecks, REPLY_TO, SITE_URL,
+  validateApplication,
   withinReapplyWindow,
 } from "./policy.ts";
 import { messageFields } from "./email_brand.ts";
 
 const ALLOWED_ORIGINS = new Set(["https://actorslines.app", "https://www.actorslines.app"]);
-
-const PER_IP_PER_HOUR = 3;
-const PER_IP_PER_DAY = 10;
-const PER_EMAIL_PER_DAY = 5;
-const GLOBAL_PER_DAY = 200;
 
 function corsHeadersFor(req: Request): Record<string, string> {
   const origin = req.headers.get("Origin") ?? "";
@@ -123,13 +119,11 @@ Deno.serve(async (req) => {
       if (error) console.error("[beta-apply] rate_limit_hit failed");
       return !error && data === true;
     };
-    const ipKey = (await saltedHash(ip)) ?? "shared";
+    const ipKey = await saltedHash(ip);
     const emailKey = await saltedHash(app.email);
-    const allowed = (await limitOk(`beta-ip-h:${ipKey}`, PER_IP_PER_HOUR, "1 hour")) &&
-      (await limitOk(`beta-ip-d:${ipKey}`, PER_IP_PER_DAY, "1 day")) &&
-      (emailKey === null || (await limitOk(`beta-email-d:${emailKey}`, PER_EMAIL_PER_DAY, "1 day"))) &&
-      (await limitOk("beta-global-d", GLOBAL_PER_DAY, "1 day"));
-    if (!allowed) return fail(429, "Too many applications right now. Please try again later.");
+    for (const c of rateChecks(ipKey, emailKey)) {
+      if (!(await limitOk(c.bucket, c.max, c.window))) return fail(429, RATE_LIMIT_MESSAGE);
+    }
 
     // Duplicate rules (EC1.1, EC2.4): a pending or approved row blocks a second one; a rejected row
     // blocks it for 90 days, then a re-application is stored and linked to the earlier row.
