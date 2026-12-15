@@ -24,10 +24,17 @@ import {
   readLimitedText,
   validInstallId,
 } from "./limits.ts";
+import { secretMatches } from "./secret_compare.ts";
+import {
+  clampOccurredAt,
+  extractSettingsBaseline,
+  validateSettingEntry,
+} from "./validation.ts";
 
 // Usage-event names the app is allowed to send. Anything else is dropped on ingest.
 const ALLOWED_EVENTS = new Set([
   "setting_changed",
+  "settings_baseline",
   "feature_used",
   "app_open",
   "session_end",
@@ -88,7 +95,7 @@ Deno.serve(async (req) => {
   if (req.method !== "POST") return new Response("method not allowed", { status: 405 });
 
   const secret = req.headers.get("x-telemetry-secret");
-  if (!secret || secret !== Deno.env.get("TELEMETRY_SECRET")) {
+  if (!(await secretMatches(secret, Deno.env.get("TELEMETRY_SECRET")))) {
     return new Response("forbidden", { status: 403 });
   }
 
@@ -125,31 +132,107 @@ Deno.serve(async (req) => {
     if (body.type === "events") {
       const all = Array.isArray(body.events) ? body.events : [];
       if (all.length > MAX_EVENTS_PER_BATCH) return new Response("too many events", { status: 413 });
-      const rows = all
-        .map((e) => e as Record<string, unknown>)
-        .filter((e) => ALLOWED_EVENTS.has(String(e?.name)))
-        .map((e) => ({
+
+      const nowMs = Date.now();
+      const eventRows: Array<{
+        install_id: string;
+        event_name: string;
+        params: Record<string, string>;
+        app_version: string | null;
+        device_class: string | null;
+      }> = [];
+      const settingRows: Array<{
+        install_id: string;
+        setting_key: string;
+        setting_value: string;
+        app_version: string | null;
+        occurred_at: string;
+      }> = [];
+
+      for (const raw of all) {
+        const e = raw as Record<string, unknown>;
+        const name = clamp(e?.name, 64);
+        if (!name || !ALLOWED_EVENTS.has(name)) continue;
+        const occurredAt = clampOccurredAt(e?.occurredAt, nowMs);
+
+        if (name === "setting_changed") {
+          const rawParams = (e?.params && typeof e.params === "object" ? e.params : {}) as Record<string, unknown>;
+          const entry = validateSettingEntry(rawParams.key, rawParams.value);
+          if (!entry) continue;
+          eventRows.push({
+            install_id: installId,
+            event_name: name,
+            params: { key: entry.key, value: entry.value },
+            app_version: appVersion,
+            device_class: deviceClass,
+          });
+          settingRows.push({
+            install_id: installId,
+            setting_key: entry.key,
+            setting_value: entry.value,
+            app_version: appVersion,
+            occurred_at: occurredAt,
+          });
+          continue;
+        }
+
+        if (name === "settings_baseline") {
+          const entries = extractSettingsBaseline(e?.params);
+          if (entries.length === 0) continue;
+          eventRows.push({
+            install_id: installId,
+            event_name: name,
+            params: { count: String(entries.length) },
+            app_version: appVersion,
+            device_class: deviceClass,
+          });
+          for (const entry of entries) {
+            settingRows.push({
+              install_id: installId,
+              setting_key: entry.key,
+              setting_value: entry.value,
+              app_version: appVersion,
+              occurred_at: occurredAt,
+            });
+          }
+          continue;
+        }
+
+        eventRows.push({
           install_id: installId,
-          event_name: clamp(e.name, 64),
-          params: cleanParams(e.params),
+          event_name: name,
+          params: cleanParams(e?.params),
           app_version: appVersion,
           device_class: deviceClass,
-        }));
-      if (rows.length === 0) return json({ inserted: 0 });
+        });
+      }
+
+      if (eventRows.length === 0) return json({ inserted: 0 });
+
       // Over a daily cap: answer 200 with nothing stored, so the shipped app drops the batch
       // instead of retrying it forever (it keeps rows queued on any non-2xx).
       const used = await usage(admin, "telemetry_events", installId);
       if (!used) return new Response("try again later", { status: 503 });
-      const room = allowedRows(rows.length, used.install, DAILY_EVENTS_PER_INSTALL, used.global, DAILY_EVENTS_GLOBAL);
+      const room = allowedRows(eventRows.length, used.install, DAILY_EVENTS_PER_INSTALL, used.global, DAILY_EVENTS_GLOBAL);
       if (room === 0) {
         if (used.global >= DAILY_EVENTS_GLOBAL) console.warn("[telemetry] global daily event cap hit");
         return json({ inserted: 0, dropped: "daily_cap" });
       }
-      const { error } = await admin.from("telemetry_events").insert(rows.slice(0, room));
+
+      const { error } = await admin.from("telemetry_events").insert(eventRows.slice(0, room));
       if (error) {
         console.error("[telemetry] event insert failed", error);
         return new Response("insert failed", { status: 500 });
       }
+
+      if (settingRows.length > 0) {
+        const { error: upsertErr } = await admin.rpc("upsert_device_settings", { p_rows: settingRows });
+        if (upsertErr) {
+          console.error("[telemetry] device settings upsert failed", upsertErr);
+          return new Response("upsert failed", { status: 500 });
+        }
+      }
+
       return json({ inserted: room });
     }
 

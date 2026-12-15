@@ -236,7 +236,7 @@ export default function PrivacyPage() {
         </li>
         <li>
           send anonymous usage data, <strong>only if you turn it on</strong> (off by default). It contains which
-          features you use, how often and how long, the app version, your phone&apos;s make, model and Android version and a random identifier not
+          features you use, how often and how long, your app settings, the app version, your phone&apos;s make, model and Android version and a random identifier not
           linked to your name, email or account. You can reset or switch it off at any time;
         </li>
         <li>
