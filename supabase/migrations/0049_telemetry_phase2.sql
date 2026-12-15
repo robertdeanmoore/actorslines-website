@@ -187,7 +187,7 @@ stable
 security invoker
 set search_path = ''
 as $$
-  select distinct v.app_version
+  select v.app_version
   from (
     select te.app_version
       from public.telemetry_events te
