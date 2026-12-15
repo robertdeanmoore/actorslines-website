@@ -28,6 +28,8 @@ import { secretMatches } from "./secret_compare.ts";
 import {
   clampOccurredAt,
   extractSettingsBaseline,
+  selectAdmittedSettings,
+  type SettingRow,
   validateSettingEntry,
 } from "./validation.ts";
 
@@ -141,13 +143,7 @@ Deno.serve(async (req) => {
         app_version: string | null;
         device_class: string | null;
       }> = [];
-      const settingRows: Array<{
-        install_id: string;
-        setting_key: string;
-        setting_value: string;
-        app_version: string | null;
-        occurred_at: string;
-      }> = [];
+      const settingsPerEvent: SettingRow[][] = [];
 
       for (const raw of all) {
         const e = raw as Record<string, unknown>;
@@ -166,13 +162,15 @@ Deno.serve(async (req) => {
             app_version: appVersion,
             device_class: deviceClass,
           });
-          settingRows.push({
-            install_id: installId,
-            setting_key: entry.key,
-            setting_value: entry.value,
-            app_version: appVersion,
-            occurred_at: occurredAt,
-          });
+          settingsPerEvent.push([
+            {
+              install_id: installId,
+              setting_key: entry.key,
+              setting_value: entry.value,
+              app_version: appVersion,
+              occurred_at: occurredAt,
+            },
+          ]);
           continue;
         }
 
@@ -186,15 +184,15 @@ Deno.serve(async (req) => {
             app_version: appVersion,
             device_class: deviceClass,
           });
-          for (const entry of entries) {
-            settingRows.push({
+          settingsPerEvent.push(
+            entries.map((entry) => ({
               install_id: installId,
               setting_key: entry.key,
               setting_value: entry.value,
               app_version: appVersion,
               occurred_at: occurredAt,
-            });
-          }
+            })),
+          );
           continue;
         }
 
@@ -205,6 +203,7 @@ Deno.serve(async (req) => {
           app_version: appVersion,
           device_class: deviceClass,
         });
+        settingsPerEvent.push([]);
       }
 
       if (eventRows.length === 0) return json({ inserted: 0 });
@@ -225,6 +224,7 @@ Deno.serve(async (req) => {
         return new Response("insert failed", { status: 500 });
       }
 
+      const settingRows = selectAdmittedSettings(settingsPerEvent, room);
       if (settingRows.length > 0) {
         const { error: upsertErr } = await admin.rpc("upsert_device_settings", { p_rows: settingRows });
         if (upsertErr) {

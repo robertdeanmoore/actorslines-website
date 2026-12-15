@@ -1141,7 +1141,7 @@ function DistributionBar({ night, row }: { night: boolean; row: SettledRow }) {
 
   const fills: string[] = night
     ? ["var(--accent)", "var(--link)", "var(--ok)", "var(--info)", "var(--fg-faint)"]
-    : ["bg-brand", "bg-blue-300", "bg-green-700", "bg-slate-500", "bg-gray-400"];
+    : ["bg-brand", "bg-blue-300", "bg-green-700", "bg-slate-500", "bg-gray-600"];
   const fillText: string[] = night
     ? ["var(--on-accent)", "var(--on-accent)", "var(--on-accent)", "var(--on-accent)", "var(--on-accent)"]
     : ["text-white", "text-gray-900", "text-white", "text-white", "text-white"];

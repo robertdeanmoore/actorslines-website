@@ -3,7 +3,10 @@ import assert from "node:assert/strict";
 import {
   ALLOWED_SETTING_KEYS,
   clampOccurredAt,
+  dedupeSettingRows,
   extractSettingsBaseline,
+  selectAdmittedSettings,
+  type SettingRow,
   validateSettingEntry,
 } from "./validation.ts";
 
@@ -73,3 +76,108 @@ test("clampOccurredAt accepts recent past/slight future and clamps out-of-bounds
   assert.equal(clampOccurredAt(null, now), new Date(now).toISOString());
   assert.equal(clampOccurredAt(Number.NaN, now), new Date(now).toISOString());
 });
+
+test("dedupeSettingRows keeps latest occurred_at per (install_id, setting_key)", () => {
+  const rows: SettingRow[] = [
+    {
+      install_id: "inst-1",
+      setting_key: "theme_mode",
+      setting_value: "DARK",
+      app_version: "1.0",
+      occurred_at: "2026-12-15T10:05:00.000Z",
+    },
+    {
+      install_id: "inst-1",
+      setting_key: "theme_mode",
+      setting_value: "LIGHT",
+      app_version: "1.0",
+      occurred_at: "2026-12-15T10:01:00.000Z",
+    },
+    {
+      install_id: "inst-1",
+      setting_key: "line_text_size",
+      setting_value: "16",
+      app_version: "1.0",
+      occurred_at: "2026-12-15T10:02:00.000Z",
+    },
+    {
+      install_id: "inst-2",
+      setting_key: "theme_mode",
+      setting_value: "PAPER",
+      app_version: "1.0",
+      occurred_at: "2026-12-15T10:03:00.000Z",
+    },
+  ];
+  assert.deepEqual(dedupeSettingRows(rows), [
+    {
+      install_id: "inst-1",
+      setting_key: "theme_mode",
+      setting_value: "DARK",
+      app_version: "1.0",
+      occurred_at: "2026-12-15T10:05:00.000Z",
+    },
+    {
+      install_id: "inst-1",
+      setting_key: "line_text_size",
+      setting_value: "16",
+      app_version: "1.0",
+      occurred_at: "2026-12-15T10:02:00.000Z",
+    },
+    {
+      install_id: "inst-2",
+      setting_key: "theme_mode",
+      setting_value: "PAPER",
+      app_version: "1.0",
+      occurred_at: "2026-12-15T10:03:00.000Z",
+    },
+  ]);
+});
+
+test("selectAdmittedSettings excludes settings from events dropped past room", () => {
+  const settingsPerEvent: SettingRow[][] = [
+    [
+      {
+        install_id: "inst-1",
+        setting_key: "theme_mode",
+        setting_value: "LIGHT",
+        app_version: "1.0",
+        occurred_at: "2026-12-15T10:00:00.000Z",
+      },
+      {
+        install_id: "inst-1",
+        setting_key: "line_text_size",
+        setting_value: "14",
+        app_version: "1.0",
+        occurred_at: "2026-12-15T10:00:00.000Z",
+      },
+    ],
+    [],
+    [
+      {
+        install_id: "inst-1",
+        setting_key: "theme_mode",
+        setting_value: "DARK",
+        app_version: "1.0",
+        occurred_at: "2026-12-15T10:05:00.000Z",
+      },
+    ],
+  ];
+  assert.deepEqual(selectAdmittedSettings(settingsPerEvent, 2), [
+    {
+      install_id: "inst-1",
+      setting_key: "theme_mode",
+      setting_value: "LIGHT",
+      app_version: "1.0",
+      occurred_at: "2026-12-15T10:00:00.000Z",
+    },
+    {
+      install_id: "inst-1",
+      setting_key: "line_text_size",
+      setting_value: "14",
+      app_version: "1.0",
+      occurred_at: "2026-12-15T10:00:00.000Z",
+    },
+  ]);
+  assert.deepEqual(selectAdmittedSettings(settingsPerEvent, 0), []);
+});
+

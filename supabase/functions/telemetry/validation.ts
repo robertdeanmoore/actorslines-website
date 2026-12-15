@@ -151,3 +151,35 @@ export function clampOccurredAt(raw: unknown, nowMs = Date.now()): string {
   }
   return new Date(raw).toISOString();
 }
+
+export interface SettingRow {
+  install_id: string;
+  setting_key: string;
+  setting_value: string;
+  app_version: string | null;
+  occurred_at: string;
+}
+
+/** Deduplicates setting rows by (install_id, setting_key), keeping the latest occurred_at (ties keep later row). */
+export function dedupeSettingRows<
+  T extends { install_id: string; setting_key: string; occurred_at: string },
+>(rows: readonly T[]): T[] {
+  const byKey = new Map<string, T>();
+  for (const row of rows) {
+    const k = `${row.install_id}\0${row.setting_key}`;
+    const prev = byKey.get(k);
+    if (!prev || Date.parse(row.occurred_at) >= Date.parse(prev.occurred_at)) {
+      byKey.set(k, row);
+    }
+  }
+  return Array.from(byKey.values());
+}
+
+/** Collects setting rows only from the `room` admitted events and deduplicates them. */
+export function selectAdmittedSettings<
+  T extends { install_id: string; setting_key: string; occurred_at: string },
+>(settingsPerEvent: readonly (readonly T[])[], room: number): T[] {
+  if (room <= 0) return [];
+  return dedupeSettingRows(settingsPerEvent.slice(0, room).flat());
+}
+
