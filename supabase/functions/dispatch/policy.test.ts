@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
   AUDIO_MAX_BYTES, captchaRequired, IMAGE_MAX_BYTES, isServerCall, kindLabel, parseKind,
-  storagePathFor, triageRequestBucket, validateAttachments,
+  storagePathFor, triageRequestBucket, validateAttachments, validateSubmitRequestBody,
 } from "./policy.ts";
 
 test("captcha skipped only for admin on manual triage", () => {
@@ -79,4 +79,57 @@ test("storagePathFor: builds request/{id}/{uuid}.{ext} including webm", () => {
   assert.equal(storagePathFor(9, uuid, "audio/webm"), `request/9/${uuid}.webm`);
   assert.equal(storagePathFor(9, uuid, "audio/wav"), null);
   assert.equal(storagePathFor(0, uuid, "audio/webm"), null);
+});
+
+test("validateSubmitRequestBody: voice_note_only allows empty detail fields when audio present", () => {
+  const ok = validateSubmitRequestBody({
+    kind: "support",
+    title: "Voice note bug report",
+    goal: "",
+    where_in_app: "",
+    how_it_works: "",
+    usage_frequency: "",
+    extra_notes: "",
+    voice_note_only: true,
+    attachments: [{ kind: "audio", mime: "audio/mp4", size: 12345 }],
+  });
+  assert.equal(ok.ok, true);
+  if (ok.ok) {
+    assert.equal(ok.voiceNoteOnly, true);
+    assert.equal(ok.kind, "support");
+  }
+});
+
+test("validateSubmitRequestBody: voice_note_only requires audio attachment and title 5..80", () => {
+  const noAudio = validateSubmitRequestBody({
+    kind: "enhancement",
+    title: "Voice note idea",
+    goal: "",
+    where_in_app: "",
+    how_it_works: "",
+    voice_note_only: true,
+    attachments: [{ kind: "image", mime: "image/png", size: 1000 }],
+  });
+  assert.equal(noAudio.ok, false);
+
+  const shortTitle = validateSubmitRequestBody({
+    kind: "enhancement",
+    title: "Hi",
+    goal: "",
+    where_in_app: "",
+    how_it_works: "",
+    voice_note_only: true,
+    attachments: [{ kind: "audio", mime: "audio/mp4", size: 1000 }],
+  });
+  assert.equal(shortTitle.ok, false);
+
+  const normalMissingGoal = validateSubmitRequestBody({
+    kind: "enhancement",
+    title: "Normal request",
+    goal: "Too short",
+    where_in_app: "Practice mode",
+    how_it_works: "A".repeat(30),
+    voice_note_only: false,
+  });
+  assert.equal(normalMissingGoal.ok, false);
 });

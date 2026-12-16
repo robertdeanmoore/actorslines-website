@@ -442,7 +442,7 @@ test("GET /audio-pending returns confirmed untranscribed audio with <=300s signe
   };
   const { deps, calls } = mkDeps([
     [attRow],
-    [REQUEST_ROW],
+    [{ ...REQUEST_ROW, voice_note_only: true }],
     { signedURL: "/object/sign/request-attachments/request/12/x.webm?token=SECRET_SIGNED_TOK" },
   ]);
   const lines: string[] = [];
@@ -458,6 +458,8 @@ test("GET /audio-pending returns confirmed untranscribed audio with <=300s signe
   const body = await r.json();
   assert.equal(body.items.length, 1);
   assert.equal(body.items[0].attachment_id, 77);
+  assert.equal(body.items[0].voice_note_only, true);
+  assert.ok(calls[1].url.includes("voice_note_only"));
   assert.equal(
     body.items[0].signed_download_url,
     "https://proj.supabase.co/storage/v1/object/sign/request-attachments/request/12/x.webm?token=SECRET_SIGNED_TOK",

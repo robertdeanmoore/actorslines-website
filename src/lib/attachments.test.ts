@@ -53,10 +53,31 @@ test("normalizeAttachmentFile: MIME aliases", () => {
   assert.equal(normalizeAttachmentFile({ name: "a.m4a", type: "audio/x-m4a", size: 10 }).mime, "audio/mp4");
   assert.equal(normalizeAttachmentFile({ name: "a.m4a", type: "audio/m4a", size: 10 }).mime, "audio/mp4");
   assert.equal(normalizeAttachmentFile({ name: "a.m4a", type: "audio/mp4a-latm", size: 10 }).mime, "audio/mp4");
+  assert.equal(normalizeAttachmentFile({ name: "a.m4a", type: "video/mp4", size: 10 }).mime, "audio/mp4");
+  assert.equal(normalizeAttachmentFile({ name: "a.mp4", type: "video/mp4", size: 10 }, "audio").mime, "audio/mp4");
+  assert.equal(normalizeAttachmentFile({ name: "clip.mp4", type: "video/mp4", size: 10 }).ok, false);
   assert.equal(normalizeAttachmentFile({ name: "a.mp3", type: "audio/mp3", size: 10 }).mime, "audio/mpeg");
   assert.equal(normalizeAttachmentFile({ name: "a.aac", type: "audio/x-aac", size: 10 }).mime, "audio/aac");
   assert.equal(normalizeAttachmentFile({ name: "a.ogg", type: "application/ogg", size: 10 }).mime, "audio/ogg");
   assert.equal(normalizeAttachmentFile({ name: "a.webm", type: "video/webm", size: 10 }).mime, "audio/webm");
+});
+
+test("normalizeAttachmentFile: all 5 stated audio formats normalize cleanly", () => {
+  const cases = [
+    { name: "voice.m4a", type: "audio/mp4", expected: "audio/mp4" },
+    { name: "voice.aac", type: "audio/aac", expected: "audio/aac" },
+    { name: "voice.ogg", type: "audio/ogg", expected: "audio/ogg" },
+    { name: "voice.mp3", type: "audio/mpeg", expected: "audio/mpeg" },
+    { name: "voice.webm", type: "audio/webm", expected: "audio/webm" },
+  ];
+  for (const c of cases) {
+    const res = normalizeAttachmentFile({ name: c.name, type: c.type, size: 1024 }, "audio");
+    assert.equal(res.ok, true, c.name);
+    if (res.ok) {
+      assert.equal(res.kind, "audio");
+      assert.equal(res.mime, c.expected);
+    }
+  }
 });
 
 test("normalizeAttachmentFile: strips MIME parameters", () => {

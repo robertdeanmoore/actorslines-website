@@ -1,5 +1,5 @@
-import { useRef, useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { useEffect, useRef, useState } from "react";
+import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { supabase } from "../../lib/supabase";
 import TurnstileWidget, { turnstileConfigured, useNightWidgetSize } from "../../components/TurnstileWidget";
 import type { TurnstileInstance } from "@marsidev/react-turnstile";
@@ -10,11 +10,15 @@ import Button from "../../components/ui/Button";
 import Callout from "../../components/ui/Callout";
 import { Field, Input, Select, Textarea } from "../../components/ui/Field";
 import type { RequestKind } from "../../lib/types";
-import { normalizeAttachmentFile } from "../../lib/attachments";
+import { ATTACHMENT_BUCKET, normalizeAttachmentFile } from "../../lib/attachments";
 
 const FREQUENCIES = [
   "Every session", "Most sessions", "Occasionally", "Rarely, but it matters when I need it",
 ];
+
+function parseKindParam(raw: string | null): RequestKind {
+  return raw === "support" ? "support" : "enhancement";
+}
 
 interface SelectedFile {
   kind: "image" | "audio";
@@ -32,7 +36,8 @@ interface PendingUpload {
 
 export default function NewRequestPage() {
   const navigate = useNavigate();
-  const [kind, setKind] = useState<RequestKind>("enhancement");
+  const [searchParams] = useSearchParams();
+  const [kind, setKind] = useState<RequestKind>(() => parseKindParam(searchParams.get("kind")));
   const [title, setTitle] = useState("");
   const [goal, setGoal] = useState("");
   const [whereInApp, setWhereInApp] = useState("");
@@ -50,6 +55,8 @@ export default function NewRequestPage() {
   const [imagePick, setImagePick] = useState<SelectedFile | null>(null);
   const [imagePreview, setImagePreview] = useState<string | null>(null);
   const [audioPick, setAudioPick] = useState<SelectedFile | null>(null);
+  const [audioIsReport, setAudioIsReport] = useState(false);
+  const [audioReportError, setAudioReportError] = useState("");
   const [pickError, setPickError] = useState("");
   const imageInputRef = useRef<HTMLInputElement>(null);
   const audioInputRef = useRef<HTMLInputElement>(null);
@@ -62,6 +69,15 @@ export default function NewRequestPage() {
 
   const locked = createdRequestId !== null;
   const hasAttachments = imagePick !== null || audioPick !== null;
+  const voiceNoteOnly = audioIsReport && audioPick !== null;
+
+  useEffect(() => {
+    if (locked) return;
+    const raw = searchParams.get("kind");
+    if (raw === "support" || raw === "enhancement") {
+      setKind(raw);
+    }
+  }, [locked, searchParams]);
 
   function clearImage() {
     setImagePick(null);
@@ -71,6 +87,8 @@ export default function NewRequestPage() {
 
   function clearAudio() {
     setAudioPick(null);
+    setAudioIsReport(false);
+    setAudioReportError("");
     if (audioInputRef.current) audioInputRef.current.value = "";
   }
 
@@ -78,7 +96,7 @@ export default function NewRequestPage() {
     setPickError("");
     const f = e.target.files?.[0];
     if (!f) { clearImage(); return; }
-    const check = normalizeAttachmentFile(f);
+    const check = normalizeAttachmentFile(f, "image");
     if (!check.ok) {
       setPickError(check.error);
       clearImage();
@@ -100,7 +118,7 @@ export default function NewRequestPage() {
     setPickError("");
     const f = e.target.files?.[0];
     if (!f) { clearAudio(); return; }
-    const check = normalizeAttachmentFile(f);
+    const check = normalizeAttachmentFile(f, "audio");
     if (!check.ok) {
       setPickError(check.error);
       clearAudio();
@@ -112,6 +130,17 @@ export default function NewRequestPage() {
       return;
     }
     setAudioPick({ kind: "audio", file: f, mime: check.mime, size: check.size });
+    setAudioReportError("");
+  }
+
+  function toggleAudioIsReport(checked: boolean) {
+    if (checked && !audioPick) {
+      setAudioIsReport(false);
+      setAudioReportError("Please attach an audio file above before ticking this box.");
+      return;
+    }
+    setAudioReportError("");
+    setAudioIsReport(checked);
   }
 
   function selectedList(): SelectedFile[] {
@@ -124,9 +153,11 @@ export default function NewRequestPage() {
       for (const u of uploads) {
         const match = files.find((s) => s.kind === u.kind);
         if (!match) continue;
+        // Re-wrap with normalized content_type so FormData sends e.g. audio/mp4 instead of raw Windows video/mp4.
+        const uploadFile = new File([match.file], match.file.name, { type: u.content_type });
         const { error: upErr } = await supabase.storage
-          .from("request-attachments")
-          .uploadToSignedUrl(u.path, u.token, match.file, { contentType: u.content_type });
+          .from(ATTACHMENT_BUCKET)
+          .uploadToSignedUrl(u.path, u.token, uploadFile, { contentType: u.content_type });
         if (upErr) throw new Error(upErr.message);
       }
       const { error: confirmErr } = await supabase.functions.invoke("submit-request-app", {
@@ -171,7 +202,7 @@ export default function NewRequestPage() {
   async function submit(e: React.FormEvent) {
     e.preventDefault();
     setError("");
-    if (goal.trim().length < 30 || howItWorks.trim().length < 30) {
+    if (!voiceNoteOnly && (goal.trim().length < 30 || howItWorks.trim().length < 30)) {
       setError("Please give us a little more detail in the starred boxes — a sentence or two is plenty.");
       return;
     }
@@ -191,6 +222,7 @@ export default function NewRequestPage() {
         how_it_works: howItWorks.trim(),
         usage_frequency: frequency,
         extra_notes: extra.trim(),
+        voice_note_only: voiceNoteOnly,
         attachments,
       },
     });
@@ -240,52 +272,105 @@ export default function NewRequestPage() {
 
   const privacyNote =
     "Attached files are reviewed by our team with your report and are deleted once we no longer need them.";
+  const audioReportHelper =
+    "If you prefer to submit your request as a detailed voice note, you do not need to fill in all the boxes below. Please make sure you cover the points so when it is transcribed, we have everything we need to action and review it.";
 
   function imagePicker(night: boolean) {
-    const cls = night ? "text-sm text-fg" : "w-full rounded-md border border-gray-300 px-3 py-2 text-sm";
     return (
       <div className="mt-4">
-        <label className={night ? "text-sm" : "block text-sm font-medium text-gray-700 mt-4"}
+        <label className={night ? "text-sm block" : "block text-sm font-medium text-gray-700 mt-4"}
           htmlFor="al-attach-image">Screenshot (optional)</label>
-        <p className={night ? "text-xs text-fg-muted" : "text-xs text-gray-500 mb-1"}>
+        <p className={night ? "text-xs text-fg-muted mt-0.5 mb-2" : "text-xs text-gray-500 mb-2"}>
           PNG, JPG or WebP, up to 5 MB.
         </p>
         <input id="al-attach-image" ref={imageInputRef} type="file" disabled={locked}
-          accept="image/png,image/jpeg,image/webp" onChange={pickImage} className={cls} />
-        {imagePick && (
+          accept="image/png,image/jpeg,image/webp" onChange={pickImage} className="al-sr-only" />
+        <div className="flex flex-wrap items-center gap-2">
+          {night ? (
+            <Button type="button" variant="secondary" disabled={locked}
+              onClick={() => imageInputRef.current?.click()}>
+              {imagePick ? "Change screenshot" : "Choose screenshot"}
+            </Button>
+          ) : (
+            <button type="button" disabled={locked} onClick={() => imageInputRef.current?.click()}
+              className="rounded-md border border-gray-300 bg-white px-3 py-1.5 text-sm font-medium text-gray-700 hover:bg-gray-50 disabled:opacity-50">
+              {imagePick ? "Change screenshot" : "Choose screenshot"}
+            </button>
+          )}
+          {imagePick && (
+            <span className={night
+              ? "inline-flex items-center gap-2 rounded-full border border-line px-3 py-1 text-xs text-fg-muted"
+              : "inline-flex items-center gap-2 rounded-full border border-gray-300 bg-gray-50 px-3 py-1 text-xs text-gray-700"}>
+              <span className="truncate max-w-[220px]">{imagePick.file.name}</span>
+              <button type="button" disabled={locked} onClick={clearImage} className="underline">Remove</button>
+            </span>
+          )}
+        </div>
+        {imagePick && imagePreview && (
           <div className="mt-2">
-            {imagePreview && (
-              <img src={imagePreview} alt="Selected screenshot preview"
-                className="max-h-[200px] max-w-full rounded-md border border-line" />
-            )}
-            <p className={night ? "text-xs text-fg-muted mt-1" : "text-xs text-gray-500 mt-1"}>
-              {imagePick.file.name} <button type="button" disabled={locked} onClick={clearImage}
-                className="underline">Remove</button>
-            </p>
+            <img src={imagePreview} alt="Selected screenshot preview"
+              className="max-h-[200px] max-w-full rounded-md border border-line" />
           </div>
         )}
       </div>
     );
   }
 
-  function audioPicker(night: boolean) {
-    const cls = night ? "text-sm text-fg" : "w-full rounded-md border border-gray-300 px-3 py-2 text-sm";
+  function audioSection(night: boolean) {
     return (
       <div className="mt-4">
-        <label className={night ? "text-sm" : "block text-sm font-medium text-gray-700 mt-4"}
+        <label className={night ? "text-sm block" : "block text-sm font-medium text-gray-700 mt-4"}
           htmlFor="al-attach-audio">Audio recording (optional)</label>
-        <p className={night ? "text-xs text-fg-muted" : "text-xs text-gray-500 mb-1"}>
+        <p className={night ? "text-xs text-fg-muted mt-0.5 mb-2" : "text-xs text-gray-500 mb-2"}>
           M4A, AAC, OGG, MP3 or WebM, up to 5 minutes and 10 MB.
         </p>
         <input id="al-attach-audio" ref={audioInputRef} type="file" disabled={locked}
           accept="audio/mp4,audio/aac,audio/ogg,audio/mpeg,audio/webm,.m4a,.aac,.ogg,.oga,.mp3,.webm"
-          onChange={pickAudio} className={cls} />
-        {audioPick && (
-          <p className={night ? "text-xs text-fg-muted mt-1" : "text-xs text-gray-500 mt-1"}>
-            {audioPick.file.name} <button type="button" disabled={locked} onClick={clearAudio}
-              className="underline">Remove</button>
+          onChange={pickAudio} className="al-sr-only" />
+        <div className="flex flex-wrap items-center gap-2">
+          {night ? (
+            <Button type="button" variant="secondary" disabled={locked}
+              onClick={() => audioInputRef.current?.click()}>
+              {audioPick ? "Change audio file" : "Choose audio file"}
+            </Button>
+          ) : (
+            <button type="button" disabled={locked} onClick={() => audioInputRef.current?.click()}
+              className="rounded-md border border-gray-300 bg-white px-3 py-1.5 text-sm font-medium text-gray-700 hover:bg-gray-50 disabled:opacity-50">
+              {audioPick ? "Change audio file" : "Choose audio file"}
+            </button>
+          )}
+          {audioPick && (
+            <span className={night
+              ? "inline-flex items-center gap-2 rounded-full border border-line px-3 py-1 text-xs text-fg-muted"
+              : "inline-flex items-center gap-2 rounded-full border border-gray-300 bg-gray-50 px-3 py-1 text-xs text-gray-700"}>
+              <span className="truncate max-w-[220px]">{audioPick.file.name}</span>
+              <button type="button" disabled={locked} onClick={clearAudio} className="underline">Remove</button>
+            </span>
+          )}
+        </div>
+
+        <div className="mt-3">
+          <label className="flex items-start gap-2 cursor-pointer">
+            <input
+              type="checkbox"
+              checked={audioIsReport}
+              disabled={locked}
+              onChange={(e) => toggleAudioIsReport(e.target.checked)}
+              className="mt-0.5 h-4 w-4 rounded"
+            />
+            <span className={night ? "text-sm text-fg" : "text-sm font-medium text-gray-700"}>
+              Tick here if your audio file is your report that covers the fields below.
+            </span>
+          </label>
+          <p className={night ? "text-xs text-fg-muted mt-1 ml-6" : "text-xs text-gray-500 mt-1 ml-6"}>
+            {audioReportHelper}
           </p>
-        )}
+          {audioReportError && (
+            night
+              ? <Callout tone="error" className="mt-2">{audioReportError}</Callout>
+              : <p className="mt-2 text-sm text-red-600">{audioReportError}</p>
+          )}
+        </div>
       </div>
     );
   }
@@ -305,11 +390,21 @@ export default function NewRequestPage() {
     );
   }
 
+  const goalLabel = support
+    ? (voiceNoteOnly ? "What went wrong? (optional)" : "What went wrong? *")
+    : (voiceNoteOnly ? "What are you trying to achieve? (optional)" : "What are you trying to achieve? *");
+  const whereLabel = support
+    ? (voiceNoteOnly ? "Where in the app did it happen? (optional)" : "Where in the app did it happen? *")
+    : (voiceNoteOnly ? "Where in the app would this fit? (optional)" : "Where in the app would this fit? *");
+  const howLabel = support
+    ? (voiceNoteOnly ? "What were you doing when it happened? (optional)" : "What were you doing when it happened? *")
+    : (voiceNoteOnly ? "How might it work? (optional)" : "How might it work? *");
+
   // ---- Page -------------------------------------------------------------------------
 
   if (isNightTheme()) {
     // Night look (slice 5b): same fields, validation, submit handler (dispatch function) and Turnstile gating
-    // as the default look. Labels keep their "*" because the shared validation message says "starred boxes".
+    // as the default look. Labels keep their "*" when required because the shared validation message says "starred boxes".
     return (
       <Container size="formWide" className="al-members">
         <Card as="div" tone="dense">
@@ -342,32 +437,36 @@ export default function NewRequestPage() {
               )}
             </Field>
 
-            <Field label={support ? "What went wrong? *" : "What are you trying to achieve? *"}
+            {audioSection(true)}
+            {pickError && <Callout tone="error" className="mt-2">{pickError}</Callout>}
+
+            <Field label={goalLabel}
               help={support
                 ? "What happened, and what did you expect to happen instead?"
                 : "The problem or wish — not the solution. What's getting in your way today?"}>
               {(control) => (
-                <Textarea {...control} required rows={3} maxLength={2000} value={goal} disabled={locked}
+                <Textarea {...control} required={!voiceNoteOnly} rows={3} maxLength={2000} value={goal} disabled={locked}
                   onChange={(e) => setGoal(e.target.value)}
                   placeholder="e.g. When I'm first learning a scene the cue lines come too fast for me to think…" />
               )}
             </Field>
 
-            <Field label={support ? "Where in the app did it happen? *" : "Where in the app would this fit? *"}
+            <Field label={whereLabel}
               help="Name the screen or moment — Practice, the scene list, importing…">
               {(control) => (
-                <Input {...control} required minLength={10} maxLength={300} value={whereInApp} disabled={locked}
+                <Input {...control} required={!voiceNoteOnly} minLength={voiceNoteOnly ? undefined : 10} maxLength={300}
+                  value={whereInApp} disabled={locked}
                   onChange={(e) => setWhereInApp(e.target.value)}
                   placeholder="e.g. Practice mode, while the other characters are speaking" />
               )}
             </Field>
 
-            <Field label={support ? "What were you doing when it happened? *" : "How might it work? *"}
+            <Field label={howLabel}
               help={support
                 ? "The steps you took, as best you remember them."
                 : "Your best guess is fine — a slider? a button? something automatic?"}>
               {(control) => (
-                <Textarea {...control} required rows={3} maxLength={2000} value={howItWorks} disabled={locked}
+                <Textarea {...control} required={!voiceNoteOnly} rows={3} maxLength={2000} value={howItWorks} disabled={locked}
                   onChange={(e) => setHowItWorks(e.target.value)}
                   placeholder="e.g. A speed control on the run screen, like audiobook apps have…" />
               )}
@@ -392,9 +491,7 @@ export default function NewRequestPage() {
             </Field>
 
             {imagePicker(true)}
-            {audioPicker(true)}
             <p className="text-xs text-fg-muted mt-2">{privacyNote}</p>
-            {pickError && <Callout tone="error" className="mt-2">{pickError}</Callout>}
             {uploadTrouble(true)}
 
             <TurnstileWidget ref={turnstileRef} onToken={setCaptchaToken} theme="dark" size={widgetSize} className="mt-5 max-w-full min-h-[65px] overflow-hidden" />
@@ -436,29 +533,33 @@ export default function NewRequestPage() {
           onChange={(e) => setTitle(e.target.value)} className={field}
           placeholder="e.g. Slow down the other characters' voices" />
 
-        <label className={label}>{support ? "What went wrong? *" : "What are you trying to achieve? *"}</label>
+        {audioSection(false)}
+        {pickError && <p className="mt-2 text-sm text-red-600">{pickError}</p>}
+
+        <label className={label}>{goalLabel}</label>
         <p className="text-xs text-gray-500 mb-1">
           {support
             ? "What happened, and what did you expect to happen instead?"
             : "The problem or wish — not the solution. What's getting in your way today?"}
         </p>
-        <textarea required rows={3} maxLength={2000} value={goal} disabled={locked}
+        <textarea required={!voiceNoteOnly} rows={3} maxLength={2000} value={goal} disabled={locked}
           onChange={(e) => setGoal(e.target.value)} className={field}
           placeholder="e.g. When I'm first learning a scene the cue lines come too fast for me to think…" />
 
-        <label className={label}>{support ? "Where in the app did it happen? *" : "Where in the app would this fit? *"}</label>
+        <label className={label}>{whereLabel}</label>
         <p className="text-xs text-gray-500 mb-1">Name the screen or moment — Practice, the scene list, importing…</p>
-        <input required minLength={10} maxLength={300} value={whereInApp} disabled={locked}
+        <input required={!voiceNoteOnly} minLength={voiceNoteOnly ? undefined : 10} maxLength={300}
+          value={whereInApp} disabled={locked}
           onChange={(e) => setWhereInApp(e.target.value)} className={field}
           placeholder="e.g. Practice mode, while the other characters are speaking" />
 
-        <label className={label}>{support ? "What were you doing when it happened? *" : "How might it work? *"}</label>
+        <label className={label}>{howLabel}</label>
         <p className="text-xs text-gray-500 mb-1">
           {support
             ? "The steps you took, as best you remember them."
             : "Your best guess is fine — a slider? a button? something automatic?"}
         </p>
-        <textarea required rows={3} maxLength={2000} value={howItWorks} disabled={locked}
+        <textarea required={!voiceNoteOnly} rows={3} maxLength={2000} value={howItWorks} disabled={locked}
           onChange={(e) => setHowItWorks(e.target.value)} className={field}
           placeholder="e.g. A speed control on the run screen, like audiobook apps have…" />
 
@@ -474,9 +575,7 @@ export default function NewRequestPage() {
           placeholder="Optional — examples from other apps, edge cases, anything." />
 
         {imagePicker(false)}
-        {audioPicker(false)}
         <p className="text-xs text-gray-500 mt-2">{privacyNote}</p>
-        {pickError && <p className="mt-2 text-sm text-red-600">{pickError}</p>}
         {uploadTrouble(false)}
 
         <TurnstileWidget ref={turnstileRef} onToken={setCaptchaToken} />

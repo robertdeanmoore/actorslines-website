@@ -89,3 +89,48 @@ export function storagePathFor(requestId: number, uuid: string, mime: string): s
   if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(uuid)) return null;
   return `request/${requestId}/${uuid}.${ext}`;
 }
+
+export const FREQUENCIES = ["", "Every session", "Most sessions", "Occasionally", "Rarely, but it matters when I need it"];
+
+export function requestFieldLimits(voiceNoteOnly: boolean): Record<string, readonly [number, number]> {
+  return {
+    title: [5, 80],
+    goal: [voiceNoteOnly ? 0 : 30, 2000],
+    where_in_app: [voiceNoteOnly ? 0 : 10, 300],
+    how_it_works: [voiceNoteOnly ? 0 : 30, 2000],
+    usage_frequency: [0, 100],
+    extra_notes: [0, 2000],
+  };
+}
+
+export function validateSubmitRequestBody(
+  body: Record<string, unknown>,
+): { ok: true; kind: RequestKind; voiceNoteOnly: boolean; clean: Record<string, string>; attachments: DeclaredAttachment[] } | { ok: false; error: string } {
+  const kind = parseKind(body.kind);
+  if (!kind) return { ok: false, error: 'Field "kind" must be "enhancement" or "support"' };
+
+  if (body.voice_note_only !== undefined && typeof body.voice_note_only !== "boolean") {
+    return { ok: false, error: 'Field "voice_note_only" must be a boolean' };
+  }
+  const voiceNoteOnly = body.voice_note_only === true;
+
+  const clean: Record<string, string> = {};
+  for (const [key, [min, max]] of Object.entries(requestFieldLimits(voiceNoteOnly))) {
+    const v = typeof body[key] === "string" ? body[key].trim() : "";
+    if (v.length < min || v.length > max) {
+      return { ok: false, error: `Field "${key}" must be ${min}-${max} characters` };
+    }
+    clean[key] = v;
+  }
+  if (!FREQUENCIES.includes(clean.usage_frequency)) {
+    return { ok: false, error: "Unknown usage_frequency" };
+  }
+
+  const attCheck = validateAttachments(body.attachments);
+  if (!attCheck.ok) return attCheck;
+  if (voiceNoteOnly && !attCheck.value.some((a) => a.kind === "audio")) {
+    return { ok: false, error: "Voice-note-only requests require an audio attachment" };
+  }
+
+  return { ok: true, kind, voiceNoteOnly, clean, attachments: attCheck.value };
+}

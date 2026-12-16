@@ -85,17 +85,24 @@ export type NormalizedAttachment =
   | { ok: true; kind: "image" | "audio"; mime: string; size: number }
   | { ok: false; error: string };
 
-export function normalizeAttachmentFile(file: { name: string; type: string; size: number }): NormalizedAttachment {
+export function normalizeAttachmentFile(
+  file: { name: string; type: string; size: number },
+  slot?: AttachmentKind,
+): NormalizedAttachment {
   if (!Number.isFinite(file.size) || file.size <= 0) {
     return { ok: false, error: "File is empty." };
   }
+  const dot = file.name.lastIndexOf(".");
+  const ext = dot >= 0 ? file.name.slice(dot).toLowerCase() : "";
   const raw = (file.type ?? "").split(";")[0].trim().toLowerCase();
-  const mime = raw === "" ? "" : MIME_ALIASES[raw] ?? raw;
+  let mime = raw === "" ? "" : MIME_ALIASES[raw] ?? raw;
+  // Windows browsers often report .m4a files as video/mp4.
+  if (raw === "video/mp4" && (ext === ".m4a" || slot === "audio")) {
+    mime = "audio/mp4";
+  }
   let resolved = mime;
   let extFallback = false;
   if (resolved === "") {
-    const dot = file.name.lastIndexOf(".");
-    const ext = dot >= 0 ? file.name.slice(dot).toLowerCase() : "";
     resolved = EXT_MIMES[ext] ?? "";
     extFallback = true;
   }
