@@ -263,19 +263,17 @@ export default function AdminRequestPage() {
           </div>
         </Card>
 
-        {request.source === "app" && (
-          <RequestAttachments
-            requestId={request.id}
-            attachmentsComplete={request.attachments_complete}
-          />
-        )}
+        <RequestAttachments
+          requestId={request.id}
+          attachmentsComplete={request.attachments_complete}
+        />
 
         <Card as="article">
           <h2 className="al-card__title">AI developer report</h2>
           {report ? (
             <div className="mt-3 text-sm [&_h1]:font-bold [&_h2]:font-semibold [&_h2]:mt-4 [&_ul]:list-disc [&_ul]:ml-5 [&_ol]:list-decimal [&_ol]:ml-5 [&_p]:whitespace-pre-line">
               <p className="text-sm text-fg-muted">Generated {new Date(report.created_at).toLocaleString()}</p>
-              <Markdown>{report.report_md}</Markdown>
+              <Markdown disallowedElements={["img"]}>{report.report_md}</Markdown>
             </div>
           ) : (
             <p className="mt-2 text-sm text-fg-muted">
@@ -474,12 +472,10 @@ export default function AdminRequestPage() {
         </div>
       </div>
 
-      {request.source === "app" && (
-        <RequestAttachments
-          requestId={request.id}
-          attachmentsComplete={request.attachments_complete}
-        />
-      )}
+      <RequestAttachments
+        requestId={request.id}
+        attachmentsComplete={request.attachments_complete}
+      />
 
       <div className={card}>
         <h2 className="font-semibold text-brand">
@@ -547,7 +543,7 @@ export default function AdminRequestPage() {
         {report ? (
           <div className="mt-3 text-sm [&_h1]:font-bold [&_h2]:font-semibold [&_h2]:mt-4 [&_ul]:list-disc [&_ul]:ml-5 [&_ol]:list-decimal [&_ol]:ml-5 [&_p]:whitespace-pre-line">
             <p className="text-xs text-gray-400">Generated {new Date(report.created_at).toLocaleString()}</p>
-            <Markdown>{report.report_md}</Markdown>
+            <Markdown disallowedElements={["img"]}>{report.report_md}</Markdown>
           </div>
         ) : (
           <p className="mt-2 text-sm text-gray-500">

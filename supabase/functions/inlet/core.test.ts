@@ -430,3 +430,131 @@ test("logs never contain admin prompts, request text, or the token", async () =>
   assert.ok(!all.includes("Dark mode"));
   assert.ok(!all.includes("FIRST_PRIVATE_PROMPT_ONLY_FOR_SUB_1"));
 });
+
+test("GET /audio-pending returns confirmed untranscribed audio with <=300s signed URL and no PII or log leaks", async () => {
+  const attRow = {
+    id: 77,
+    request_id: 12,
+    declared_mime: "audio/webm",
+    declared_size: 4096,
+    storage_path: "request/12/11111111-1111-4111-8111-111111111111.webm",
+    created_at: "2026-12-16T09:00:00Z",
+  };
+  const { deps, calls } = mkDeps([
+    [attRow],
+    [REQUEST_ROW],
+    { signedURL: "/object/sign/request-attachments/request/12/x.webm?token=SECRET_SIGNED_TOK" },
+  ]);
+  const lines: string[] = [];
+  const orig = { log: console.log, warn: console.warn, error: console.error };
+  console.log = console.warn = console.error = (...a: unknown[]) => lines.push(a.join(" "));
+  let r: Response;
+  try {
+    r = await handleInlet(req("/audio-pending", "GET"), deps);
+  } finally {
+    Object.assign(console, orig);
+  }
+  assert.equal(r.status, 200);
+  const body = await r.json();
+  assert.equal(body.items.length, 1);
+  assert.equal(body.items[0].attachment_id, 77);
+  assert.equal(
+    body.items[0].signed_download_url,
+    "https://proj.supabase.co/storage/v1/object/sign/request-attachments/request/12/x.webm?token=SECRET_SIGNED_TOK",
+  );
+  assert.equal("author_id" in body.items[0], false);
+  assert.equal("email" in body.items[0], false);
+  assert.ok(calls[0].url.includes("kind=eq.audio&status=eq.confirmed&transcribed_at=is.null&expunged_at=is.null"));
+  assert.ok(calls[0].url.includes("limit=10"));
+  assert.equal(calls[2].method, "POST");
+  assert.ok(calls[2].url.includes("/storage/v1/object/sign/request-attachments/"));
+  assert.equal(JSON.parse(calls[2].body!).expiresIn, 300);
+  const logs = lines.join("\n");
+  assert.ok(!logs.includes("SECRET_SIGNED_TOK"));
+  assert.ok(!logs.includes(TOKEN));
+});
+
+test("POST /audio-result accepts up to 64KB, updates attachment + ai_reports + enhancement_requests, keeps 8KB cap on /ack", async () => {
+  const bigReport = "x".repeat(16_000);
+  const { deps, calls } = mkDeps([
+    [{ id: 77, status: "confirmed", transcribed_at: null }],
+    [{ id: 77 }],
+    {},
+    {},
+  ]);
+  const lines: string[] = [];
+  const orig = { log: console.log, warn: console.warn, error: console.error };
+  console.log = console.warn = console.error = (...a: unknown[]) => lines.push(a.join(" "));
+  let r: Response;
+  try {
+    r = await handleInlet(
+      req("/audio-result", "POST", auth(), {
+        request_id: 12,
+        attachment_id: 77,
+        audio_classification: "voice",
+        transcript_text: "SECRET_TRANSCRIPT_TEXT",
+        report_md: bigReport,
+        summary_draft: "Short summary",
+      }),
+      deps,
+    );
+  } finally {
+    Object.assign(console, orig);
+  }
+  assert.equal(r.status, 200);
+  assert.deepEqual(await r.json(), {
+    ok: true,
+    request_id: 12,
+    attachment_id: 77,
+    audio_classification: "voice",
+    status: "reported",
+  });
+  assert.ok(calls[1].url.includes("status=eq.confirmed&transcribed_at=is.null"));
+  assert.equal(calls[2].method, "POST");
+  assert.ok(calls[2].url.endsWith("/ai_reports"));
+  assert.equal(calls[3].method, "PATCH");
+  assert.ok(calls[3].url.includes("/enhancement_requests?id=eq.12&status=eq.submitted"));
+  assert.deepEqual(JSON.parse(calls[3].body!), { status: "reported" });
+  assert.ok(!lines.join("\n").includes("SECRET_TRANSCRIPT_TEXT"));
+
+  // /ack still enforces 8KB cap
+  const ackTooBig = await handleInlet(
+    req("/ack", "POST", auth(), { items: [{ submission_id: SUB_1 }], pad: "a".repeat(9000) }),
+    deps,
+  );
+  assert.equal(ackTooBig.status, 400);
+});
+
+test("POST /audio-result returns 404 when missing and 409 when expunged or already transcribed", async () => {
+  const missing = mkDeps([[]]);
+  const r404 = await handleInlet(
+    req("/audio-result", "POST", auth(), {
+      request_id: 12, attachment_id: 77, audio_classification: "non_voice",
+      transcript_text: null, report_md: "Non-voice audio", summary_draft: "Non-voice",
+    }),
+    missing.deps,
+  );
+  assert.equal(r404.status, 404);
+
+  const expunged = mkDeps([[{ id: 77, status: "expunged", transcribed_at: null }]]);
+  const r409 = await handleInlet(
+    req("/audio-result", "POST", auth(), {
+      request_id: 12, attachment_id: 77, audio_classification: "voice",
+      transcript_text: "hi", report_md: "Report", summary_draft: "Summary",
+    }),
+    expunged.deps,
+  );
+  assert.equal(r409.status, 409);
+  assert.equal(expunged.calls.length, 1);
+
+  const badReport = mkDeps([[]]);
+  const r400 = await handleInlet(
+    req("/audio-result", "POST", auth(), {
+      request_id: 12, attachment_id: 77, audio_classification: "voice",
+      transcript_text: "hi", report_md: "x".repeat(32_769), summary_draft: "Summary",
+    }),
+    badReport.deps,
+  );
+  assert.equal(r400.status, 400);
+  assert.equal(badReport.calls.length, 0);
+});

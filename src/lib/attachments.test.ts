@@ -4,6 +4,7 @@ import {
   attachmentState,
   deviceSummary,
   formatBytes,
+  normalizeAttachmentFile,
   summariseAttachments,
   type AttachmentRow,
 } from "./attachments.ts";
@@ -38,6 +39,79 @@ test("attachmentState maps each status", () => {
   assert.equal(attachmentState(row({ status: "confirmed" })), "viewable");
   assert.equal(attachmentState(row({ status: "pending" })), "incomplete");
   assert.equal(attachmentState(row({ status: "rejected" })), "rejected");
+  assert.equal(attachmentState(row({ status: "expunged" })), "expunged");
+});
+
+test("summariseAttachments: expunged status -> expunged state, not the flag", () => {
+  const s = summariseAttachments([row({ status: "expunged", expunged_at: "2026-12-01T10:00:00Z" })], true);
+  assert.equal(s.incompleteFlag, false);
+  assert.equal(s.headline, "1 attachment");
+  assert.equal(s.items[0].state, "expunged");
+});
+
+test("normalizeAttachmentFile: MIME aliases", () => {
+  assert.equal(normalizeAttachmentFile({ name: "a.m4a", type: "audio/x-m4a", size: 10 }).mime, "audio/mp4");
+  assert.equal(normalizeAttachmentFile({ name: "a.m4a", type: "audio/m4a", size: 10 }).mime, "audio/mp4");
+  assert.equal(normalizeAttachmentFile({ name: "a.m4a", type: "audio/mp4a-latm", size: 10 }).mime, "audio/mp4");
+  assert.equal(normalizeAttachmentFile({ name: "a.mp3", type: "audio/mp3", size: 10 }).mime, "audio/mpeg");
+  assert.equal(normalizeAttachmentFile({ name: "a.aac", type: "audio/x-aac", size: 10 }).mime, "audio/aac");
+  assert.equal(normalizeAttachmentFile({ name: "a.ogg", type: "application/ogg", size: 10 }).mime, "audio/ogg");
+  assert.equal(normalizeAttachmentFile({ name: "a.webm", type: "video/webm", size: 10 }).mime, "audio/webm");
+});
+
+test("normalizeAttachmentFile: strips MIME parameters", () => {
+  assert.equal(
+    normalizeAttachmentFile({ name: "a.webm", type: "audio/webm;codecs=opus", size: 10 }).mime,
+    "audio/webm",
+  );
+  assert.equal(
+    normalizeAttachmentFile({ name: "a.jpg", type: "image/jpeg;charset=utf-8", size: 10 }).mime,
+    "image/jpeg",
+  );
+});
+
+test("normalizeAttachmentFile: empty MIME falls back to extension", () => {
+  assert.equal(normalizeAttachmentFile({ name: "a.png", type: "", size: 10 }).mime, "image/png");
+  assert.equal(normalizeAttachmentFile({ name: "a.JPG", type: "", size: 10 }).mime, "image/jpeg");
+  assert.equal(normalizeAttachmentFile({ name: "a.jpeg", type: "", size: 10 }).mime, "image/jpeg");
+  assert.equal(normalizeAttachmentFile({ name: "a.webp", type: "", size: 10 }).mime, "image/webp");
+  assert.equal(normalizeAttachmentFile({ name: "a.m4a", type: "", size: 10 }).mime, "audio/mp4");
+  assert.equal(normalizeAttachmentFile({ name: "a.mp4", type: "", size: 10 }).mime, "audio/mp4");
+  assert.equal(normalizeAttachmentFile({ name: "a.aac", type: "", size: 10 }).mime, "audio/aac");
+  assert.equal(normalizeAttachmentFile({ name: "a.ogg", type: "", size: 10 }).mime, "audio/ogg");
+  assert.equal(normalizeAttachmentFile({ name: "a.oga", type: "", size: 10 }).mime, "audio/ogg");
+  assert.equal(normalizeAttachmentFile({ name: "a.mp3", type: "", size: 10 }).mime, "audio/mpeg");
+  assert.equal(normalizeAttachmentFile({ name: "a.webm", type: "", size: 10 }).mime, "audio/webm");
+  assert.equal(normalizeAttachmentFile({ name: "a.txt", type: "", size: 10 }).ok, false);
+});
+
+test("normalizeAttachmentFile: empty file rejected", () => {
+  assert.deepEqual(
+    normalizeAttachmentFile({ name: "a.png", type: "image/png", size: 0 }),
+    { ok: false, error: "File is empty." },
+  );
+  assert.deepEqual(
+    normalizeAttachmentFile({ name: "a.m4a", type: "audio/mp4", size: -1 }),
+    { ok: false, error: "File is empty." },
+  );
+});
+
+test("normalizeAttachmentFile: unsupported MIME rejected", () => {
+  assert.equal(normalizeAttachmentFile({ name: "a.wav", type: "audio/wav", size: 10 }).ok, false);
+  assert.equal(normalizeAttachmentFile({ name: "a.flac", type: "audio/flac", size: 10 }).ok, false);
+  assert.equal(normalizeAttachmentFile({ name: "a.gif", type: "image/gif", size: 10 }).ok, false);
+});
+
+test("normalizeAttachmentFile: size caps", () => {
+  const okImage = normalizeAttachmentFile({ name: "a.png", type: "image/png", size: 5 * 1024 * 1024 });
+  assert.equal(okImage.ok, true);
+  const bigImage = normalizeAttachmentFile({ name: "a.png", type: "image/png", size: 5 * 1024 * 1024 + 1 });
+  assert.equal(bigImage.ok, false);
+
+  const okAudio = normalizeAttachmentFile({ name: "a.m4a", type: "audio/mp4", size: 10 * 1024 * 1024 });
+  assert.equal(okAudio.ok, true);
+  const bigAudio = normalizeAttachmentFile({ name: "a.m4a", type: "audio/mp4", size: 10 * 1024 * 1024 + 1 });
+  assert.equal(bigAudio.ok, false);
 });
 
 test("summariseAttachments: empty with complete -> no attachments and no flag", () => {

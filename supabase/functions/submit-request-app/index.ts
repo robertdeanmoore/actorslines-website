@@ -30,6 +30,100 @@ import {
 const BUCKET = "request-attachments";
 const SITE_URL = "https://actorslines.app";
 const ALLOWED_ACTIONS = ["submit", "confirm", "upload-urls"];
+const ALLOWED_ORIGINS = new Set(["https://actorslines.app", "https://www.actorslines.app"]);
+
+function corsHeadersFor(req: Request): Record<string, string> {
+  const origin = req.headers.get("Origin") ?? "";
+  return {
+    "Access-Control-Allow-Origin": ALLOWED_ORIGINS.has(origin) ? origin : "https://actorslines.app",
+    "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
+    Vary: "Origin",
+  };
+}
+
+function triggerAppTriage(supabaseUrl: string, serviceKey: string, requestId: number) {
+  const job = fetch(`${supabaseUrl}/functions/v1/dispatch`, {
+    method: "POST",
+    headers: { Authorization: `Bearer ${serviceKey}`, "Content-Type": "application/json" },
+    body: JSON.stringify({ action: "triage-app", request_id: requestId }),
+  }).then((r) => {
+    if (!r.ok) console.error(`[submit-request-app] triage start failed status=${r.status}`);
+    return r.body?.cancel();
+  }).catch(() => console.error("[submit-request-app] triage start threw"));
+  const edge = (globalThis as { EdgeRuntime?: { waitUntil(p: Promise<unknown>): void } }).EdgeRuntime;
+  if (edge) return edge.waitUntil(job);
+  return job;
+}
+
+async function readHeadBytes(body: ReadableStream<Uint8Array> | null, limit = 16): Promise<Uint8Array> {
+  if (!body) return new Uint8Array(0);
+  const reader = body.getReader();
+  const chunks: Uint8Array[] = [];
+  let total = 0;
+  try {
+    while (total < limit) {
+      const { done, value } = await reader.read();
+      if (done || !value) break;
+      const take = Math.min(value.byteLength, limit - total);
+      chunks.push(take === value.byteLength ? value : value.subarray(0, take));
+      total += take;
+    }
+  } finally {
+    await reader.cancel().catch(() => {});
+  }
+  const out = new Uint8Array(total);
+  let offset = 0;
+  for (const c of chunks) {
+    out.set(c, offset);
+    offset += c.byteLength;
+  }
+  return out;
+}
+
+function parseTotalFromContentRange(header: string | null): number | null {
+  if (!header) return null;
+  const m = /\/(\d+)$/.exec(header.trim());
+  if (!m) return null;
+  const n = Number(m[1]);
+  return Number.isFinite(n) ? n : null;
+}
+
+type ProbeResult =
+  | { kind: "missing" }
+  | { kind: "empty" }
+  | { kind: "ok"; head: Uint8Array; size: number };
+
+async function probeStorageObject(supabaseUrl: string, serviceKey: string, storagePath: string): Promise<ProbeResult> {
+  const url = `${supabaseUrl}/storage/v1/object/authenticated/${BUCKET}/${storagePath}`;
+  const resp = await fetch(url, {
+    method: "GET",
+    headers: {
+      Authorization: `Bearer ${serviceKey}`,
+      apikey: serviceKey,
+      Range: "bytes=0-15",
+    },
+  });
+  if (resp.status === 416) {
+    await resp.body?.cancel().catch(() => {});
+    return { kind: "empty" };
+  }
+  if (resp.status === 404) {
+    await resp.body?.cancel().catch(() => {});
+    return { kind: "missing" };
+  }
+  if (!resp.ok) {
+    const errText = await resp.text().catch(() => "");
+    if (resp.status === 400 && errText.includes("not_found")) {
+      return { kind: "missing" };
+    }
+    return { kind: "missing" };
+  }
+  const head = await readHeadBytes(resp.body, 16);
+  const contentLen = Number(resp.headers.get("Content-Length") ?? "");
+  const totalFromRange = resp.status === 206 ? parseTotalFromContentRange(resp.headers.get("Content-Range")) : null;
+  const size = totalFromRange ?? (Number.isFinite(contentLen) && contentLen > 0 ? contentLen : head.length);
+  return { kind: "ok", head, size };
+}
 
 type Admin = ReturnType<typeof createClient>;
 
@@ -81,8 +175,10 @@ async function uploadsFor(admin: Admin, requestId: number, upsert: boolean): Pro
 }
 
 Deno.serve(async (req) => {
+  const cors = corsHeadersFor(req);
+  if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
   const json = (status: number, payload: unknown) =>
-    new Response(JSON.stringify(payload), { status, headers: { "Content-Type": "application/json" } });
+    new Response(JSON.stringify(payload), { status, headers: { ...cors, "Content-Type": "application/json" } });
   const fail = (status: number, message: string) => {
     console.error(`[submit-request-app] ${status} ${message}`);
     return json(status, { error: message });
@@ -150,19 +246,13 @@ Deno.serve(async (req) => {
       }
       const { uploads, failed } = await uploadsFor(admin, created.id, upsertForAction("submit"));
 
-      // AC4.8: start AI triage for this report. Server-to-server call to dispatch `triage-app`, proven by
-      // the service-role key. Only the request id is sent: nothing from an attachment reaches triage (D8).
-      // Fire and forget: a triage failure is logged by code only and never loses the report.
-      const triageJob = fetch(`${Deno.env.get("SUPABASE_URL")!}/functions/v1/dispatch`, {
-        method: "POST",
-        headers: { Authorization: `Bearer ${Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!}`, "Content-Type": "application/json" },
-        body: JSON.stringify({ action: "triage-app", request_id: created.id }),
-      }).then((r) => {
-        if (!r.ok) console.error(`[submit-request-app] triage start failed status=${r.status}`);
-        return r.body?.cancel();
-      }).catch(() => console.error("[submit-request-app] triage start threw"));
-      const edge = (globalThis as { EdgeRuntime?: { waitUntil(p: Promise<unknown>): void } }).EdgeRuntime;
-      if (edge) edge.waitUntil(triageJob); else await triageJob;
+      // AC4.8: start AI triage for this report, unless an audio attachment is declared (NAS audio
+      // worker handles transcription + evaluation after confirm).
+      const hasAudio = report.attachments.some((a) => a.kind === "audio");
+      if (!hasAudio) {
+        const triageJob = triggerAppTriage(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, created.id);
+        if (triageJob) await triageJob;
+      }
 
       // Tell Robert. A mail failure must never lose the report.
       const notify = Deno.env.get("REQUEST_NOTIFY_EMAIL");
@@ -191,7 +281,7 @@ Deno.serve(async (req) => {
     const requestId = body.request_id;
     if (!Number.isInteger(requestId) || requestId <= 0) return fail(400, "request_id required");
     const { data: own } = await admin.from("enhancement_requests").select("id")
-      .eq("id", requestId).eq("author_id", userId).eq("source", "app").maybeSingle();
+      .eq("id", requestId).eq("author_id", userId).in("source", ["app", "web"]).maybeSingle();
     if (!own) return fail(404, "Request not found");
 
     if (action === "upload-urls") {
@@ -212,15 +302,27 @@ Deno.serve(async (req) => {
     const rejected: string[] = [];
     const missing: string[] = [];
     let unconfirmed = 0;
+    let hadAudio = false;
+    let confirmedAudio = false;
+    const supabaseUrl = Deno.env.get("SUPABASE_URL")!;
+    const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
     for (const a of (rows ?? []) as (AttachmentRow & { status: string })[]) {
-      if (a.status === "confirmed") { confirmed.push(a.kind); continue; }
+      if (a.kind === "audio") hadAudio = true;
+      if (a.status === "expunged") continue;
+      if (a.status === "confirmed") {
+        if (a.kind === "audio") confirmedAudio = true;
+        confirmed.push(a.kind);
+        continue;
+      }
       if (a.status === "rejected") { rejected.push(a.kind); continue; }
-      const { data: file, error: dlErr } = await admin.storage.from(BUCKET).download(a.storage_path);
-      if (dlErr || !file) { missing.push(a.kind); unconfirmed++; continue; }
-      const head = new Uint8Array(await file.slice(0, 16).arrayBuffer());
-      const verdict = checkUploadedFile({ kind: a.kind, mime: a.declared_mime, size: a.declared_size }, head, file.size);
+      const probe = await probeStorageObject(supabaseUrl, serviceKey, a.storage_path);
+      if (probe.kind === "missing") { missing.push(a.kind); unconfirmed++; continue; }
+      const verdict = probe.kind === "empty"
+        ? ({ ok: false, reason: "empty" } as const)
+        : checkUploadedFile({ kind: a.kind, mime: a.declared_mime, size: a.declared_size }, probe.head, probe.size);
       if (verdict.ok) {
         await admin.from("request_attachments").update({ status: "confirmed", confirmed_at: new Date().toISOString() }).eq("id", a.id);
+        if (a.kind === "audio") confirmedAudio = true;
         confirmed.push(a.kind);
       } else {
         // AC4.7: a file that does not match its declared type or size is removed and never served.
@@ -233,6 +335,10 @@ Deno.serve(async (req) => {
     }
     const complete = unconfirmed === 0 && rejected.length === 0;
     await admin.from("enhancement_requests").update({ attachments_complete: complete }).eq("id", requestId);
+    if (unconfirmed === 0 && hadAudio && !confirmedAudio) {
+      const triageJob = triggerAppTriage(supabaseUrl, serviceKey, requestId);
+      if (triageJob) await triageJob;
+    }
     console.log(`[submit-request-app] ok action=confirm request_id=${requestId} complete=${complete}`);
     return json(200, { ok: true, request_id: requestId, attachments_complete: complete, confirmed, rejected, missing });
   } catch (e) {

@@ -2,7 +2,7 @@ export const ATTACHMENT_BUCKET = "request-attachments";
 export const SIGNED_URL_SECONDS = 300;
 
 export type AttachmentKind = "image" | "audio";
-export type AttachmentStatus = "pending" | "confirmed" | "rejected";
+export type AttachmentStatus = "pending" | "confirmed" | "rejected" | "expunged";
 
 export interface AttachmentRow {
   id: number;
@@ -14,9 +14,14 @@ export interface AttachmentRow {
   status: AttachmentStatus;
   created_at: string;
   confirmed_at: string | null;
+  expunged_at?: string | null;
+  expunged_by?: string | null;
+  transcript_text?: string | null;
+  audio_classification?: "voice" | "non_voice" | "failed" | null;
+  transcribed_at?: string | null;
 }
 
-export type AttachmentState = "viewable" | "incomplete" | "rejected";
+export type AttachmentState = "viewable" | "incomplete" | "rejected" | "expunged";
 
 export interface AttachmentItem {
   id: number;
@@ -43,7 +48,76 @@ const STATE_BY_STATUS: Record<AttachmentStatus, AttachmentState> = {
   confirmed: "viewable",
   pending: "incomplete",
   rejected: "rejected",
+  expunged: "expunged",
 };
+
+export const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
+export const MAX_AUDIO_BYTES = 10 * 1024 * 1024;
+
+const IMAGE_MIMES = new Set(["image/png", "image/jpeg", "image/webp"]);
+const AUDIO_MIMES = new Set(["audio/mp4", "audio/aac", "audio/ogg", "audio/mpeg", "audio/webm"]);
+
+const MIME_ALIASES: Record<string, string> = {
+  "audio/x-m4a": "audio/mp4",
+  "audio/m4a": "audio/mp4",
+  "audio/mp4a-latm": "audio/mp4",
+  "audio/mp3": "audio/mpeg",
+  "audio/x-aac": "audio/aac",
+  "application/ogg": "audio/ogg",
+  "video/webm": "audio/webm",
+};
+
+const EXT_MIMES: Record<string, string> = {
+  ".png": "image/png",
+  ".jpg": "image/jpeg",
+  ".jpeg": "image/jpeg",
+  ".webp": "image/webp",
+  ".m4a": "audio/mp4",
+  ".mp4": "audio/mp4",
+  ".aac": "audio/aac",
+  ".ogg": "audio/ogg",
+  ".oga": "audio/ogg",
+  ".mp3": "audio/mpeg",
+  ".webm": "audio/webm",
+};
+
+export type NormalizedAttachment =
+  | { ok: true; kind: "image" | "audio"; mime: string; size: number }
+  | { ok: false; error: string };
+
+export function normalizeAttachmentFile(file: { name: string; type: string; size: number }): NormalizedAttachment {
+  if (!Number.isFinite(file.size) || file.size <= 0) {
+    return { ok: false, error: "File is empty." };
+  }
+  const raw = (file.type ?? "").split(";")[0].trim().toLowerCase();
+  const mime = raw === "" ? "" : MIME_ALIASES[raw] ?? raw;
+  let resolved = mime;
+  let extFallback = false;
+  if (resolved === "") {
+    const dot = file.name.lastIndexOf(".");
+    const ext = dot >= 0 ? file.name.slice(dot).toLowerCase() : "";
+    resolved = EXT_MIMES[ext] ?? "";
+    extFallback = true;
+  }
+  if (IMAGE_MIMES.has(resolved)) {
+    if (file.size > MAX_IMAGE_BYTES) {
+      return { ok: false, error: "Images must be 5 MB or smaller." };
+    }
+    return { ok: true, kind: "image", mime: resolved, size: file.size };
+  }
+  if (AUDIO_MIMES.has(resolved)) {
+    if (file.size > MAX_AUDIO_BYTES) {
+      return { ok: false, error: "Audio files must be 10 MB or smaller." };
+    }
+    return { ok: true, kind: "audio", mime: resolved, size: file.size };
+  }
+  return {
+    ok: false,
+    error: extFallback
+      ? "Unsupported file type. Please attach a PNG, JPG or WebP image, or an M4A, AAC, OGG, MP3 or WebM recording."
+      : "That file type is not supported. Please attach a PNG, JPG or WebP image, or an M4A, AAC, OGG, MP3 or WebM recording.",
+  };
+}
 
 export function formatBytes(n: number): string {
   if (!Number.isFinite(n) || n < 0) return "unknown";
