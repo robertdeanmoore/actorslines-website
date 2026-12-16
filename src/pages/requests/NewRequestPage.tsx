@@ -10,10 +10,25 @@ import Button from "../../components/ui/Button";
 import Callout from "../../components/ui/Callout";
 import { Field, Input, Select, Textarea } from "../../components/ui/Field";
 import type { RequestKind } from "../../lib/types";
+import { normalizeAttachmentFile } from "../../lib/attachments";
 
 const FREQUENCIES = [
   "Every session", "Most sessions", "Occasionally", "Rarely, but it matters when I need it",
 ];
+
+interface SelectedFile {
+  kind: "image" | "audio";
+  file: File;
+  mime: string;
+  size: number;
+}
+
+interface PendingUpload {
+  kind: string;
+  path: string;
+  token: string;
+  content_type: string;
+}
 
 export default function NewRequestPage() {
   const navigate = useNavigate();
@@ -31,6 +46,128 @@ export default function NewRequestPage() {
   const widgetSize = useNightWidgetSize();
   const support = kind === "support";
 
+  // Attachments: one optional image + one optional audio recording, validated at pick time.
+  const [imagePick, setImagePick] = useState<SelectedFile | null>(null);
+  const [imagePreview, setImagePreview] = useState<string | null>(null);
+  const [audioPick, setAudioPick] = useState<SelectedFile | null>(null);
+  const [pickError, setPickError] = useState("");
+  const imageInputRef = useRef<HTMLInputElement>(null);
+  const audioInputRef = useRef<HTMLInputElement>(null);
+
+  // After the request exists: upload phase, held in state so a retry never re-submits the form.
+  const [createdRequestId, setCreatedRequestId] = useState<number | null>(null);
+  const [, setPendingUploads] = useState<PendingUpload[]>([]);
+  const [uploadError, setUploadError] = useState("");
+  const [uploadBusy, setUploadBusy] = useState(false);
+
+  const locked = createdRequestId !== null;
+  const hasAttachments = imagePick !== null || audioPick !== null;
+
+  function clearImage() {
+    setImagePick(null);
+    setImagePreview(null);
+    if (imageInputRef.current) imageInputRef.current.value = "";
+  }
+
+  function clearAudio() {
+    setAudioPick(null);
+    if (audioInputRef.current) audioInputRef.current.value = "";
+  }
+
+  function pickImage(e: React.ChangeEvent<HTMLInputElement>) {
+    setPickError("");
+    const f = e.target.files?.[0];
+    if (!f) { clearImage(); return; }
+    const check = normalizeAttachmentFile(f);
+    if (!check.ok) {
+      setPickError(check.error);
+      clearImage();
+      return;
+    }
+    if (check.kind !== "image") {
+      setPickError("That slot is for an image — PNG, JPG or WebP.");
+      clearImage();
+      return;
+    }
+    setImagePick({ kind: "image", file: f, mime: check.mime, size: check.size });
+    const reader = new FileReader();
+    reader.onload = () => setImagePreview(typeof reader.result === "string" ? reader.result : null);
+    reader.onerror = () => setImagePreview(null);
+    reader.readAsDataURL(f);
+  }
+
+  function pickAudio(e: React.ChangeEvent<HTMLInputElement>) {
+    setPickError("");
+    const f = e.target.files?.[0];
+    if (!f) { clearAudio(); return; }
+    const check = normalizeAttachmentFile(f);
+    if (!check.ok) {
+      setPickError(check.error);
+      clearAudio();
+      return;
+    }
+    if (check.kind !== "audio") {
+      setPickError("That slot is for an audio recording — M4A, AAC, OGG, MP3 or WebM.");
+      clearAudio();
+      return;
+    }
+    setAudioPick({ kind: "audio", file: f, mime: check.mime, size: check.size });
+  }
+
+  function selectedList(): SelectedFile[] {
+    return [imagePick, audioPick].filter((s): s is SelectedFile => s !== null);
+  }
+
+  async function uploadAndConfirm(requestId: number, uploads: PendingUpload[]): Promise<boolean> {
+    const files = selectedList();
+    try {
+      for (const u of uploads) {
+        const match = files.find((s) => s.kind === u.kind);
+        if (!match) continue;
+        const { error: upErr } = await supabase.storage
+          .from("request-attachments")
+          .uploadToSignedUrl(u.path, u.token, match.file, { contentType: u.content_type });
+        if (upErr) throw new Error(upErr.message);
+      }
+      const { error: confirmErr } = await supabase.functions.invoke("submit-request-app", {
+        body: { action: "confirm", request_id: requestId },
+      });
+      if (confirmErr) throw new Error(confirmErr.message);
+      return true;
+    } catch (err) {
+      setUploadError(
+        err instanceof Error && err.message
+          ? `Your files could not be sent: ${err.message}`
+          : "Your files could not be sent.",
+      );
+      return false;
+    }
+  }
+
+  function finish() {
+    navigate(`/requests/${createdRequestId}`, { replace: true });
+  }
+
+  async function retryUpload() {
+    if (createdRequestId === null || uploadBusy) return;
+    setUploadError("");
+    setUploadBusy(true);
+    try {
+      const { data, error: fnErr } = await supabase.functions.invoke("submit-request-app", {
+        body: { action: "upload-urls", request_id: createdRequestId },
+      });
+      const uploads = (data?.uploads ?? []) as PendingUpload[];
+      if (fnErr || !data || uploads.length === 0) {
+        setUploadError("Could not get a fresh upload slot. Please try again.");
+        return;
+      }
+      setPendingUploads(uploads);
+      if (await uploadAndConfirm(createdRequestId, uploads)) finish();
+    } finally {
+      setUploadBusy(false);
+    }
+  }
+
   async function submit(e: React.FormEvent) {
     e.preventDefault();
     setError("");
@@ -40,7 +177,9 @@ export default function NewRequestPage() {
     }
     setBusy(true);
     // Saving goes through the `dispatch` function: Turnstile + rate limit + insert + email to
-    // the team + triage start, all with one captcha token.
+    // the team + triage start, all with one captcha token. Attachments are declared here and
+    // uploaded to signed URLs afterwards, so a retry never creates a second request.
+    const attachments = selectedList().map((s) => ({ kind: s.kind, mime: s.mime, size: s.size }));
     const { data, error: fnErr } = await supabase.functions.invoke("dispatch", {
       body: {
         action: "submit-request",
@@ -52,6 +191,7 @@ export default function NewRequestPage() {
         how_it_works: howItWorks.trim(),
         usage_frequency: frequency,
         extra_notes: extra.trim(),
+        attachments,
       },
     });
     if (fnErr || !data?.request_id) {
@@ -68,8 +208,104 @@ export default function NewRequestPage() {
       setBusy(false);
       return;
     }
-    navigate(`/requests/${data.request_id}`, { replace: true });
+    const requestId: number = data.request_id;
+    const uploads = (data.uploads ?? []) as PendingUpload[];
+    const problems: number = data.upload_problems ?? 0;
+    if (!hasAttachments || uploads.length === 0) {
+      if (hasAttachments && (problems > 0 || uploads.length === 0)) {
+        // The request exists but no upload slot came back: offer retry / continue without.
+        setCreatedRequestId(requestId);
+        setUploadError("Your report was saved, but the file upload could not start.");
+        setBusy(false);
+        return;
+      }
+      navigate(`/requests/${requestId}`, { replace: true });
+      return;
+    }
+    setCreatedRequestId(requestId);
+    setPendingUploads(uploads);
+    if (problems > 0) {
+      setUploadError("Your report was saved, but not every file slot could be prepared.");
+      setBusy(false);
+      return;
+    }
+    if (await uploadAndConfirm(requestId, uploads)) {
+      navigate(`/requests/${requestId}`, { replace: true });
+      return;
+    }
+    setBusy(false);
   }
+
+  // ---- Shared attachment picker markup ----------------------------------------------
+
+  const privacyNote =
+    "Attached files are reviewed by our team with your report and are deleted once we no longer need them.";
+
+  function imagePicker(night: boolean) {
+    const cls = night ? "text-sm text-fg" : "w-full rounded-md border border-gray-300 px-3 py-2 text-sm";
+    return (
+      <div className="mt-4">
+        <label className={night ? "text-sm" : "block text-sm font-medium text-gray-700 mt-4"}
+          htmlFor="al-attach-image">Screenshot (optional)</label>
+        <p className={night ? "text-xs text-fg-muted" : "text-xs text-gray-500 mb-1"}>
+          PNG, JPG or WebP, up to 5 MB.
+        </p>
+        <input id="al-attach-image" ref={imageInputRef} type="file" disabled={locked}
+          accept="image/png,image/jpeg,image/webp" onChange={pickImage} className={cls} />
+        {imagePick && (
+          <div className="mt-2">
+            {imagePreview && (
+              <img src={imagePreview} alt="Selected screenshot preview"
+                className="max-h-[200px] max-w-full rounded-md border border-line" />
+            )}
+            <p className={night ? "text-xs text-fg-muted mt-1" : "text-xs text-gray-500 mt-1"}>
+              {imagePick.file.name} <button type="button" disabled={locked} onClick={clearImage}
+                className="underline">Remove</button>
+            </p>
+          </div>
+        )}
+      </div>
+    );
+  }
+
+  function audioPicker(night: boolean) {
+    const cls = night ? "text-sm text-fg" : "w-full rounded-md border border-gray-300 px-3 py-2 text-sm";
+    return (
+      <div className="mt-4">
+        <label className={night ? "text-sm" : "block text-sm font-medium text-gray-700 mt-4"}
+          htmlFor="al-attach-audio">Audio recording (optional)</label>
+        <p className={night ? "text-xs text-fg-muted" : "text-xs text-gray-500 mb-1"}>
+          M4A, AAC, OGG, MP3 or WebM, up to 5 minutes and 10 MB.
+        </p>
+        <input id="al-attach-audio" ref={audioInputRef} type="file" disabled={locked}
+          accept="audio/mp4,audio/aac,audio/ogg,audio/mpeg,audio/webm,.m4a,.aac,.ogg,.oga,.mp3,.webm"
+          onChange={pickAudio} className={cls} />
+        {audioPick && (
+          <p className={night ? "text-xs text-fg-muted mt-1" : "text-xs text-gray-500 mt-1"}>
+            {audioPick.file.name} <button type="button" disabled={locked} onClick={clearAudio}
+              className="underline">Remove</button>
+          </p>
+        )}
+      </div>
+    );
+  }
+
+  function uploadTrouble(night: boolean) {
+    if (!uploadError || createdRequestId === null) return null;
+    return (
+      <div className={night ? "mt-4" : "mt-4"}>
+        <Callout tone="error">{uploadError} Your report #{createdRequestId} is saved.</Callout>
+        <div className="mt-2 flex flex-wrap gap-2">
+          <Button type="button" variant="secondary" onClick={retryUpload} busy={uploadBusy}
+            disabled={uploadBusy}>Retry upload</Button>
+          <Button type="button" variant="ghost" onClick={finish}
+            disabled={uploadBusy}>Continue without attachment</Button>
+        </div>
+      </div>
+    );
+  }
+
+  // ---- Page -------------------------------------------------------------------------
 
   if (isNightTheme()) {
     // Night look (slice 5b): same fields, validation, submit handler (dispatch function) and Turnstile gating
@@ -90,7 +326,8 @@ export default function NewRequestPage() {
             <Field label="What kind of request is this?"
               help="Support: something is wrong. Enhancement: something to improve.">
               {(control) => (
-                <Select {...control} value={kind} onChange={(e) => setKind(e.target.value as RequestKind)}>
+                <Select {...control} value={kind} disabled={locked}
+                  onChange={(e) => setKind(e.target.value as RequestKind)}>
                   <option value="enhancement">Enhancement: something to improve</option>
                   <option value="support">Support: something is wrong</option>
                 </Select>
@@ -99,7 +336,7 @@ export default function NewRequestPage() {
 
             <Field label={support ? "A short title for the problem *" : "A short title for your idea *"}>
               {(control) => (
-                <Input {...control} required minLength={5} maxLength={80} value={title}
+                <Input {...control} required minLength={5} maxLength={80} value={title} disabled={locked}
                   onChange={(e) => setTitle(e.target.value)}
                   placeholder="e.g. Slow down the other characters' voices" />
               )}
@@ -110,7 +347,7 @@ export default function NewRequestPage() {
                 ? "What happened, and what did you expect to happen instead?"
                 : "The problem or wish — not the solution. What's getting in your way today?"}>
               {(control) => (
-                <Textarea {...control} required rows={3} maxLength={2000} value={goal}
+                <Textarea {...control} required rows={3} maxLength={2000} value={goal} disabled={locked}
                   onChange={(e) => setGoal(e.target.value)}
                   placeholder="e.g. When I'm first learning a scene the cue lines come too fast for me to think…" />
               )}
@@ -119,7 +356,7 @@ export default function NewRequestPage() {
             <Field label={support ? "Where in the app did it happen? *" : "Where in the app would this fit? *"}
               help="Name the screen or moment — Practice, the scene list, importing…">
               {(control) => (
-                <Input {...control} required minLength={10} maxLength={300} value={whereInApp}
+                <Input {...control} required minLength={10} maxLength={300} value={whereInApp} disabled={locked}
                   onChange={(e) => setWhereInApp(e.target.value)}
                   placeholder="e.g. Practice mode, while the other characters are speaking" />
               )}
@@ -130,7 +367,7 @@ export default function NewRequestPage() {
                 ? "The steps you took, as best you remember them."
                 : "Your best guess is fine — a slider? a button? something automatic?"}>
               {(control) => (
-                <Textarea {...control} required rows={3} maxLength={2000} value={howItWorks}
+                <Textarea {...control} required rows={3} maxLength={2000} value={howItWorks} disabled={locked}
                   onChange={(e) => setHowItWorks(e.target.value)}
                   placeholder="e.g. A speed control on the run screen, like audiobook apps have…" />
               )}
@@ -138,7 +375,8 @@ export default function NewRequestPage() {
 
             <Field label={support ? "How often does it happen? (optional)" : "How often would you use it?"}>
               {(control) => (
-                <Select {...control} value={frequency} onChange={(e) => setFrequency(e.target.value)}>
+                <Select {...control} value={frequency} disabled={locked}
+                  onChange={(e) => setFrequency(e.target.value)}>
                   <option value="">Choose…</option>
                   {FREQUENCIES.map((f) => <option key={f} value={f}>{f}</option>)}
                 </Select>
@@ -147,17 +385,23 @@ export default function NewRequestPage() {
 
             <Field label="Anything else?">
               {(control) => (
-                <Textarea {...control} rows={2} maxLength={2000} value={extra}
+                <Textarea {...control} rows={2} maxLength={2000} value={extra} disabled={locked}
                   onChange={(e) => setExtra(e.target.value)}
                   placeholder="Optional — examples from other apps, edge cases, anything." />
               )}
             </Field>
 
+            {imagePicker(true)}
+            {audioPicker(true)}
+            <p className="text-xs text-fg-muted mt-2">{privacyNote}</p>
+            {pickError && <Callout tone="error" className="mt-2">{pickError}</Callout>}
+            {uploadTrouble(true)}
+
             <TurnstileWidget ref={turnstileRef} onToken={setCaptchaToken} theme="dark" size={widgetSize} className="mt-5 max-w-full min-h-[65px] overflow-hidden" />
             <Button type="submit" block busy={busy} className="mt-6"
               disabledReason={turnstileConfigured && !captchaToken ? "Complete the security check to continue." : undefined}
-              disabled={busy || (turnstileConfigured && !captchaToken)}>
-              {busy ? "Submitting…" : "Submit suggestion"}
+              disabled={busy || locked || (turnstileConfigured && !captchaToken)}>
+              {busy ? "Submitting…" : support ? "Submit report" : "Submit suggestion"}
             </Button>
           </form>
         </Card>
@@ -170,54 +414,75 @@ export default function NewRequestPage() {
 
   return (
     <div className="max-w-2xl mx-auto bg-white rounded-xl shadow-sm p-8">
-      <h1 className="text-xl font-bold text-brand">Suggest an enhancement</h1>
+      <h1 className="text-xl font-bold text-brand">{support ? "Report a problem" : "Suggest an enhancement"}</h1>
       <p className="mt-2 text-sm text-gray-600">
-        Tell us what would make Actors Lines better for you. No technical knowledge
-        needed — describe it the way you'd describe it to another actor. Our system
-        reviews every suggestion and the strongest go to a community vote.{" "}
+        {support
+          ? "Tell us what went wrong, in your own words, and what you were doing just before it happened. Our system reads every report first, then it comes to us. "
+          : "Tell us what would make Actors Lines better for you. No technical knowledge needed — describe it the way you'd describe it to another actor. Our system reviews every suggestion and the strongest go to a community vote. "}
         <Link to="/requests" className="text-brand hover:underline">See your previous requests</Link>.
       </p>
       {error && <p className="mt-3 text-sm text-red-600">{error}</p>}
 
       <form onSubmit={submit}>
-        <label className={label}>A short title for your idea *</label>
-        <input required minLength={5} maxLength={80} value={title}
+        <label className={label}>What kind of request is this?</label>
+        <p className="text-xs text-gray-500 mb-1">Support: something is wrong. Enhancement: something to improve.</p>
+        <select value={kind} disabled={locked} onChange={(e) => setKind(e.target.value as RequestKind)} className={field}>
+          <option value="enhancement">Enhancement: something to improve</option>
+          <option value="support">Support: something is wrong</option>
+        </select>
+
+        <label className={label}>{support ? "A short title for the problem *" : "A short title for your idea *"}</label>
+        <input required minLength={5} maxLength={80} value={title} disabled={locked}
           onChange={(e) => setTitle(e.target.value)} className={field}
           placeholder="e.g. Slow down the other characters' voices" />
 
-        <label className={label}>What are you trying to achieve? *</label>
-        <p className="text-xs text-gray-500 mb-1">The problem or wish — not the solution. What's getting in your way today?</p>
-        <textarea required rows={3} maxLength={2000} value={goal}
+        <label className={label}>{support ? "What went wrong? *" : "What are you trying to achieve? *"}</label>
+        <p className="text-xs text-gray-500 mb-1">
+          {support
+            ? "What happened, and what did you expect to happen instead?"
+            : "The problem or wish — not the solution. What's getting in your way today?"}
+        </p>
+        <textarea required rows={3} maxLength={2000} value={goal} disabled={locked}
           onChange={(e) => setGoal(e.target.value)} className={field}
           placeholder="e.g. When I'm first learning a scene the cue lines come too fast for me to think…" />
 
-        <label className={label}>Where in the app would this fit? *</label>
+        <label className={label}>{support ? "Where in the app did it happen? *" : "Where in the app would this fit? *"}</label>
         <p className="text-xs text-gray-500 mb-1">Name the screen or moment — Practice, the scene list, importing…</p>
-        <input required minLength={10} maxLength={300} value={whereInApp}
+        <input required minLength={10} maxLength={300} value={whereInApp} disabled={locked}
           onChange={(e) => setWhereInApp(e.target.value)} className={field}
           placeholder="e.g. Practice mode, while the other characters are speaking" />
 
-        <label className={label}>How might it work? *</label>
-        <p className="text-xs text-gray-500 mb-1">Your best guess is fine — a slider? a button? something automatic?</p>
-        <textarea required rows={3} maxLength={2000} value={howItWorks}
+        <label className={label}>{support ? "What were you doing when it happened? *" : "How might it work? *"}</label>
+        <p className="text-xs text-gray-500 mb-1">
+          {support
+            ? "The steps you took, as best you remember them."
+            : "Your best guess is fine — a slider? a button? something automatic?"}
+        </p>
+        <textarea required rows={3} maxLength={2000} value={howItWorks} disabled={locked}
           onChange={(e) => setHowItWorks(e.target.value)} className={field}
           placeholder="e.g. A speed control on the run screen, like audiobook apps have…" />
 
-        <label className={label}>How often would you use it?</label>
-        <select value={frequency} onChange={(e) => setFrequency(e.target.value)} className={field}>
+        <label className={label}>{support ? "How often does it happen? (optional)" : "How often would you use it?"}</label>
+        <select value={frequency} disabled={locked} onChange={(e) => setFrequency(e.target.value)} className={field}>
           <option value="">Choose…</option>
           {FREQUENCIES.map((f) => <option key={f} value={f}>{f}</option>)}
         </select>
 
         <label className={label}>Anything else?</label>
-        <textarea rows={2} maxLength={2000} value={extra}
+        <textarea rows={2} maxLength={2000} value={extra} disabled={locked}
           onChange={(e) => setExtra(e.target.value)} className={field}
           placeholder="Optional — examples from other apps, edge cases, anything." />
 
+        {imagePicker(false)}
+        {audioPicker(false)}
+        <p className="text-xs text-gray-500 mt-2">{privacyNote}</p>
+        {pickError && <p className="mt-2 text-sm text-red-600">{pickError}</p>}
+        {uploadTrouble(false)}
+
         <TurnstileWidget ref={turnstileRef} onToken={setCaptchaToken} />
-        <button disabled={busy || (turnstileConfigured && !captchaToken)}
+        <button disabled={busy || locked || (turnstileConfigured && !captchaToken)}
           className="mt-6 w-full rounded-md bg-brand text-white py-2 font-semibold hover:bg-brand-light disabled:opacity-50">
-          {busy ? "Submitting…" : "Submit suggestion"}
+          {busy ? "Submitting…" : support ? "Submit report" : "Submit suggestion"}
         </button>
       </form>
     </div>
