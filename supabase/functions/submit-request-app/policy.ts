@@ -10,7 +10,7 @@ export const DESCRIPTION_MIN = 10;
 export const DESCRIPTION_MAX = 4000;
 
 export const IMAGE_MAX_BYTES = 5 * 1024 * 1024;
-export const AUDIO_MAX_BYTES = 3 * 1024 * 1024;
+export const AUDIO_MAX_BYTES = 10 * 1024 * 1024;
 
 // Per-user limits (R3.5): 5 an hour, 20 a day. Windows are Postgres intervals for public.rate_limit_hit.
 export const SUBMIT_PER_HOUR = 5;
@@ -30,6 +30,7 @@ const MIME_RULES: Record<string, MimeRule> = {
   "audio/aac": { kind: "audio", ext: "aac" },
   "audio/ogg": { kind: "audio", ext: "ogg" },
   "audio/mpeg": { kind: "audio", ext: "mp3" },
+  "audio/webm": { kind: "audio", ext: "webm" },
 };
 
 export type DeclaredAttachment = { kind: AttachmentKind; mime: string; size: number };
@@ -197,6 +198,7 @@ export function sniffMime(bytes: Uint8Array): string[] {
   if (startsWith(bytes, [0x49, 0x44, 0x33])) return ["audio/mpeg"];                  // ID3 tag then MP3
   if (bytes.length >= 2 && bytes[0] === 0xff && (bytes[1] & 0xf6) === 0xf0) return ["audio/aac"]; // ADTS
   if (bytes.length >= 2 && bytes[0] === 0xff && (bytes[1] & 0xe0) === 0xe0) return ["audio/mpeg"]; // MPEG frame sync
+  if (startsWith(bytes, [0x1a, 0x45, 0xdf, 0xa3])) return ["audio/webm"];           // EBML (WebM/Matroska)
   return [];
 }
 

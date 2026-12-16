@@ -26,10 +26,14 @@
 //                          the email is skipped with a log line; the request still saves.
 
 import { createClient } from "jsr:@supabase/supabase-js@2";
-import { captchaRequired, isServerCall, kindLabel, parseKind, TRIAGE_REQUEST_WINDOW, triageRequestBucket } from "./policy.ts";
+import {
+  captchaRequired, isServerCall, kindLabel, parseKind, storagePathFor, TRIAGE_REQUEST_WINDOW,
+  triageRequestBucket, validateAttachments,
+} from "./policy.ts";
 import { FAILURE_PREFIX, runTriage, type TriageDeps } from "./triage.ts";
 
-const ALLOWED_ACTIONS = ["submit-request", "triage-report", "triage-app"];
+const ALLOWED_ACTIONS = ["submit-request", "triage-report", "triage-app", "expunge-attachment"];
+const ATTACHMENT_BUCKET = "request-attachments";
 const SITE_URL = "https://actorslines.app";
 
 // Limits mirror the CHECK constraints in migrations 0001 and 0024.
@@ -180,7 +184,9 @@ Deno.serve(async (req) => {
     const { turnstileToken } = body;
 
     if (!ALLOWED_ACTIONS.includes(action ?? "")) return fail(400, "Unknown action");
-    if (action !== "submit-request" && !Number.isInteger(request_id)) return fail(400, "request_id required");
+    if (action !== "submit-request" && action !== "expunge-attachment" && !Number.isInteger(request_id)) {
+      return fail(400, "request_id required");
+    }
 
     // Server-to-server triage for app reports. Proven by the service-role key BEFORE any user lookup
     // (the key has no user). Nothing here logs the key or the request body.
@@ -190,7 +196,7 @@ Deno.serve(async (req) => {
       }
       const svc = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
       const { data: appReq } = await svc.from("enhancement_requests").select("id, source").eq("id", request_id).maybeSingle();
-      if (!appReq || appReq.source !== "app") return fail(404, "Request not found");
+      if (!appReq || !["app", "web"].includes(appReq.source)) return fail(404, "Request not found");
       if (!(await rateLimitOk(svc, triageRequestBucket(request_id!), 1, TRIAGE_REQUEST_WINDOW)))
         return fail(429, "A triage run was started for this request a few minutes ago.");
       const appResult = await runTriage(triageDeps(svc), request_id!, { isAdmin: false });
@@ -225,6 +231,48 @@ Deno.serve(async (req) => {
       .from("profiles").select("role").eq("id", user.id).single();
     const isAdmin = profile?.role === "admin";
 
+    if (action === "expunge-attachment") {
+      if (!isAdmin) return fail(403, "Forbidden");
+      const attachmentId = body.attachment_id;
+      if (!Number.isInteger(attachmentId) || attachmentId <= 0) return fail(400, "attachment_id required");
+
+      const { data: att, error: attErr } = await admin
+        .from("request_attachments")
+        .select("id, status, storage_path")
+        .eq("id", attachmentId)
+        .maybeSingle();
+      if (attErr || !att) return fail(404, "Attachment not found");
+      if (att.status === "expunged") {
+        return new Response(JSON.stringify({ ok: true, attachment_id: att.id, status: "expunged", already_expunged: true }), {
+          headers: { ...cors, "Content-Type": "application/json" },
+        });
+      }
+
+      const { error: rmErr } = await admin.storage.from(ATTACHMENT_BUCKET).remove([att.storage_path]);
+      if (rmErr) {
+        const statusCode = (rmErr as { statusCode?: string | number }).statusCode;
+        const msg = String((rmErr as { message?: string }).message ?? "").toLowerCase();
+        if (String(statusCode) !== "404" && !msg.includes("not found") && !msg.includes("not_found")) {
+          console.error(`[dispatch] expunge storage remove failed attachment=${att.id}`);
+          return fail(502, "Could not remove attachment file");
+        }
+      }
+
+      const { error: updErr } = await admin
+        .from("request_attachments")
+        .update({ status: "expunged", expunged_at: new Date().toISOString(), expunged_by: user.id })
+        .eq("id", att.id);
+      if (updErr) {
+        console.error(`[dispatch] expunge update failed attachment=${att.id} code=${updErr.code ?? "unknown"}`);
+        return fail(500, "Could not update attachment");
+      }
+
+      console.log(`[dispatch] ok action=expunge-attachment attachment=${att.id} admin=${user.id}`);
+      return new Response(JSON.stringify({ ok: true, attachment_id: att.id, status: "expunged" }), {
+        headers: { ...cors, "Content-Type": "application/json" },
+      });
+    }
+
     if (action === "submit-request") {
       const kind = parseKind(body.kind);
       if (!kind) return fail(400, 'Field "kind" must be "enhancement" or "support"');
@@ -236,6 +284,10 @@ Deno.serve(async (req) => {
       }
       if (!FREQUENCIES.includes(clean.usage_frequency)) return fail(400, "Unknown usage_frequency");
 
+      const attCheck = validateAttachments(body.attachments);
+      if (!attCheck.ok) return fail(400, attCheck.error);
+      const attachments = attCheck.value;
+
       const captchaOk = await verifyTurnstile(turnstileToken, req.headers.get("cf-connecting-ip") ?? undefined);
       if (!captchaOk) return fail(403, "Captcha verification failed");
 
@@ -246,10 +298,48 @@ Deno.serve(async (req) => {
       }
 
       const { data: created, error: insErr } = await admin
-        .from("enhancement_requests").insert({ author_id: user.id, kind, ...clean }).select("id").single();
+        .from("enhancement_requests")
+        .insert({ author_id: user.id, kind, ...clean, attachments_complete: attachments.length === 0 })
+        .select("id")
+        .single();
       if (insErr || !created) {
         console.error(`[dispatch] request insert failed code=${insErr?.code ?? "unknown"}`);
         return fail(500, "Could not save your suggestion");
+      }
+
+      let attachmentRowsFailed = 0;
+      const insertedRows: { id: number; kind: string; declared_mime: string; declared_size: number; storage_path: string }[] = [];
+      for (const a of attachments) {
+        const path = storagePathFor(created.id, crypto.randomUUID(), a.mime);
+        const { data: attRow, error: attErr } = path
+          ? await admin.from("request_attachments").insert({
+            request_id: created.id, owner_id: user.id, kind: a.kind,
+            declared_mime: a.mime, declared_size: a.size, storage_path: path,
+          }).select("id, kind, declared_mime, declared_size, storage_path").single()
+          : { data: null, error: { code: "bad_path" } };
+        if (attErr || !attRow) {
+          console.error(`[dispatch] attachment row failed code=${attErr?.code ?? "unknown"}`);
+          attachmentRowsFailed++;
+        } else {
+          insertedRows.push(attRow);
+        }
+      }
+
+      const uploads: unknown[] = [];
+      let signFailed = 0;
+      for (const a of insertedRows) {
+        const { data: signed, error: signErr } = await admin.storage
+          .from(ATTACHMENT_BUCKET)
+          .createSignedUploadUrl(a.storage_path, { upsert: false });
+        if (signErr || !signed) {
+          console.error(`[dispatch] signed upload url failed attachment=${a.id}`);
+          signFailed++;
+          continue;
+        }
+        uploads.push({
+          attachment_id: a.id, kind: a.kind, content_type: a.declared_mime, max_bytes: a.declared_size,
+          path: a.storage_path, signed_url: signed.signedUrl, token: signed.token,
+        });
       }
 
       // Tell Robert. A mail failure must never lose the request.
@@ -266,16 +356,24 @@ Deno.serve(async (req) => {
         console.error("[dispatch] REQUEST_NOTIFY_EMAIL not configured; skipping new-request email");
       }
 
-      // Start triage in the background so the member is not kept waiting. The per-request guard
-      // slot stops a second run racing this one; any failure leaves a visible marker report.
-      await rateLimitOk(admin, triageRequestBucket(created.id), 1, TRIAGE_REQUEST_WINDOW);
-      const job = runTriage(triageDeps(admin), created.id, { isAdmin: false })
-        .catch((e) => console.error("[dispatch] background triage threw", e instanceof Error ? e.name : "unknown"));
-      const edge = (globalThis as { EdgeRuntime?: { waitUntil(p: Promise<unknown>): void } }).EdgeRuntime;
-      if (edge) edge.waitUntil(job); else await job;
-      const triageStarted = true;
-      console.log(`[dispatch] ok action=submit-request request_id=${created.id} user=${user.id}`);
-      return new Response(JSON.stringify({ ok: true, request_id: created.id, triage_started: triageStarted }), {
+      const hasAudio = attachments.some((a) => a.kind === "audio");
+      let triageStarted = false;
+      if (!hasAudio) {
+        // Start triage in the background so the member is not kept waiting. The per-request guard
+        // slot stops a second run racing this one; any failure leaves a visible marker report.
+        await rateLimitOk(admin, triageRequestBucket(created.id), 1, TRIAGE_REQUEST_WINDOW);
+        const job = runTriage(triageDeps(admin), created.id, { isAdmin: false })
+          .catch((e) => console.error("[dispatch] background triage threw", e instanceof Error ? e.name : "unknown"));
+        const edge = (globalThis as { EdgeRuntime?: { waitUntil(p: Promise<unknown>): void } }).EdgeRuntime;
+        if (edge) edge.waitUntil(job); else await job;
+        triageStarted = true;
+      }
+
+      console.log(`[dispatch] ok action=submit-request request_id=${created.id} user=${user.id} attachments=${attachments.length}`);
+      return new Response(JSON.stringify({
+        ok: true, request_id: created.id, triage_started: triageStarted,
+        uploads, upload_problems: attachmentRowsFailed + signFailed,
+      }), {
         headers: { ...cors, "Content-Type": "application/json" },
       });
     }

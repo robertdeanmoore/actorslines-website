@@ -80,11 +80,14 @@ test("attachments: wrong type, mismatched kind, zero size, executable and a thir
   for (const attachments of bad) assert.equal(validateSubmit({ ...base, attachments }).ok, false, JSON.stringify(attachments));
 });
 
-test("attachments: size caps are 5 MB for images and 3 MB for audio, to the byte", () => {
+test("attachments: size caps are 5 MB for images and 10 MB for audio, to the byte", () => {
+  assert.equal(IMAGE_MAX_BYTES, 5 * 1024 * 1024);
+  assert.equal(AUDIO_MAX_BYTES, 10 * 1024 * 1024);
   assert.equal(validateSubmit({ ...base, attachments: [{ kind: "image", mime: "image/webp", size: IMAGE_MAX_BYTES }] }).ok, true);
   assert.equal(validateSubmit({ ...base, attachments: [{ kind: "image", mime: "image/webp", size: IMAGE_MAX_BYTES + 1 }] }).ok, false);
   assert.equal(validateSubmit({ ...base, attachments: [{ kind: "audio", mime: "audio/mpeg", size: AUDIO_MAX_BYTES }] }).ok, true);
   assert.equal(validateSubmit({ ...base, attachments: [{ kind: "audio", mime: "audio/mpeg", size: AUDIO_MAX_BYTES + 1 }] }).ok, false);
+  assert.equal(validateSubmit({ ...base, attachments: [{ kind: "audio", mime: "audio/webm", size: AUDIO_MAX_BYTES }] }).ok, true);
 });
 
 test("row mapping: subject and description fill the required columns and mark the row as an app report", () => {
@@ -129,8 +132,8 @@ test("duplicate window: inside 2 minutes is a double tap, 2 minutes and later is
 });
 
 test("storage path matches the table's CHECK pattern and rejects bad input", () => {
-  const pattern = /^request\/[0-9]+\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.(jpg|png|webp|m4a|aac|ogg|mp3)$/;
-  for (const mime of ["image/jpeg", "image/png", "image/webp", "audio/mp4", "audio/aac", "audio/ogg", "audio/mpeg"]) {
+  const pattern = /^request\/[0-9]+\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.(jpg|png|webp|m4a|aac|ogg|mp3|webm)$/;
+  for (const mime of ["image/jpeg", "image/png", "image/webp", "audio/mp4", "audio/aac", "audio/ogg", "audio/mpeg", "audio/webm"]) {
     const p = storagePathFor(42, UUID, mime);
     assert.ok(p && pattern.test(p), mime);
   }
@@ -138,6 +141,7 @@ test("storage path matches the table's CHECK pattern and rejects bad input", () 
   assert.equal(storagePathFor(0, UUID, "image/png"), null);
   assert.equal(storagePathFor(42, "../../etc/passwd", "image/png"), null);
   assert.equal(extensionFor("audio/mp4"), "m4a");
+  assert.equal(extensionFor("audio/webm"), "webm");
 });
 
 test("magic bytes: each allowed type is recognised and others are not", () => {
@@ -149,6 +153,7 @@ test("magic bytes: each allowed type is recognised and others are not", () => {
   assert.deepEqual(sniffMime(bytes(0x49, 0x44, 0x33, 4, 0)), ["audio/mpeg"]);
   assert.deepEqual(sniffMime(bytes(0xff, 0xf1, 0x50, 0x80)), ["audio/aac"]);
   assert.deepEqual(sniffMime(bytes(0xff, 0xfb, 0x90, 0x00)), ["audio/mpeg"]);
+  assert.deepEqual(sniffMime(bytes(0x1a, 0x45, 0xdf, 0xa3, 0x9f, 0x42)), ["audio/webm"]);
   assert.deepEqual(sniffMime(bytes(0x4d, 0x5a, 0x90, 0x00)), []);     // "MZ": a Windows executable
   assert.deepEqual(sniffMime(bytes()), []);
 });

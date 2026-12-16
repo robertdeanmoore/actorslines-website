@@ -19,13 +19,20 @@ export const REQUEST_EMBED_SELECT =
   `${REQUEST_COLUMNS},ai_reports(${REPORT_COLUMNS}),board_posts(${BOARD_COLUMNS}),dev_notes(${DEV_NOTE_COLUMNS}),request_messages(${MESSAGE_COLUMNS})`;
 
 export const MAX_PENDING = 20;
+export const MAX_AUDIO_PENDING = 10;
+export const AUDIO_SIGNED_URL_TTL_SECONDS = 300;
 const SCAN_LIMIT = 500; // legacy ready_for_dev rows scanned; PostgREST cannot compare two columns, so filter here
 const MAX_ACK_ITEMS = 50;
 export const MAX_LINKED_REFS = 20;
 const MAX_BODY_BYTES = 8 * 1024;
+export const AUDIO_RESULT_MAX_BODY_BYTES = 64 * 1024;
+export const MAX_REPORT_MD_LEN = 32_768;
+export const MAX_SUMMARY_DRAFT_LEN = 2_000;
 const MAX_REF_LEN = 32;
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 export const LINK_REF_RE = /^(DEF[0-9]{1,6}|WIP #[0-9]{1,6})$/;
+export const AUDIO_CLASSIFICATIONS = ["voice", "non_voice", "failed"] as const;
+export type AudioClassification = (typeof AUDIO_CLASSIFICATIONS)[number];
 
 export interface InletDeps {
   token: string | undefined;
@@ -57,10 +64,10 @@ function bearer(req: Request): string {
   return h.startsWith("Bearer ") ? h.slice(7) : "";
 }
 
-async function readJson(req: Request): Promise<unknown | null> {
+async function readJson(req: Request, maxBytes = MAX_BODY_BYTES): Promise<unknown | null> {
   const text = await req.text();
   if (text.length === 0) return null;
-  if (new TextEncoder().encode(text).byteLength > MAX_BODY_BYTES) return null;
+  if (new TextEncoder().encode(text).byteLength > maxBytes) return null;
   try {
     return JSON.parse(text);
   } catch {
@@ -200,6 +207,8 @@ export async function handleInlet(req: Request, deps: InletDeps): Promise<Respon
 
   const requestsRest = `${deps.supabaseUrl}/rest/v1/enhancement_requests`;
   const dispatchesRest = `${deps.supabaseUrl}/rest/v1/inlet_dispatches`;
+  const attachmentsRest = `${deps.supabaseUrl}/rest/v1/request_attachments`;
+  const reportsRest = `${deps.supabaseUrl}/rest/v1/ai_reports`;
   const headers = {
     apikey: deps.serviceKey,
     Authorization: `Bearer ${deps.serviceKey}`,
@@ -207,6 +216,195 @@ export async function handleInlet(req: Request, deps: InletDeps): Promise<Respon
   };
   const now = (deps.now ?? (() => new Date()))();
   const last = new URL(req.url).pathname.split("/").filter(Boolean).pop() ?? "";
+
+  if (req.method === "GET" && last === "audio-pending") {
+    const attQuery =
+      `${attachmentsRest}?select=id,request_id,declared_mime,declared_size,storage_path,created_at` +
+      `&kind=eq.audio&status=eq.confirmed&transcribed_at=is.null&expunged_at=is.null` +
+      `&order=created_at.asc&limit=${MAX_AUDIO_PENDING}`;
+    const aRes = await deps.fetchFn(attQuery, { headers });
+    if (!aRes.ok) {
+      console.error(`[inlet] audio-pending list failed status=${aRes.status}`);
+      return json({ error: "upstream" }, 502);
+    }
+    const attRows = (await aRes.json()) as {
+      id: number;
+      request_id: number;
+      declared_mime: string;
+      declared_size: number;
+      storage_path: string;
+      created_at: string;
+    }[];
+
+    if (attRows.length === 0) {
+      console.log("[inlet] audio-pending items=0");
+      return json({ items: [] });
+    }
+
+    const reqIds = [...new Set(attRows.map((a) => a.request_id))];
+    const reqQuery = `${requestsRest}?id=in.(${reqIds.join(",")})&select=${REQUEST_COLUMNS}`;
+    const rRes = await deps.fetchFn(reqQuery, { headers });
+    if (!rRes.ok) {
+      console.error(`[inlet] audio-pending requests failed status=${rRes.status}`);
+      return json({ error: "upstream" }, 502);
+    }
+    const reqRows = (await rRes.json()) as RequestRow[];
+    const reqMap = new Map<number, RequestRow>();
+    for (const r of reqRows) reqMap.set(r.id, r);
+
+    const items: unknown[] = [];
+    for (const a of attRows) {
+      const r = reqMap.get(a.request_id);
+      if (!r) continue;
+      const signUrl = `${deps.supabaseUrl}/storage/v1/object/sign/request-attachments/${a.storage_path}`;
+      const sRes = await deps.fetchFn(signUrl, {
+        method: "POST",
+        headers,
+        body: JSON.stringify({ expiresIn: AUDIO_SIGNED_URL_TTL_SECONDS }),
+      });
+      if (!sRes.ok) {
+        console.error(`[inlet] audio-pending sign failed attachment_id=${a.id} status=${sRes.status}`);
+        continue;
+      }
+      const signedBody = (await sRes.json()) as { signedURL?: string; signedUrl?: string };
+      const rawSigned = signedBody.signedURL ?? signedBody.signedUrl ?? "";
+      if (!rawSigned) continue;
+      const signedDownloadUrl = rawSigned.startsWith("http")
+        ? rawSigned
+        : rawSigned.startsWith("/storage/v1/")
+        ? `${deps.supabaseUrl}${rawSigned}`
+        : `${deps.supabaseUrl}/storage/v1${rawSigned.startsWith("/") ? "" : "/"}${rawSigned}`;
+
+      items.push({
+        attachment_id: a.id,
+        request_id: a.request_id,
+        declared_mime: a.declared_mime,
+        declared_size: a.declared_size,
+        attachment_created_at: a.created_at,
+        signed_download_url: signedDownloadUrl,
+        request_kind: r.kind ?? "enhancement",
+        title: r.title,
+        goal: r.goal,
+        where_in_app: r.where_in_app,
+        how_it_works: r.how_it_works,
+        usage_frequency: r.usage_frequency,
+        extra_notes: r.extra_notes,
+        source: r.source ?? "web",
+        app_version: r.app_version ?? null,
+        device_model: r.device_model ?? null,
+        android_sdk: r.android_sdk ?? null,
+        created_at: r.created_at,
+      });
+    }
+
+    console.log(`[inlet] audio-pending items=${items.length}`);
+    return json({ items });
+  }
+
+  if (req.method === "POST" && last === "audio-result") {
+    const body = (await readJson(req, AUDIO_RESULT_MAX_BODY_BYTES)) as {
+      request_id?: unknown;
+      attachment_id?: unknown;
+      audio_classification?: unknown;
+      transcript_text?: unknown;
+      report_md?: unknown;
+      summary_draft?: unknown;
+    } | null;
+    if (
+      !body ||
+      !isId(body.request_id) ||
+      !isId(body.attachment_id) ||
+      typeof body.audio_classification !== "string" ||
+      !(AUDIO_CLASSIFICATIONS as readonly string[]).includes(body.audio_classification) ||
+      (body.transcript_text !== null &&
+        body.transcript_text !== undefined &&
+        (typeof body.transcript_text !== "string" || body.transcript_text.length > MAX_REPORT_MD_LEN)) ||
+      typeof body.report_md !== "string" ||
+      body.report_md.trim().length === 0 ||
+      body.report_md.length > MAX_REPORT_MD_LEN ||
+      typeof body.summary_draft !== "string" ||
+      body.summary_draft.length > MAX_SUMMARY_DRAFT_LEN
+    ) {
+      return json({ error: "bad request" }, 400);
+    }
+
+    const requestId = body.request_id;
+    const attachmentId = body.attachment_id;
+    const classification = body.audio_classification as AudioClassification;
+    const transcriptText = body.transcript_text ?? null;
+
+    const getAttUrl =
+      `${attachmentsRest}?id=eq.${attachmentId}&request_id=eq.${requestId}&kind=eq.audio` +
+      `&select=id,status,transcribed_at`;
+    const gRes = await deps.fetchFn(getAttUrl, { headers });
+    if (!gRes.ok) {
+      console.error(`[inlet] audio-result fetch failed attachment_id=${attachmentId} status=${gRes.status}`);
+      return json({ error: "upstream" }, 502);
+    }
+    const existing = (await gRes.json()) as { id: number; status: string; transcribed_at: string | null }[];
+    if (existing.length === 0) {
+      return json({ error: "not found" }, 404);
+    }
+    if (existing[0].status !== "confirmed" || existing[0].transcribed_at !== null) {
+      return json({ error: "conflict" }, 409);
+    }
+
+    const patchAttUrl =
+      `${attachmentsRest}?id=eq.${attachmentId}&request_id=eq.${requestId}&kind=eq.audio` +
+      `&status=eq.confirmed&transcribed_at=is.null&select=id`;
+    const pRes = await deps.fetchFn(patchAttUrl, {
+      method: "PATCH",
+      headers: { ...headers, Prefer: "return=representation" },
+      body: JSON.stringify({
+        audio_classification: classification,
+        transcript_text: transcriptText,
+        transcribed_at: now.toISOString(),
+      }),
+    });
+    if (!pRes.ok) {
+      console.error(`[inlet] audio-result patch failed attachment_id=${attachmentId} status=${pRes.status}`);
+      return json({ error: "upstream" }, 502);
+    }
+    const patched = (await pRes.json()) as { id: number }[];
+    if (patched.length === 0) {
+      return json({ error: "conflict" }, 409);
+    }
+
+    const repRes = await deps.fetchFn(reportsRest, {
+      method: "POST",
+      headers,
+      body: JSON.stringify({
+        request_id: requestId,
+        report_md: body.report_md,
+        summary_draft: body.summary_draft,
+      }),
+    });
+    if (!repRes.ok) {
+      console.error(`[inlet] audio-result report insert failed request_id=${requestId} status=${repRes.status}`);
+      return json({ error: "upstream" }, 502);
+    }
+
+    const reqRes = await deps.fetchFn(`${requestsRest}?id=eq.${requestId}&status=eq.submitted`, {
+      method: "PATCH",
+      headers,
+      body: JSON.stringify({ status: "reported" }),
+    });
+    if (!reqRes.ok) {
+      console.error(`[inlet] audio-result request status patch failed request_id=${requestId} status=${reqRes.status}`);
+      return json({ error: "upstream" }, 502);
+    }
+
+    console.log(
+      `[inlet] audio-result request_id=${requestId} attachment_id=${attachmentId} classification=${classification}`,
+    );
+    return json({
+      ok: true,
+      request_id: requestId,
+      attachment_id: attachmentId,
+      audio_classification: classification,
+      status: "reported",
+    });
+  }
 
   if (req.method === "GET" && last === "inlet") {
     const dispatchQuery =

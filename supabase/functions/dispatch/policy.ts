@@ -41,3 +41,51 @@ export function isServerCall(authHeader: string | null | undefined, serviceKey: 
   }
   return diff === 0;
 }
+
+export const IMAGE_MAX_BYTES = 5 * 1024 * 1024;
+export const AUDIO_MAX_BYTES = 10 * 1024 * 1024;
+
+export type AttachmentKind = "image" | "audio";
+export type DeclaredAttachment = { kind: AttachmentKind; mime: string; size: number };
+
+const MIME_RULES: Record<string, { kind: AttachmentKind; ext: string }> = {
+  "image/jpeg": { kind: "image", ext: "jpg" },
+  "image/png": { kind: "image", ext: "png" },
+  "image/webp": { kind: "image", ext: "webp" },
+  "audio/mp4": { kind: "audio", ext: "m4a" },
+  "audio/aac": { kind: "audio", ext: "aac" },
+  "audio/ogg": { kind: "audio", ext: "ogg" },
+  "audio/mpeg": { kind: "audio", ext: "mp3" },
+  "audio/webm": { kind: "audio", ext: "webm" },
+};
+
+export function validateAttachments(
+  rawList: unknown,
+): { ok: true; value: DeclaredAttachment[] } | { ok: false; error: string } {
+  const attachments: DeclaredAttachment[] = [];
+  if (rawList === undefined || rawList === null) return { ok: true, value: attachments };
+  if (!Array.isArray(rawList) || rawList.length > 2) {
+    return { ok: false, error: "At most one screenshot and one audio file" };
+  }
+  for (const raw of rawList) {
+    const a = (raw && typeof raw === "object" ? raw : {}) as Record<string, unknown>;
+    const rule = typeof a.mime === "string" ? MIME_RULES[a.mime] : undefined;
+    if (!rule) return { ok: false, error: "Attachment type not allowed" };
+    if (a.kind !== rule.kind) return { ok: false, error: "Attachment kind does not match its type" };
+    if (!Number.isInteger(a.size) || (a.size as number) <= 0) return { ok: false, error: "Attachment size missing" };
+    const cap = rule.kind === "image" ? IMAGE_MAX_BYTES : AUDIO_MAX_BYTES;
+    if ((a.size as number) > cap) return { ok: false, error: "Attachment too large" };
+    if (attachments.some((x) => x.kind === rule.kind)) {
+      return { ok: false, error: "At most one screenshot and one audio file" };
+    }
+    attachments.push({ kind: rule.kind, mime: a.mime as string, size: a.size as number });
+  }
+  return { ok: true, value: attachments };
+}
+
+export function storagePathFor(requestId: number, uuid: string, mime: string): string | null {
+  const ext = MIME_RULES[mime]?.ext;
+  if (!ext || !Number.isInteger(requestId) || requestId <= 0) return null;
+  if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(uuid)) return null;
+  return `request/${requestId}/${uuid}.${ext}`;
+}
