@@ -80,15 +80,20 @@ export default function PrivacyPage() {
           ],
           [
             <>
-              <strong>Enhancement requests, comments and votes</strong> you post on the site
+              <strong>Enhancement requests, comments and votes</strong> you post on the site, plus any optional
+              screenshot (up to 5 MB) or audio voice note (up to 5 minutes / 10 MB) you attach on the request form
             </>,
             "To run the enhancement board and plan improvements",
             "Contract / legitimate interests",
           ],
           [
             <>
-              <strong>Support messages</strong> you send us (request messages). The text of a request is processed by an
-              AI service (via OpenRouter) and may be compared with other members&apos; requests
+              <strong>Support messages</strong> you send us (request messages), including any optional screenshot (up to
+              5 MB) or audio voice note (up to 5 minutes / 10 MB) attached to a request. The text of a request is
+              processed by an AI service (via OpenRouter) and may be compared with other members&apos; requests; if you
+              attach an audio voice note, it is downloaded to our server (NAS) for local transcription and the transcript
+              (with email addresses and phone numbers removed) is evaluated by Anthropic (Claude Haiku) to produce a
+              triage summary. Screenshots are not sent to any AI service
             </>,
             "To answer you",
             "Legitimate interests; contract",
@@ -96,11 +101,13 @@ export default function PrivacyPage() {
           [
             <>
               <strong>Reports you send from the app</strong> (&ldquo;Report a problem&rdquo;, for signed-in members): the
-              subject, description and type of report, an optional screenshot, an optional audio file, and, if you leave
-              &ldquo;Include app details&rdquo; on, the app version, your phone&apos;s make and model and its Android
-              version. The report is linked to your account. The text of the report is processed by an AI service (via
-              OpenRouter); screenshots, audio files and app details are not. Only I and anyone I authorise as an admin
-              can see the attachments
+              subject, description and type of report, an optional screenshot (up to 5 MB), an optional audio voice note
+              (up to 5 minutes / 10 MB), and, if you leave &ldquo;Include app details&rdquo; on, the app version, your
+              phone&apos;s make and model and its Android version. The report is linked to your account. The text of the
+              report is processed by an AI service (via OpenRouter); if you attach an audio voice note, it is downloaded
+              to our server (NAS) for local transcription and the transcript (with email addresses and phone numbers
+              removed) is evaluated by Anthropic (Claude Haiku) to produce a triage summary. Screenshots and app
+              details are not sent to any AI service. Only I and anyone I authorise as an admin can see the attachments
             </>,
             "To read your report, answer you and fix problems",
             "Legitimate interests; contract",
@@ -187,7 +194,10 @@ export default function PrivacyPage() {
         decision-making that has legal effects on you. Enhancement requests, and the subject and description of reports sent from the app, are analysed by an automated AI service
         (provided through OpenRouter and the AI model hosting providers it chooses from an approved list, which may be outside the UK, including the United States and Asia) to produce
         development reports, and may be compared with other members&apos; requests during that analysis (see &ldquo;Who else handles your
-        information&rdquo;).
+        information&rdquo;). If you attach an audio voice note to a request or report (on the website or from the app),
+        we download the recording to our own server (NAS) in the UK to transcribe it locally; the transcript, with email
+        addresses and phone numbers removed first, is then evaluated by Anthropic (Claude Haiku) to produce a triage
+        summary. Screenshots and app details are never sent to any AI service.
       </p>
 
       <h2 className="mt-6 font-semibold">What the Actors Lines app sends</h2>
@@ -248,17 +258,21 @@ export default function PrivacyPage() {
       {/* APP-REPORT-GOLIVE-GATE: true once migrations 0040-0042 are applied and the submit-request-app and dispatch
           functions and the lifecycle purge are deployed (website docs/features/app-reports-and-retention.md). */}
       <p className={P}>
-        When you are signed in, the app can send us a report (&ldquo;Report a problem&rdquo;). Nothing is sent until you
-        tap Send. A report has a subject, a description and a type, and you can add one screenshot and one audio file
-        from your phone. If you leave &ldquo;Include app details&rdquo; on, it also carries the app version, your
-        phone&apos;s make and model and its Android version. The report is linked to your account. It is stored in our
-        database and file storage at Supabase. Screenshots and audio files are kept private: only I and anyone I
-        authorise as an admin can open them.
+        When you are signed in, the app can send us a report (&ldquo;Report a problem&rdquo;), and the website request
+        form (<code>/requests/new</code>) also lets you attach files. Nothing is sent until you tap Send or Submit. A
+        report has a subject, a description and a type, and you can add one optional screenshot (up to 5 MB) and one
+        optional audio voice note (up to 5 minutes / 10 MB). If you leave &ldquo;Include app details&rdquo; on in the
+        app, it also carries the app version, your phone&apos;s make and model and its Android version. The report is
+        linked to your account. It is stored in our database and file storage at Supabase. Screenshots and audio files
+        are kept private: only I and anyone I authorise as an admin can open them.
       </p>
       <p className={P}>
         The subject and description are analysed by an AI service (via OpenRouter), with email addresses and phone
-        numbers removed first, as described in &ldquo;Who else handles your information&rdquo;. Your screenshot, audio
-        file and app details are <strong>not</strong> sent to the AI service.
+        numbers removed first, as described in &ldquo;Who else handles your information&rdquo;. If you attach an audio
+        voice note, we download it to our own server (NAS) to transcribe it locally (using <code>faster-whisper</code>)
+        and send the transcript—with email addresses and phone numbers removed first—to Anthropic (Claude Haiku) to
+        produce a triage summary. Your screenshot and app details are <strong>not</strong> sent to any AI service, and
+        the audio file itself is never sent to OpenRouter or Anthropic.
       </p>
       <p className={P}>
         <strong>Please do not attach anything private.</strong> A screenshot or recording may show or capture other
@@ -354,9 +368,17 @@ export default function PrivacyPage() {
             <>
               <strong>OpenRouter</strong> (AI routing service) and the AI model hosting provider it uses
             </>,
-            "The text of a request you submit is passed, with email addresses and phone numbers removed first, through OpenRouter (an AI routing service) to an AI model run by one of several AI model hosting providers from an approved list, which may be outside the UK, including the United States and Asia. It is sent from our database and functions service (Supabase). How long the host keeps the text, and whether it uses it for anything else, is governed by that host's and OpenRouter's own terms; OpenRouter or the host may keep content, for example for abuse and safety screening. The text may be compared with other members' requests. For a report sent from the app, only its subject and description are sent: never a screenshot, an audio file or the app details",
+            "The text of a request you submit is passed, with email addresses and phone numbers removed first, through OpenRouter (an AI routing service) to an AI model run by one of several AI model hosting providers from an approved list, which may be outside the UK, including the United States and Asia. It is sent from our database and functions service (Supabase). How long the host keeps the text, and whether it uses it for anything else, is governed by that host's and OpenRouter's own terms; OpenRouter or the host may keep content, for example for abuse and safety screening. The text may be compared with other members' requests. Screenshots, audio voice notes and app details are never sent to OpenRouter",
             "The text of your request or report (email addresses and phone numbers are removed first)",
             "Outside the UK, including the United States and Asia, depending on the host used",
+          ],
+          [
+            <>
+              <strong key="a">Anthropic</strong> (Claude Haiku)
+            </>,
+            "If you attach an audio voice note to a request or report (on the website or from the app), we download the recording to our own server (NAS) in the UK to transcribe it locally using faster-whisper, remove email addresses and phone numbers from the transcript, and send only that redacted transcript to Anthropic's Claude Haiku API to produce a triage summary. The audio file itself, screenshots and app details are never sent to Anthropic. How long Anthropic keeps API inputs, and whether it uses them for anything else, is governed by Anthropic's own terms",
+            "The text transcript of your audio voice note (with email addresses and phone numbers removed first)",
+            "Outside the UK, mainly the United States",
           ],
           [
             <strong key="g">GitHub</strong>,
@@ -378,7 +400,7 @@ export default function PrivacyPage() {
         Some of these providers are outside the UK, mainly in the United States. Where your information goes outside the
         UK, the provider relies on a UK-approved safeguard: the UK Data Bridge (the UK extension to the Data Privacy
         Framework) where the provider is certified, or the International Data Transfer Addendum to the EU standard
-        contractual clauses (Cloudflare, Supabase, GitHub, Brevo&apos;s data processing agreement). Our AI model hosts are chosen from an approved list and may be in the United States or Asia. We send the hosts only the text of your request, with email addresses and phone numbers removed first; we have not verified each host&apos;s or OpenRouter&apos;s transfer safeguard separately. Google (Gmail)
+        contractual clauses (Cloudflare, Supabase, GitHub, Brevo&apos;s data processing agreement). Our AI model hosts (via OpenRouter) are chosen from an approved list and may be in the United States or Asia, and Anthropic processes redacted voice-note transcripts in the United States. We send them only text with email addresses and phone numbers removed first; we have not verified each host&apos;s, OpenRouter&apos;s, or Anthropic&apos;s transfer safeguard separately. Google (Gmail)
         uses its own safeguards under its terms. Videos are explained in the &ldquo;Videos&rdquo; section below.
       </p>
 
@@ -422,10 +444,13 @@ export default function PrivacyPage() {
           <strong>Anonymous usage data and recognition reports:</strong> deleted after 12 months from collection.
         </li>
         <li>
-          <strong>Reports from the app:</strong> the report text is a request and follows the requests line above.
-          Attachments (screenshot, audio file) are deleted about 90 days after we close the report, or when you delete
-          your account; our daily clean-up removes the files, so a file can remain for up to a day after that. While a
-          report is open we keep its attachments.
+          <strong>Requests and reports with attachments (app and website):</strong> the request or report text follows the
+          requests line above. If you attach an audio voice note, we delete the originating audio file immediately once we
+          have reviewed the transcript and confirmed expunge, or otherwise purge it with closed requests; any remaining
+          attachments (screenshots, and any audio files not already expunged) are deleted about 90 days after we close
+          the request or report, or when you delete your account; our daily clean-up removes the files, so a file can
+          remain for up to a day after that. While a request or report is open we keep its attachments unless already
+          expunged.
         </li>
         <li>
           <strong>Support messages:</strong> the messages on a request thread are deleted 12 months after we close the
