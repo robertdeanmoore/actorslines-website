@@ -9,7 +9,7 @@
 export const DISPATCH_COLUMNS =
   "submission_id,request_id,kind,admin_prompt,status,linked_refs,created_at";
 export const REQUEST_COLUMNS =
-  "id,kind,title,goal,where_in_app,how_it_works,usage_frequency,extra_notes,status,source,app_version,device_model,android_sdk,ready_at,created_at,inlet_acked_at";
+  "id,kind,title,goal,where_in_app,how_it_works,usage_frequency,extra_notes,voice_note_only,status,source,app_version,device_model,android_sdk,ready_at,created_at,inlet_acked_at";
 export const REPORT_COLUMNS = "report_md,created_at";
 export const BOARD_COLUMNS = "summary,published_at";
 export const DEV_NOTE_COLUMNS = "body,created_at";
@@ -103,6 +103,7 @@ interface RequestRow {
   how_it_works: string;
   usage_frequency: string;
   extra_notes: string;
+  voice_note_only?: boolean | null;
   status: string;
   source?: string | null;
   app_version?: string | null;
@@ -150,6 +151,7 @@ function buildRequestFields(r: RequestRow) {
     how_it_works: r.how_it_works,
     usage_frequency: r.usage_frequency,
     extra_notes: r.extra_notes,
+    voice_note_only: r.voice_note_only ?? false,
     status: r.status,
     source: r.source ?? "web",
     app_version: r.app_version ?? null,
@@ -289,6 +291,7 @@ export async function handleInlet(req: Request, deps: InletDeps): Promise<Respon
         how_it_works: r.how_it_works,
         usage_frequency: r.usage_frequency,
         extra_notes: r.extra_notes,
+        voice_note_only: r.voice_note_only ?? false,
         source: r.source ?? "web",
         app_version: r.app_version ?? null,
         device_model: r.device_model ?? null,

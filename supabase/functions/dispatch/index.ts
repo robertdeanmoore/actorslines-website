@@ -27,8 +27,8 @@
 
 import { createClient } from "jsr:@supabase/supabase-js@2";
 import {
-  captchaRequired, isServerCall, kindLabel, parseKind, storagePathFor, TRIAGE_REQUEST_WINDOW,
-  triageRequestBucket, validateAttachments,
+  captchaRequired, isServerCall, kindLabel, TRIAGE_REQUEST_WINDOW,
+  triageRequestBucket, validateSubmitRequestBody, storagePathFor,
 } from "./policy.ts";
 import { FAILURE_PREFIX, runTriage, type TriageDeps } from "./triage.ts";
 
@@ -36,10 +36,7 @@ const ALLOWED_ACTIONS = ["submit-request", "triage-report", "triage-app", "expun
 const ATTACHMENT_BUCKET = "request-attachments";
 const SITE_URL = "https://actorslines.app";
 
-// Limits mirror the CHECK constraints in migrations 0001 and 0024.
-const LIMITS = { title: [5, 80], goal: [30, 2000], where_in_app: [10, 300], how_it_works: [30, 2000],
-  usage_frequency: [0, 100], extra_notes: [0, 2000] } as const;
-const FREQUENCIES = ["", "Every session", "Most sessions", "Occasionally", "Rarely, but it matters when I need it"];
+// Limits mirror the CHECK constraints in migrations 0001, 0024, and 0051 (see policy.ts).
 
 // Per-user limits for non-admins (sliding window, enforced by public.rate_limit_hit).
 const SUBMIT_PER_HOUR = 3;
@@ -274,19 +271,9 @@ Deno.serve(async (req) => {
     }
 
     if (action === "submit-request") {
-      const kind = parseKind(body.kind);
-      if (!kind) return fail(400, 'Field "kind" must be "enhancement" or "support"');
-      const clean: Record<string, string> = {};
-      for (const [key, [min, max]] of Object.entries(LIMITS)) {
-        const v = typeof body[key] === "string" ? body[key].trim() : "";
-        if (v.length < min || v.length > max) return fail(400, `Field "${key}" must be ${min}-${max} characters`);
-        clean[key] = v;
-      }
-      if (!FREQUENCIES.includes(clean.usage_frequency)) return fail(400, "Unknown usage_frequency");
-
-      const attCheck = validateAttachments(body.attachments);
-      if (!attCheck.ok) return fail(400, attCheck.error);
-      const attachments = attCheck.value;
+      const validated = validateSubmitRequestBody(body as Record<string, unknown>);
+      if (!validated.ok) return fail(400, validated.error);
+      const { kind, voiceNoteOnly, clean, attachments } = validated;
 
       const captchaOk = await verifyTurnstile(turnstileToken, req.headers.get("cf-connecting-ip") ?? undefined);
       if (!captchaOk) return fail(403, "Captcha verification failed");
@@ -299,7 +286,13 @@ Deno.serve(async (req) => {
 
       const { data: created, error: insErr } = await admin
         .from("enhancement_requests")
-        .insert({ author_id: user.id, kind, ...clean, attachments_complete: attachments.length === 0 })
+        .insert({
+          author_id: user.id,
+          kind,
+          ...clean,
+          voice_note_only: voiceNoteOnly,
+          attachments_complete: attachments.length === 0,
+        })
         .select("id")
         .single();
       if (insErr || !created) {
