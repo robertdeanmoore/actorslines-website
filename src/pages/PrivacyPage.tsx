@@ -310,8 +310,9 @@ export default function PrivacyPage() {
         I and anyone I authorise as an admin can read your application in my admin area. Your details are held for me by
         the services that run Actors Lines (Supabase for the database, Brevo to send you email, and Cloudflare for the
         website and the security check on the form), as set out in &ldquo;Who else handles your information&rdquo;. I
-        use the Google account email for one thing only: if I accept you, I add it to a Google Group that only I can see,
-        so that Google Play can recognise you as a tester and your phone can install the beta. Google handles that
+        use the Google account email only for the beta: if I accept you, I add it to a Google Group that only I can see,
+        so that Google Play can recognise you as a tester and your phone can install the beta, and so that I can send
+        the group occasional emails about beta releases. You can leave the group at any time. Google handles that
         email under its own terms. If you withdraw your application or ask me to delete it, I also remove you from
         the Group.
       </p>
@@ -348,7 +349,7 @@ export default function PrivacyPage() {
             <>
               <strong>Google</strong> (Gmail, and Google Groups for the beta tester list)
             </>,
-            "Receives the emails Cloudflare forwards from hello@actorslines.app, and holds our replies, in a personal Google account used by the site's owner. If you are accepted into the beta programme, it also holds a Google Group, visible only to the site's owner, containing your Google account email so that Google Play can recognise you as a tester. Google decides how it handles that account under its own terms; it is not acting on our instructions",
+            "Receives the emails Cloudflare forwards from hello@actorslines.app, and holds our replies, in a personal Google account used by the site's owner. If you are accepted into the beta programme, it also holds a Google Group, visible only to the site's owner, containing your Google account email so that Google Play can recognise you as a tester and the group can receive occasional emails about beta releases. Google decides how it handles that account under its own terms; it is not acting on our instructions",
             "Sender address, content, headers, our replies; for beta testers, the Google account email you gave us",
             "Google's servers worldwide, including the United States",
           ],

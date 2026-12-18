@@ -54,7 +54,7 @@ export default function MobileCaptchaPage() {
   if (!hasBridge) {
     return (
       <div className="max-w-sm mx-auto px-6 py-4 text-center text-sm text-gray-500">
-        This page is used by the Actors Voice app during sign-in and isn't meant to be opened
+        This page is used by the Actors Lines app during sign-in and isn't meant to be opened
         directly.
       </div>
     );
