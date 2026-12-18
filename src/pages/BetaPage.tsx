@@ -193,7 +193,7 @@ export default function BetaPage() {
       <h1 className="al-page-title">Join the Actors Lines beta programme</h1>
       <p className="al-panel-text">
         This is the interest list for the Android beta programme. Places are limited and applying does not
-        guarantee a place. I review each application and email you if I can offer you a place. If I do, I add the Google account email you give below to a Google Group so that Google Play can recognise you as a tester.
+        guarantee a place. I review each application and email you if I can offer you a place. If I do, I add the Google account email you give below to a Google Group so that Google Play can recognise you as a tester and so I can send the group occasional emails about new beta releases. You can leave the group at any time.
       </p>
       <p className="al-panel-text">
         The Android beta is open to people in the UK only for now (Google Play tester access is limited to the UK).
