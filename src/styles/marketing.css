@@ -3,6 +3,7 @@
 
 @layer components {
   :where(.al-mkt) {
+    padding-top: 2rem;
     padding-bottom: 3rem;
   }
   :where(.al-mkt-head) {
@@ -31,9 +32,18 @@
     font-size: var(--text-h3);
     color: var(--fg);
   }
-  :where(.al-mkt p, .al-mkt li) {
+  :where(.al-mkt p) {
     color: var(--fg);
     max-width: var(--measure-card);
+  }
+  /* The li clamp is scoped to marketing lists only, so FAQ accordion rows and panels can use the
+     full container width. */
+  :where(.al-mkt-list li) {
+    color: var(--fg);
+    max-width: var(--measure-card);
+  }
+  :where(.al-mkt .al-accordion__panel p) {
+    max-width: none;
   }
   :where(.al-mkt p + p, .al-mkt p + ul, .al-mkt ul + p, .al-mkt p + ol, .al-mkt ol + p) {
     margin-top: 0.75rem;
@@ -67,5 +77,99 @@
     flex-wrap: wrap;
     gap: 0.75rem;
     align-items: center;
+  }
+
+  /* ---- Inline admin editing (/features, /faq) ---- */
+  :where(.al-fp-admin-bar--page) {
+    margin-bottom: 2rem;
+    border: 1px solid var(--line);
+    border-radius: var(--r-md);
+  }
+  :where(.al-edit-toolbar) {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.75rem;
+    margin-bottom: 1.5rem;
+    padding: 0.75rem 1rem;
+    border: 1px solid var(--line);
+    border-radius: var(--r-md);
+    background: var(--surface-raised);
+  }
+  :where(.al-edit-toolbar__count) {
+    color: var(--fg-muted);
+    font-size: var(--text-small);
+  }
+  :where(.al-edit-toolbar__actions) {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    margin-left: auto;
+  }
+  :where(.al-edit-card) {
+    border: 1px solid var(--line);
+  }
+  :where(.al-edit-card--featured) {
+    border-left: 4px solid var(--accent);
+  }
+  :where(.al-edit-card--secondary) {
+    border-style: dashed;
+  }
+  :where(.al-edit-card__head) {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.75rem;
+    margin-bottom: 1rem;
+    padding-bottom: 0.75rem;
+    border-bottom: 1px solid var(--line);
+  }
+  :where(.al-edit-card__actions) {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    margin-left: auto;
+  }
+  :where(.al-edit-fields) {
+    display: flex;
+    flex-direction: column;
+    gap: 1rem;
+  }
+  :where(.al-edit-bullets) {
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+  }
+  :where(.al-edit-row) {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem;
+  }
+  :where(.al-edit-row--start) {
+    align-items: flex-start;
+  }
+  :where(.al-edit-row > .al-control) {
+    flex: 1 1 16rem;
+  }
+  :where(.al-edit-tip) {
+    margin: 0;
+    font-size: var(--text-small);
+    color: var(--fg-muted);
+  }
+  :where(.al-edit-questions) {
+    display: grid;
+    gap: 0.75rem;
+  }
+  :where(.al-edit-question) {
+    padding: 0.75rem;
+    border: 1px solid var(--line);
+    border-radius: var(--r-md);
+    background: var(--surface-raised);
+  }
+  :where(.al-edit-question__title) {
+    flex: 1 1 12rem;
+    font-weight: 600;
+    color: var(--fg);
   }
 }

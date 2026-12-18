@@ -1,9 +1,9 @@
 import type { ReactNode } from "react";
 import { Link } from "react-router-dom";
 import { Bento, BentoTile } from "./Bento";
-import { getBentoTileLayout } from "./bentoLayout";
+import { getBentoGridMode, getBentoTileLayout } from "./bentoLayout";
 
-export { getBentoTileLayout };
+export { getBentoGridMode, getBentoTileLayout };
 
 function cx(...parts: Array<string | false | undefined>): string {
   return parts.filter(Boolean).join(" ");
@@ -130,7 +130,7 @@ export function FeatureSection({
           })}
         </ol>
       ) : (
-        <Bento>
+        <Bento gridMode={getBentoGridMode(items.length)}>
           {items.map((item, index) => {
             const layout = getBentoTileLayout(index, items.length);
             return (

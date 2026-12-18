@@ -68,8 +68,9 @@ export default function Layout() {
   const signedIn = Boolean(session && profile);
   const isAdmin = profile?.role === "admin";
   const links = signedIn ? [...MEMBER_LINKS, ...(isNightTheme() ? NIGHT_MEMBER_LINKS : [])] : PUBLIC_LINKS;
-  // The landing page lays out its own full-width sections; every other page keeps the 5xl column.
-  const fullBleed = pathname === "/";
+  // The landing page lays out its own full-width sections; /features and /faq align with the
+  // header/footer guide bars (Container "page") via their own Container, not the 5xl column.
+  const fullBleed = pathname === "/" || pathname === "/features" || pathname === "/faq";
 
   return (
     <div className="min-h-screen flex flex-col">

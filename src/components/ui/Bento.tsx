@@ -1,13 +1,19 @@
 import type { ReactNode } from "react";
 import { Link } from "react-router-dom";
+import type { BentoGridMode } from "./bentoLayout";
 
 export interface BentoProps {
   className?: string;
+  gridMode?: BentoGridMode;
   children: ReactNode;
 }
 
-export function Bento({ className, children }: BentoProps) {
-  return <div className={className ? `al-bento ${className}` : "al-bento"}>{children}</div>;
+export function Bento({ className, gridMode, children }: BentoProps) {
+  return (
+    <div className={`al-bento${className ? ` ${className}` : ""}`} data-grid={gridMode}>
+      {children}
+    </div>
+  );
 }
 
 export interface BentoTileProps {
@@ -16,7 +22,7 @@ export interface BentoTileProps {
   headingLevel?: 2 | 3 | 4;
   hero?: boolean;
   wide?: boolean;
-  span?: 2;
+  span?: 2 | 3;
   to?: string;
   linkLabel?: string;
   className?: string;
