@@ -1,0 +1,174 @@
+/* Classics catalogue (/classics), WIP #326. Semantic tokens only; :where() inside @layer components
+   so Tailwind utilities override them (LL0071). */
+
+@layer components {
+  :where(.al-classics) {
+    padding-bottom: 3rem;
+  }
+  :where(.al-classics-callout) {
+    margin-bottom: 1.5rem;
+  }
+  :where(.al-classics-toolbar) {
+    margin: 1.5rem 0 2rem;
+    display: grid;
+    gap: 1rem;
+  }
+  :where(.al-classics-filter) {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.75rem;
+  }
+  :where(.al-classics-filter .al-input) {
+    flex: 1 1 16rem;
+  }
+  :where(.al-classics-filter .al-btn) {
+    min-height: 2.75rem;
+  }
+  :where(.al-classics-count) {
+    font-size: var(--text-small);
+    color: var(--fg-muted);
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.75rem;
+  }
+  :where(.al-classics-az) {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.375rem;
+  }
+  :where(.al-classics-az__link) {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 2.75rem;
+    min-height: 2.75rem;
+    padding: 0 0.5rem;
+    border-radius: var(--r-sm);
+    border: 1px solid var(--line-control);
+    background: var(--surface);
+    color: var(--fg);
+    font-family: var(--al-font-display);
+    font-weight: 600;
+    font-size: var(--text-small);
+    text-decoration: none;
+    transition: background var(--dur-fast) var(--al-ease-out), border-color var(--dur-fast) var(--al-ease-out);
+  }
+  :where(.al-classics-az__link:hover) {
+    background: var(--surface-raised);
+    color: var(--accent);
+  }
+  :where(.al-classics-az__link:focus-visible) {
+    outline: var(--ring-width) solid var(--ring);
+    outline-offset: var(--ring-offset);
+  }
+  :where(.al-classics-az__empty) {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 2.75rem;
+    min-height: 2.75rem;
+    padding: 0 0.5rem;
+    color: var(--fg-faint);
+    border: 1px solid var(--line);
+    border-radius: var(--r-sm);
+    opacity: 0.6;
+    user-select: none;
+  }
+  :where(.al-classics-group) {
+    margin-top: 2rem;
+  }
+  :where(.al-classics-letter) {
+    font-family: var(--al-font-display);
+    font-size: var(--text-h3);
+    font-weight: 600;
+    color: var(--accent);
+    margin-bottom: 0.5rem;
+  }
+  :where(.al-classics-list) {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: var(--r-lg);
+    overflow: hidden;
+  }
+  :where(.al-classics-row) {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: 0.375rem 1.5rem;
+    padding: 0.875rem 1rem;
+    max-width: none;
+    transition: background var(--dur-fast) var(--al-ease-out);
+  }
+  :where(.al-classics-row + .al-classics-row) {
+    border-top: 1px solid var(--line);
+  }
+  :where(.al-classics-row:hover) {
+    background: var(--surface-raised);
+  }
+  @media (min-width: 48rem) {
+    :where(.al-classics-row) {
+      grid-template-columns: minmax(0, 1fr) auto;
+      align-items: baseline;
+      padding: 0.875rem 1.25rem;
+    }
+  }
+  :where(.al-classics-row__titleline) {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem;
+  }
+  :where(.al-classics-row__title) {
+    font-family: var(--al-font-display);
+    font-weight: 600;
+    font-size: var(--text-h4);
+    color: var(--fg);
+    margin: 0;
+  }
+  :where(.al-classics-row__byline) {
+    font-size: var(--text-small);
+    color: var(--fg-muted);
+    margin: 0.2rem 0 0;
+  }
+  :where(.al-classics-row__blurb) {
+    font-size: var(--text-small);
+    color: var(--fg-muted);
+    max-width: var(--measure-card);
+    margin: 0.35rem 0 0;
+  }
+  :where(.al-classics-row__meta) {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem 1rem;
+    margin: 0.375rem 0 0;
+    font-size: var(--text-small);
+    color: var(--fg-muted);
+    font-variant-numeric: tabular-nums;
+  }
+  :where(.al-classics-row__meta dd) {
+    margin: 0;
+  }
+  @media (min-width: 48rem) {
+    :where(.al-classics-row__meta) {
+      margin-top: 0;
+      justify-content: flex-end;
+      text-align: right;
+      white-space: nowrap;
+    }
+  }
+  :where(.al-classics-cta) {
+    margin-top: 2.5rem;
+  }
+  :where(.al-classics-pd) {
+    font-size: var(--text-small);
+    color: var(--fg-muted);
+    border-top: 1px solid var(--line);
+    padding-top: 1.5rem;
+    margin-top: 2.5rem;
+    max-width: var(--measure-prose);
+  }
+}
