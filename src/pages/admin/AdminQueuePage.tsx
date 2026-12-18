@@ -175,12 +175,14 @@ export default function AdminQueuePage() {
                       <td className="tabular-nums">#{r.id}</td>
                       <td><KindBadge kind={r.kind} /></td>
                       <td>
-                        <Link className="al-queue-subject" to={`/admin/requests/${r.id}`}
-                          onClick={(e) => e.stopPropagation()}>
-                          {r.title}
-                        </Link>
-                        {r.source === "app" && <span className="al-queue-micro">App</span>}
-                        {r.inlet_acked_at && <span className="al-queue-micro">Inlet</span>}
+                        <div className="al-queue-subject-cell">
+                          <Link className="al-queue-subject" to={`/admin/requests/${r.id}`}
+                            onClick={(e) => e.stopPropagation()}>
+                            {r.title}
+                          </Link>
+                          {r.source === "app" && <span className="al-queue-micro">App</span>}
+                          {r.inlet_acked_at && <span className="al-queue-micro">Inlet</span>}
+                        </div>
                       </td>
                       <td className="al-queue-from">{requesterDisplay(profiles.get(r.author_id))}</td>
                       <td><UiStatusBadge status={r.status} /></td>

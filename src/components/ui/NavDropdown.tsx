@@ -193,12 +193,14 @@ export function NavDropdown({
               </li>
             );
           }
+          const active = isItemActive(item, pathname);
           return (
             <li key={`link-${i}-${item.to}`}>
               <NavLink
                 to={item.to}
                 end={item.end}
                 className="al-dropdown__item"
+                aria-current={active ? "page" : undefined}
                 onClick={close}
               >
                 {item.label}

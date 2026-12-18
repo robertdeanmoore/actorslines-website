@@ -68,8 +68,8 @@ const ADMIN_EXTERNAL_ITEMS: NavDropdownItem[] = [
   { kind: "external", href: SUPABASE_USERS_URL, label: "Manage users (Supabase)", icon: <ExtIcon /> },
 ];
 
-const ADMIN_MOBILE_LINKS = [
-  { to: "/admin", label: "Request Queue" },
+const ADMIN_MOBILE_LINKS: { to: string; label: string; end?: boolean; active?: (p: string) => boolean }[] = [
+  { to: "/admin", label: "Request Queue", end: true, active: (p) => p === "/admin" || p.startsWith("/admin/requests") },
   { to: "/admin/beta", label: "Beta applications" },
   { to: "/admin/invites", label: "Invites" },
   { to: "/admin/licences", label: "Box office" },
@@ -175,7 +175,15 @@ export default function Layout() {
                           <div className="al-menu-section--admin">
                             <p className="al-menu-section-heading">Admin</p>
                             {ADMIN_MOBILE_LINKS.map((item) => (
-                              <NavLink key={item.to} to={item.to} className="al-menu-link">{item.label}</NavLink>
+                              <NavLink
+                                key={item.to}
+                                to={item.to}
+                                end={item.end}
+                                className="al-menu-link"
+                                aria-current={item.active ? (item.active(pathname) ? "page" : undefined) : undefined}
+                              >
+                                {item.label}
+                              </NavLink>
                             ))}
                             {ADMIN_MOBILE_EXTERNAL.map((item) => (
                               <a key={item.href} href={item.href} target="_blank" rel="noopener noreferrer" className="al-menu-link">
