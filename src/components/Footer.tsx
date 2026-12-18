@@ -24,6 +24,11 @@ export default function Footer() {
                 </Link>
               </li>
               <li>
+                <Link className="al-footer__link" to="/classics">
+                  Free classic plays
+                </Link>
+              </li>
+              <li>
                 <Link className="al-footer__link" to="/faq">
                   FAQ
                 </Link>

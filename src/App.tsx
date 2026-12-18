@@ -36,6 +36,7 @@ import TutorialsPage from "./pages/TutorialsPage";
 import PricingPage from "./pages/PricingPage";
 import AdminPricingPage from "./pages/admin/AdminPricingPage";
 import FeaturesPage from "./pages/FeaturesPage";
+import ClassicsPage from "./pages/ClassicsPage";
 import FaqPage from "./pages/FaqPage";
 import SupportPage from "./pages/SupportPage";
 import DeleteAccountPage from "./pages/DeleteAccountPage";
@@ -54,6 +55,7 @@ export default function App() {
         <Route path="/_ui-gallery" element={<UiGalleryRoute />} />
         <Route path="/tutorials" element={<TutorialsPage />} />
         <Route path="/features" element={<FeaturesPage />} />
+        <Route path="/classics" element={<ClassicsPage />} />
         <Route path="/faq" element={<FaqPage />} />
         <Route path="/support" element={<SupportPage />} />
         <Route path="/beta" element={<BetaPage />} />

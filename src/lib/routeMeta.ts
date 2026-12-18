@@ -57,6 +57,11 @@ const STATIC_META: Record<string, Partial<RouteMeta>> = {
     description:
       "How Actors Lines helps actors learn lines: scan a script, hide and reveal your lines, hear the other parts, check how each line went.",
   },
+  "/classics": {
+    title: `Free classic plays${SUFFIX}`,
+    description:
+      "Browse free public-domain plays pre-formatted for instant one-tap import in the Actors Lines app. No AI key needed.",
+  },
   "/faq": {
     title: `Frequently asked questions${SUFFIX}`,
     description: "Answers to common questions about Actors Lines: getting started, using the app, and your data.",
