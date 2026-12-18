@@ -608,6 +608,19 @@
     :where(.al-bento) {
       grid-template-columns: 2fr 1fr 1fr;
     }
+    :where(.al-bento[data-grid="single"]) {
+      grid-template-columns: minmax(0, 42rem);
+      justify-content: center;
+    }
+    :where(.al-bento[data-grid="two-col"]) {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+    :where(.al-bento[data-grid="asymmetric"]) {
+      grid-template-columns: 2fr 1fr 1fr;
+    }
+    :where(.al-bento[data-grid="six-col"]) {
+      grid-template-columns: repeat(6, minmax(0, 1fr));
+    }
     :where(.al-bento > [data-hero]) {
       grid-row: span 2;
     }
@@ -616,6 +629,9 @@
     }
     :where(.al-bento > [data-span="2"]) {
       grid-column: span 2;
+    }
+    :where(.al-bento > [data-span="3"]) {
+      grid-column: span 3;
     }
   }
   :where(.al-tile) {

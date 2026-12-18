@@ -76,7 +76,6 @@
     transform: rotate(180deg);
   }
   :where(.al-accordion__panel) {
-    max-width: 60ch;
     padding: 0.25rem 1.25rem 1.25rem;
     font-size: var(--text-body);
     line-height: var(--leading-body);

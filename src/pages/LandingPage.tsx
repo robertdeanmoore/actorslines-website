@@ -14,6 +14,7 @@ import {
   type FrontPageContent,
   type FrontPageSectionKey,
 } from "../content/frontPageDefaults";
+import { fetchFrontPageFeatures } from "../lib/features";
 import {
   deleteFrontPageAssets,
   fetchFrontPageContent,
@@ -23,6 +24,9 @@ import {
 } from "../lib/frontPage";
 import { isNightTheme } from "../lib/theme";
 import { resolveAdminAccess } from "../lib/tutorials";
+import type { FeatureItem } from "../content/featuresDefaults";
+
+type FrontPageFeatures = FeatureItem[];
 
 const features = [
   ["Import any script", "Scan a paper script with your camera or import a PDF — Actors Lines reads it on your device and builds your scenes, characters and lines automatically."],
@@ -46,8 +50,19 @@ export default function LandingPage() {
   const night = isNightTheme();
 
   const [content, setContent] = useState<FrontPageContent>(() => cloneFrontPageDefaults());
+  const [frontPageFeatures, setFrontPageFeatures] = useState<FrontPageFeatures>([]);
   const [isAdmin, setIsAdmin] = useState(false);
   const [editingSection, setEditingSection] = useState<FrontPageSectionKey | null>(null);
+
+  useEffect(() => {
+    let active = true;
+    void fetchFrontPageFeatures().then((loaded) => {
+      if (active) setFrontPageFeatures(loaded);
+    });
+    return () => {
+      active = false;
+    };
+  }, []);
 
   useEffect(() => {
     if (!night) return;
@@ -177,25 +192,25 @@ export default function LandingPage() {
 
       {night ? (
         <>
-          <Section>
-            {isAdmin ? (
-              <div className="al-fp-section-head">
-                <button
-                  type="button"
-                  className="al-btn al-btn--secondary al-fp-edit-btn"
-                  aria-label="Edit features bento section"
-                  onClick={() => setEditingSection("bento")}
-                >
-                  Edit features
-                </button>
+          {frontPageFeatures.length > 0 ? (
+            <Section>
+              <FeatureSection
+                title={content.bento.title}
+                variant="bento"
+                items={frontPageFeatures.map((f) => ({
+                  title: f.title,
+                  body: f.description,
+                  to: `/features#${f.slug}`,
+                  linkLabel: "Learn more →",
+                }))}
+              />
+              <div className="al-notify__cta">
+                <LinkButton to="/features" variant="secondary">
+                  See all features
+                </LinkButton>
               </div>
-            ) : null}
-            <FeatureSection
-              title={content.bento.title}
-              variant="bento"
-              items={content.bento.items}
-            />
-          </Section>
+            </Section>
+          ) : null}
           <Section
             eyebrow={content.screenshots.eyebrow}
             title={content.screenshots.title}
