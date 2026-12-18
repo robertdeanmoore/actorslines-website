@@ -28,7 +28,9 @@ function letterSlug(letter: string): string {
 function structureLabel(play: ClassicPlay): string | null {
   const acts = play.actCount ?? 0;
   const scenes = play.sceneCount ?? 0;
-  if (acts > 0 && scenes > 0) return `${acts} acts · ${scenes} scenes`;
+  if (acts > 0 && scenes > 0) {
+    return `${acts} ${acts === 1 ? "act" : "acts"} · ${scenes} ${scenes === 1 ? "scene" : "scenes"}`;
+  }
   if (scenes > 0) return `${scenes} ${scenes === 1 ? "scene" : "scenes"}`;
   return null;
 }
@@ -109,7 +111,7 @@ export default function ClassicsPage() {
               <input
                 id="classics-filter"
                 type="search"
-                className="al-input"
+                className="al-control"
                 placeholder="Filter by title, playwright, or keyword…"
                 value={query}
                 onChange={(event) => setQuery(event.target.value)}

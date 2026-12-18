@@ -51,6 +51,7 @@ export const KNOWN_ROUTES: readonly string[] = [
   "/_ui-gallery",
   "/tutorials",
   "/features",
+  "/classics",
   "/faq",
   "/support",
   "/beta",

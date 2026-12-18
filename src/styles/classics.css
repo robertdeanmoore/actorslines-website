@@ -19,8 +19,9 @@
     align-items: center;
     gap: 0.75rem;
   }
-  :where(.al-classics-filter .al-input) {
+  :where(.al-classics-filter .al-control) {
     flex: 1 1 16rem;
+    width: auto;
   }
   :where(.al-classics-filter .al-btn) {
     min-height: 2.75rem;

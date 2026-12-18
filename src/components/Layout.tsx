@@ -12,6 +12,7 @@ type NavItem = { to: string; label: string };
 
 const PUBLIC_LINKS: NavItem[] = [
   { to: "/features", label: "Features" },
+  { to: "/classics", label: "Classics" },
   { to: "/faq", label: "FAQ" },
   { to: "/kb", label: "Help" },
   { to: "/tutorials", label: "Videos" },
