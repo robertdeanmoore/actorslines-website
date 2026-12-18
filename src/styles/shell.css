@@ -196,6 +196,8 @@
     background: var(--surface);
     border-bottom: 1px solid var(--line);
     box-shadow: var(--al-shadow-pop);
+    max-height: calc(100dvh - 4rem);
+    overflow-y: auto;
   }
   :where(.al-menu-link) {
     display: flex;
@@ -223,6 +225,21 @@
     padding: 1rem var(--gutter) 0;
     border-top: 1px solid var(--line);
   }
+  :where(.al-menu-section-heading) {
+    padding: 0.875rem var(--gutter) 0.375rem;
+    margin: 0;
+    font-family: var(--al-font-display);
+    font-size: var(--text-eyebrow);
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.12em;
+    color: var(--eyebrow);
+  }
+  :where(.al-menu-section--admin) {
+    background: var(--surface-raised);
+    margin-top: 0.5rem;
+    padding-bottom: 0.25rem;
+  }
   @media (prefers-reduced-motion: no-preference) {
     :where(.al-menu-panel:not([hidden])) {
       animation: al-menu-in var(--dur-base) var(--al-ease-out);
@@ -249,12 +266,8 @@
     margin-inline: auto;
     padding-inline: calc(var(--gutter) - 0.75rem);
     font-size: var(--text-small);
-    overflow-x: auto;
-    scrollbar-width: none;
-    -webkit-overflow-scrolling: touch;
-  }
-  :where(.al-admin-bar__inner)::-webkit-scrollbar {
-    display: none;
+    /* Panels are absolutely positioned; auto overflow would clip them (WIP #326). */
+    overflow: visible;
   }
   :where(.al-admin-tab, .al-admin-bar__ext) {
     display: inline-flex;
@@ -300,6 +313,141 @@
     :where(.al-admin-bar__divider) {
       display: block;
     }
+  }
+  :where(.al-admin-bar__ext-wrap) {
+    margin-inline-start: auto;
+  }
+
+  /* ---- Nav dropdowns (WIP #326) ---- */
+  :where(.al-dropdown) {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+  }
+  :where(.al-dropdown__trigger) {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.25rem;
+    border: 0;
+    background: transparent;
+    cursor: pointer;
+    font-family: inherit;
+  }
+  :where(.al-dropdown__trigger--nav) {
+    min-height: var(--target-min);
+    padding: 0 0.75rem;
+    border-radius: var(--r-pill);
+    color: var(--fg-muted);
+    font-size: 0.9375rem;
+    font-weight: 500;
+    transition: color var(--dur-fast) var(--al-ease-out);
+  }
+  :where(.al-dropdown__trigger--nav:hover) {
+    color: var(--fg);
+  }
+  :where(.al-dropdown__trigger--nav.al-dropdown__trigger--active) {
+    color: var(--fg);
+    text-decoration: underline;
+    text-decoration-color: var(--accent);
+    text-decoration-thickness: 2px;
+    text-underline-offset: 0.375rem;
+  }
+  :where(.al-dropdown__trigger--admin) {
+    min-height: var(--target-min);
+    padding: 0 0.75rem;
+    border-radius: 0;
+    color: var(--fg-muted);
+    font-size: var(--text-small);
+    font-weight: 500;
+    white-space: nowrap;
+    transition: color var(--dur-fast) var(--al-ease-out), background-color var(--dur-fast) var(--al-ease-out);
+  }
+  :where(.al-dropdown__trigger--admin:hover) {
+    background: var(--surface-raised);
+    color: var(--fg);
+  }
+  :where(.al-dropdown__trigger--admin.al-dropdown__trigger--active) {
+    color: var(--fg);
+    font-weight: 600;
+    box-shadow: inset 0 -2px 0 var(--accent);
+  }
+  :where(.al-dropdown__trigger--admin-ext) {
+    min-height: var(--target-min);
+    padding: 0 0.75rem;
+    border-radius: 0;
+    color: var(--link);
+    font-size: var(--text-small);
+    font-weight: 500;
+    white-space: nowrap;
+    transition: color var(--dur-fast) var(--al-ease-out), background-color var(--dur-fast) var(--al-ease-out);
+  }
+  :where(.al-dropdown__trigger--admin-ext:hover) {
+    background: var(--surface-raised);
+    color: var(--fg);
+  }
+  :where(.al-dropdown__label) {
+    display: inline-flex;
+    align-items: center;
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    :where(.al-dropdown__chevron) {
+      transition: transform var(--dur-fast) var(--al-ease-out);
+    }
+  }
+  :where(.al-dropdown__trigger[aria-expanded="true"]) .al-dropdown__chevron {
+    transform: rotate(180deg);
+  }
+  :where(.al-dropdown__panel) {
+    position: absolute;
+    top: calc(100% + 0.25rem);
+    left: 0;
+    z-index: var(--z-menu);
+    min-width: 13rem;
+    margin: 0;
+    padding: 0.375rem;
+    list-style: none;
+    background: var(--surface);
+    border: 1px solid var(--line-control);
+    border-radius: var(--r-md);
+    box-shadow: var(--al-shadow-pop);
+  }
+  :where(.al-dropdown__panel--right) {
+    left: auto;
+    right: 0;
+  }
+  :where(.al-dropdown__item) {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+    width: 100%;
+    min-height: var(--target-min);
+    padding: 0 0.75rem;
+    border: 0;
+    border-radius: var(--r-sm);
+    background: transparent;
+    color: var(--fg);
+    font-family: inherit;
+    font-size: var(--text-small);
+    font-weight: 500;
+    text-align: left;
+    text-decoration: none;
+    white-space: nowrap;
+    cursor: pointer;
+  }
+  :where(.al-dropdown__item:hover) {
+    background: var(--surface-raised);
+  }
+  :where(.al-dropdown__item[aria-current="page"]) {
+    font-weight: 600;
+    background: var(--surface-raised);
+    box-shadow: inset 3px 0 0 var(--accent);
+  }
+  :where(.al-dropdown__divider) {
+    height: 1px;
+    margin: 0.375rem 0;
+    background: var(--line);
+    list-style: none;
   }
 
   /* ---- Admin queue filters (WIP 272): type segmented control + compact status chips ---- */
@@ -355,35 +503,14 @@
   }
 }
 
-/* Night header (WIP 257): a signed-in admin has five nav items plus name and Sign out, which does not
-   fit the bar below ~1100px (brand overlap at 1024, sideways scroll at 768). So night keeps the
-   Menu button up to 1100px and shows the inline nav only from there. Standard look: untouched
-   (its breakpoint stays 48rem, set by the md: utilities and MobileMenu's query). */
-@media (min-width: 48rem) and (max-width: 1099.98px) {
-  [data-theme="night"] .al-header__bar .al-nav,
-  [data-theme="night"] .al-header__bar .al-actions__desk {
-    display: none;
-  }
-  [data-theme="night"] .al-header__bar .al-menu-btn {
-    display: inline-flex;
-  }
-  [data-theme="night"] .al-header__row .al-menu-panel:not([hidden]) {
-    display: block;
-  }
-}
-@media (min-width: 1100px) {
-  [data-theme="night"] .al-header__bar :is(.al-brand span, .al-nav-link, .al-btn) {
+/* One clean desktop breakpoint (WIP #326): with the nav reduced to a few links plus dropdowns it
+   fits from 48rem in every theme, so the old 1100px night-only override is gone. Keep the row from
+   wrapping or the nav from shrinking once the inline layout appears. */
+@media (min-width: 48rem) {
+  :where(.al-brand span, .al-nav-link, .al-btn) {
     white-space: nowrap;
   }
-  [data-theme="night"] .al-header__bar .al-nav-link {
-    padding-inline: 0.5rem;
-  }
-  [data-theme="night"] .al-header__bar {
-    gap: 0.75rem;
-  }
-  [data-theme="night"] .al-header__bar .al-nav,
-  [data-theme="night"] .al-header__bar .al-actions,
-  [data-theme="night"] .al-header__bar .al-brand {
+  :where(.al-nav, .al-actions, .al-brand) {
     flex-shrink: 0;
   }
 }
