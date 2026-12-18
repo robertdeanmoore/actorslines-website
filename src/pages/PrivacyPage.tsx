@@ -139,7 +139,7 @@ export default function PrivacyPage() {
               <strong>Beta application:</strong> name, reason, email, Google account email, town, actor type, company
               membership and name, and the date and time you agreed to this notice
             </>,
-            "To review your application, write to you about it and, if accepted, add you to the Google Group that I use for the Google Play testers list",
+            "To review your application, write to you about it and, if accepted, add you to the Google Group that I use for the Google Play testers list, and send that group occasional emails about beta releases. You can leave the group at any time",
             "Consent",
           ],
           [

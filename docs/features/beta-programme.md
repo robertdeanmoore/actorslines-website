@@ -55,3 +55,8 @@
 - BETA-14: `purge_beta_data` clamps every cutoff in SQL (`least(..., now() - interval '6 months' | '12 months' | '90 days')`), so a wrong cutoff from the lifecycle function can never purge early. Only `service_role` can execute it; the migration fails if more than one signature exists or any is open to `anon` or `authenticated`. The dry run (`lifecycle?dry_run=1`) returns separate counts for each class.
 - The Privacy page beta section states these periods; it must not go live before 0046 is applied and the lifecycle function redeployed.
 - 0036's header comment ("or 12 months after the beta ends") is stale; 0046 supersedes it and the committed file is not edited.
+
+## Beta release emails (WIP #281 B1, Holly 52 M-B1-4)
+
+- BETA-15: release-update emails go to the beta Google Group address only (`actorslines-beta-testers@googlegroups.com`), never to individual tester addresses, from `hello@actorslines.app`, sent by the RobLife send step (`Scripts/send_beta_update.py`, dry run by default) with Robert's go for each send. Every email ends: "You're getting this because you're in the Actors Lines beta testers group. To stop, reply and say so, or leave the group."
+- BETA-16: `/privacy` (beta application row) and `/beta` (intro) state this use: the Group also receives occasional emails about beta releases, and a tester can leave the group at any time. `LAST_UPDATED` moved to 18 December 2026; the deploy commit sets it to the actual go-live date.
