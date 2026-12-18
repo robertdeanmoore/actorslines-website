@@ -30,7 +30,7 @@ export function classifyLinkHref(rawUrl: string): ClassifiedLink | null {
   const href = rawUrl.trim();
   if (href.length === 0 || hasControlCharacters(href)) return null;
 
-  if (href.startsWith("/") && !href.startsWith("//")) {
+  if (href.startsWith("/") && !href.startsWith("//") && !href.startsWith("/\\") && !/\s/.test(href)) {
     return { kind: "internal", href };
   }
   if (ANCHOR_RE.test(href)) {

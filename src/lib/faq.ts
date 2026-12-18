@@ -16,10 +16,10 @@ interface FaqItemRow {
   sort_order: number | null;
 }
 
-const TEMP_ID_PREFIX = "new-";
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-function isTempId(id: string): boolean {
-  return id.startsWith(TEMP_ID_PREFIX);
+function isPersistedUuid(id: string): boolean {
+  return UUID_RE.test(id);
 }
 
 /** FAQ tree for /faq; falls back to defaults when unconfigured, on error or no categories. */
@@ -79,22 +79,31 @@ export async function saveFaq(
   if (!validated.valid) throw new Error(validated.error);
   const categories = validated.data;
 
+  const now = new Date().toISOString();
   const catIdMap = new Map<string, string>();
   const catRows = categories.map((cat) => {
-    const id = isTempId(cat.id) ? crypto.randomUUID() : cat.id;
+    const id = isPersistedUuid(cat.id) ? cat.id : crypto.randomUUID();
     catIdMap.set(cat.id, id);
-    return { id, title: cat.title, sort_order: cat.sortOrder };
+    return {
+      id,
+      title: cat.title,
+      sort_order: cat.sortOrder,
+      updated_at: now,
+      updated_by: userId,
+    };
   });
 
-  const { error: catUpsertError } = await supabase
-    .from("faq_categories")
-    .upsert(catRows, { onConflict: "id" });
-  if (catUpsertError) throw new Error(catUpsertError.message);
+  if (catRows.length > 0) {
+    const { error: catUpsertError } = await supabase
+      .from("faq_categories")
+      .upsert(catRows, { onConflict: "id" });
+    if (catUpsertError) throw new Error(catUpsertError.message);
+  }
 
   const nextItemIds = new Set<string>();
   const itemRows = categories.flatMap((cat) =>
     cat.items.map((item) => {
-      const id = isTempId(item.id) ? crypto.randomUUID() : item.id;
+      const id = isPersistedUuid(item.id) ? item.id : crypto.randomUUID();
       nextItemIds.add(id);
       return {
         id,
@@ -102,12 +111,14 @@ export async function saveFaq(
         question: item.question,
         answer: item.answer,
         sort_order: item.sortOrder,
+        updated_at: now,
+        updated_by: userId,
       };
     }),
   );
 
   const originalItemIds = originalCategories.flatMap((cat) =>
-    cat.items.filter((item) => !isTempId(item.id)).map((item) => item.id),
+    cat.items.filter((item) => isPersistedUuid(item.id)).map((item) => item.id),
   );
   const deletedItemIds = originalItemIds.filter((id) => !nextItemIds.has(id));
   if (deletedItemIds.length > 0) {
@@ -122,7 +133,7 @@ export async function saveFaq(
 
   const nextCatIds = new Set(catRows.map((row) => row.id));
   const deletedCatIds = originalCategories
-    .filter((cat) => !isTempId(cat.id) && !nextCatIds.has(cat.id))
+    .filter((cat) => isPersistedUuid(cat.id) && !nextCatIds.has(cat.id))
     .map((cat) => cat.id);
   if (deletedCatIds.length > 0) {
     const { error } = await supabase.from("faq_categories").delete().in("id", deletedCatIds);

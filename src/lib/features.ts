@@ -58,10 +58,10 @@ export async function fetchFrontPageFeatures(): Promise<FeatureItem[]> {
   return ((data ?? []) as FeatureRow[]).map(mapRow);
 }
 
-const TEMP_ID_PREFIX = "new-";
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-function isTempId(id: string): boolean {
-  return id.startsWith(TEMP_ID_PREFIX);
+function isPersistedUuid(id: string): boolean {
+  return UUID_RE.test(id);
 }
 
 /** Validates, deletes removed rows, upserts the rest, then re-fetches the saved list. */
@@ -77,15 +77,16 @@ export async function saveFeatures(
 
   const nextIds = new Set(items.map((item) => item.id));
   const deletedIds = originalItems
-    .filter((item) => !nextIds.has(item.id) && !isTempId(item.id))
+    .filter((item) => !nextIds.has(item.id) && isPersistedUuid(item.id))
     .map((item) => item.id);
   if (deletedIds.length > 0) {
     const { error } = await supabase.from("features").delete().in("id", deletedIds);
     if (error) throw new Error(error.message);
   }
 
+  const now = new Date().toISOString();
   const rows = items.map((item) => ({
-    id: isTempId(item.id) ? crypto.randomUUID() : item.id,
+    id: isPersistedUuid(item.id) ? item.id : crypto.randomUUID(),
     slug: item.slug,
     title: item.title,
     description: item.description,
@@ -93,6 +94,8 @@ export async function saveFeatures(
     note: item.note,
     show_on_front_page: item.showOnFrontPage,
     sort_order: item.sortOrder,
+    updated_at: now,
+    updated_by: userId,
   }));
 
   if (rows.length > 0) {
