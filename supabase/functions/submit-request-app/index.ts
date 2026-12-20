@@ -2,7 +2,7 @@
 // member's own JWT; there is no Turnstile in the app, so the limits are per user (5 an hour, 20 a day).
 //
 //   { "action": "submit", "kind": "support"|"enhancement", "subject": "...", "description": "...",
-//     "app_version": "...", "device_model": "...", "android_sdk": 34,
+//     "app_version": "...", "device_model": "...", "android_sdk": 34, "voice_note_only": false,
 //     "attachments": [ { "kind": "image"|"audio", "mime": "image/png", "size": 12345 } ] }
 //        Saves the report (service role) and returns one signed upload URL per declared attachment.
 //        The request is visible to the admin at once; attachments_complete stays false until `confirm`.
@@ -263,7 +263,9 @@ Deno.serve(async (req) => {
           notify,
           `New ${label.toLowerCase()} request #${created.id} [${label}] (app): ${subjectLine}`,
           `A tester sent a report from the Android app.\n\nType: ${label}\nSubject: ${report.subject}\n` +
-          `Attachments declared: ${report.attachments.length}\n\n${report.description.slice(0, 600)}\n\n` +
+          `Attachments declared: ${report.attachments.length}\n` +
+          (report.voiceNoteOnly ? "Voice note only: the audio file is the report.\n" : "") +
+          `\n${report.description.slice(0, 600)}\n\n` +
           `Review it: ${SITE_URL}/admin/requests/${created.id}\n`,
         ).catch(() => console.error("[submit-request-app] notify email threw"));
       } else {

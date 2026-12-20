@@ -182,3 +182,40 @@ test("upload overwrite is allowed only on the upload-urls retry, never on first 
   assert.equal(upsertForAction("confirm"), false);
   assert.equal(upsertForAction(""), false);
 });
+
+test("voice_note_only (R1, WIP #281): true with one audio file allows an empty description and is stored", () => {
+  const audio = [{ kind: "audio", mime: "audio/mp4", size: 2000 }];
+  for (const description of ["", "   ", undefined, "short"]) {
+    const r = validateSubmit({ subject: base.subject, description, voice_note_only: true, attachments: audio });
+    assert.equal(r.ok, true, String(description));
+    if (r.ok) {
+      assert.equal(r.value.voiceNoteOnly, true);
+      const row = toRequestRow("u", r.value);
+      assert.equal(row.voice_note_only, true);
+      assert.ok(row.goal.length <= 4000);
+    }
+  }
+  const withImage = validateSubmit({ ...base, description: "", voice_note_only: true, attachments: [
+    { kind: "image", mime: "image/png", size: 10 }, ...audio,
+  ] });
+  assert.equal(withImage.ok, true);
+  assert.equal(validateSubmit({ ...base, description: "d".repeat(4001), voice_note_only: true, attachments: audio }).ok, false);
+});
+
+test("voice_note_only: true without an audio file is refused, even with a full description", () => {
+  assert.equal(validateSubmit({ ...base, voice_note_only: true }).ok, false);
+  assert.equal(validateSubmit({ ...base, voice_note_only: true, attachments: [] }).ok, false);
+  assert.equal(validateSubmit({ ...base, voice_note_only: true, attachments: [{ kind: "image", mime: "image/png", size: 10 }] }).ok, false);
+});
+
+test("voice_note_only: false or absent keeps the 10-4000 description rule (older app versions unchanged)", () => {
+  const audio = [{ kind: "audio", mime: "audio/mp4", size: 2000 }];
+  for (const flag of [false, undefined, null]) {
+    assert.equal(validateSubmit({ ...base, description: "", voice_note_only: flag, attachments: audio }).ok, false);
+    assert.equal(validateSubmit({ ...base, description: "123456789", voice_note_only: flag }).ok, false);
+    const r = validateSubmit({ ...base, voice_note_only: flag });
+    assert.equal(r.ok, true);
+    if (r.ok) assert.equal(toRequestRow("u", r.value).voice_note_only, false);
+  }
+  for (const bad of ["true", 1, {}]) assert.equal(validateSubmit({ ...base, voice_note_only: bad, attachments: audio }).ok, false);
+});

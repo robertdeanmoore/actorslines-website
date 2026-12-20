@@ -43,6 +43,8 @@ export type ValidReport = {
   deviceModel: string | null;
   androidSdk: number | null;
   attachments: DeclaredAttachment[];
+  /** R1 (WIP #281): the audio file is the report; description may be empty (migration 0051). */
+  voiceNoteOnly: boolean;
 };
 
 export type Validation = { ok: true; value: ValidReport } | { ok: false; error: string };
@@ -83,9 +85,15 @@ export function validateSubmit(body: unknown): Validation {
   if (subject.length < SUBJECT_MIN || subject.length > SUBJECT_MAX) {
     return { ok: false, error: `Field "subject" must be ${SUBJECT_MIN}-${SUBJECT_MAX} characters` };
   }
+  // Absent (app versions before 4.9.13) means false, so older apps keep today's rules.
+  if (b.voice_note_only !== undefined && b.voice_note_only !== null && typeof b.voice_note_only !== "boolean") {
+    return { ok: false, error: 'Field "voice_note_only" must be a boolean' };
+  }
+  const voiceNoteOnly = b.voice_note_only === true;
   const description = typeof b.description === "string" ? b.description.trim() : "";
-  if (description.length < DESCRIPTION_MIN || description.length > DESCRIPTION_MAX) {
-    return { ok: false, error: `Field "description" must be ${DESCRIPTION_MIN}-${DESCRIPTION_MAX} characters` };
+  const descriptionMin = voiceNoteOnly ? 0 : DESCRIPTION_MIN;
+  if (description.length < descriptionMin || description.length > DESCRIPTION_MAX) {
+    return { ok: false, error: `Field "description" must be ${descriptionMin}-${DESCRIPTION_MAX} characters` };
   }
 
   let androidSdk: number | null = null;
@@ -112,6 +120,9 @@ export function validateSubmit(body: unknown): Validation {
       attachments.push({ kind: rule.kind, mime: a.mime as string, size: a.size as number });
     }
   }
+  if (voiceNoteOnly && !attachments.some((a) => a.kind === "audio")) {
+    return { ok: false, error: "A voice-note report needs one audio file" };
+  }
 
   return {
     ok: true,
@@ -121,13 +132,15 @@ export function validateSubmit(body: unknown): Validation {
       deviceModel: cleanText(b.device_model, 80),
       androidSdk,
       attachments,
+      voiceNoteOnly,
     },
   };
 }
 
 /**
  * Maps the in-app report onto the enhancement_requests columns (their NOT NULL fields). Migration 0040 lets
- * source = 'app' rows carry a 3-120 character title and a 10-4000 character goal.
+ * source = 'app' rows carry a 3-120 character title and a 10-4000 character goal; migration 0051 allows a
+ * 0-4000 goal when voice_note_only is true.
  */
 export function toRequestRow(userId: string, r: ValidReport) {
   return {
@@ -142,6 +155,7 @@ export function toRequestRow(userId: string, r: ValidReport) {
     device_model: r.deviceModel,
     android_sdk: r.androidSdk,
     attachments_complete: r.attachments.length === 0,
+    voice_note_only: r.voiceNoteOnly,
   };
 }
 
