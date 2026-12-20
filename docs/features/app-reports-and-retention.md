@@ -14,7 +14,7 @@
 - `src/lib/attachments.ts`, `src/components/admin/RequestAttachments.tsx`, `src/pages/admin/AdminRequestPage.tsx`: admin viewer.
 
 **Rules**
-- APP-1: the app submits with the member's own JWT; no JWT is 401. Limits per user: 5 an hour, 20 a day (429); identical subject and description from the same user within 2 minutes returns the same request, not a second one.
+- APP-1: the app submits with the member's own JWT; no JWT is 401. Limits per user: 5 an hour, 20 a day (429); identical subject and description from the same user within 2 minutes returns the same request, not a second one. A `voice_note_only` report also needs the same declared files (kind, type and byte size) to count as a resend, so two different recordings under one subject are both kept; a voice-note-only report and a normal one never merge (Holly S-A1, WIP #281).
 - APP-2: an expired or withdrawn licence does not stop a report (decision D3); only a signed-in, existing account does.
 - APP-3: at most one image (`<= 5 MB`, jpeg/png/webp) and one audio voice note (`<= 5 min / 10 MB`, mp4/aac/ogg/mpeg/webm). Files go to signed upload URLs; `confirm` checks the real size and the first bytes against the declared type and removes any file that fails (AC4.7).
 - APP-4: the report is visible to the admin at once; `attachments_complete` is false until every declared file is confirmed, and the admin page shows "Attachment upload incomplete".

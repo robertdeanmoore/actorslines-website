@@ -1,8 +1,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
-  AUDIO_MAX_BYTES, IMAGE_MAX_BYTES, checkUploadedFile, duplicateSinceIso, extensionFor, isDuplicateWithin,
-  kindLabel, mayReport, parseKind, sniffMime, storagePathFor, submitBuckets, toRequestRow, upsertForAction, validateSubmit,
+  AUDIO_MAX_BYTES, IMAGE_MAX_BYTES, checkUploadedFile, duplicateCandidateLimit, duplicateSinceIso, extensionFor,
+  findDuplicate, isDuplicateWithin, kindLabel, mayReport, parseKind, sniffMime, storagePathFor, submitBuckets, toRequestRow, upsertForAction, validateSubmit,
 } from "./policy.ts";
 
 const UUID = "123e4567-e89b-42d3-a456-426614174000";
@@ -218,4 +218,49 @@ test("voice_note_only: false or absent keeps the 10-4000 description rule (older
     if (r.ok) assert.equal(toRequestRow("u", r.value).voice_note_only, false);
   }
   for (const bad of ["true", 1, {}]) assert.equal(validateSubmit({ ...base, voice_note_only: bad, attachments: audio }).ok, false);
+});
+
+test("duplicate (Holly S-A1, WIP #281): two voice-note-only reports, same subject, different audio are both kept", () => {
+  const now = Date.parse("2026-12-20T12:00:00.000Z");
+  const first = { id: 1, created_at: "2026-12-20T11:59:30.000Z", voice_note_only: true };
+  const stored = new Map([[1, [{ kind: "audio", declared_mime: "audio/mp4", declared_size: 2000 }]]]);
+  const filesFor = (id: number) => stored.get(id) ?? [];
+  const send = (size: number, mime = "audio/mp4") => {
+    const r = validateSubmit({ subject: base.subject, description: "", voice_note_only: true, attachments: [{ kind: "audio", mime, size }] });
+    assert.equal(r.ok, true);
+    return r.ok ? r.value : null!;
+  };
+  assert.equal(findDuplicate(send(3000), [first], filesFor, now), null);                    // different size
+  assert.equal(findDuplicate(send(2000, "audio/ogg"), [first], filesFor, now), null);       // different type
+  assert.equal(findDuplicate(send(2000), [first], filesFor, now)?.id, 1);                   // identical resend
+  // An image added to the resend is a different report; an older matching note behind a newer one is still found.
+  const withImage = validateSubmit({ subject: base.subject, description: "", voice_note_only: true, attachments: [
+    { kind: "audio", mime: "audio/mp4", size: 2000 }, { kind: "image", mime: "image/png", size: 10 },
+  ] });
+  assert.ok(withImage.ok);
+  if (withImage.ok) assert.equal(findDuplicate(withImage.value, [first], filesFor, now), null);
+  const newer = { id: 2, created_at: "2026-12-20T11:59:50.000Z", voice_note_only: true };
+  stored.set(2, [{ kind: "audio", declared_mime: "audio/mp4", declared_size: 3000 }]);
+  assert.equal(findDuplicate(send(2000), [newer, first], filesFor, now)?.id, 1);
+  // Outside the window it is a new report.
+  assert.equal(findDuplicate(send(2000), [first], filesFor, now + 2 * 60 * 1000), null);
+  assert.equal(duplicateCandidateLimit(true), 5);
+  assert.equal(duplicateCandidateLimit(false), 1);
+});
+
+test("duplicate: a normal report keeps the subject + description rule and never merges with a voice-note-only one", () => {
+  const now = Date.parse("2026-12-20T12:00:00.000Z");
+  const r = validateSubmit(base);
+  assert.ok(r.ok);
+  if (!r.ok) return;
+  const noFiles = () => [];
+  const plain = { id: 7, created_at: "2026-12-20T11:59:30.000Z", voice_note_only: false };
+  const legacy = { id: 8, created_at: "2026-12-20T11:59:30.000Z", voice_note_only: null };
+  const voice = { id: 9, created_at: "2026-12-20T11:59:30.000Z", voice_note_only: true };
+  assert.equal(findDuplicate(r.value, [plain], noFiles, now)?.id, 7);
+  assert.equal(findDuplicate(r.value, [legacy], noFiles, now)?.id, 8);
+  assert.equal(findDuplicate(r.value, [voice], noFiles, now), null);
+  const v = validateSubmit({ ...base, voice_note_only: true, attachments: [{ kind: "audio", mime: "audio/mp4", size: 2000 }] });
+  assert.ok(v.ok);
+  if (v.ok) assert.equal(findDuplicate(v.value, [plain], () => [{ kind: "audio", declared_mime: "audio/mp4", declared_size: 2000 }], now), null);
 });

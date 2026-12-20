@@ -185,6 +185,42 @@ export function isDuplicateWithin(createdAtIso: string, nowMs: number, windowMs 
   return Number.isFinite(t) && nowMs - t >= 0 && nowMs - t < windowMs;
 }
 
+/** Most recent requests the duplicate query loads: one for a normal report; for a voice-note-only
+ *  report as many as the hourly limit allows, so a resend of an earlier note is still found. */
+export function duplicateCandidateLimit(voiceNoteOnly: boolean): number {
+  return voiceNoteOnly ? SUBMIT_PER_HOUR : 1;
+}
+
+export type DuplicateCandidate = { id: number; created_at: string; voice_note_only: boolean | null };
+export type StoredAttachment = { kind: string; declared_mime: string; declared_size: number };
+
+function fileKeys(files: { kind: string; mime: string; size: number }[]): string {
+  return files.map((f) => `${f.kind}|${f.mime}|${f.size}`).sort().join(",");
+}
+
+/** Same declared files (kind, type and byte size), in any order. */
+export function sameDeclaredFiles(declared: DeclaredAttachment[], stored: StoredAttachment[]): boolean {
+  return fileKeys(declared) === fileKeys(stored.map((s) => ({ kind: s.kind, mime: s.declared_mime, size: s.declared_size })));
+}
+
+/** Double tap (EC3.1). `candidates` are the same author's app requests with the same subject and
+ *  description, newest first. A voice-note-only report usually has an empty description, so subject
+ *  alone would merge two different recordings (Holly S-A1, WIP #281): for those the declared files
+ *  must match too. A voice-note-only report never matches a normal one, either way round. */
+export function findDuplicate(
+  report: Pick<ValidReport, "voiceNoteOnly" | "attachments">,
+  candidates: DuplicateCandidate[],
+  filesFor: (requestId: number) => StoredAttachment[],
+  nowMs: number,
+): DuplicateCandidate | null {
+  for (const c of candidates) {
+    if (!isDuplicateWithin(c.created_at, nowMs)) continue;
+    if ((c.voice_note_only === true) !== report.voiceNoteOnly) continue;
+    if (!report.voiceNoteOnly || sameDeclaredFiles(report.attachments, filesFor(c.id))) return c;
+  }
+  return null;
+}
+
 export function duplicateSinceIso(nowMs: number, windowMs = DUPLICATE_WINDOW_MS): string {
   return new Date(nowMs - windowMs).toISOString();
 }
