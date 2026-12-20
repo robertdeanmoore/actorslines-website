@@ -2,7 +2,7 @@
 // member's own JWT; there is no Turnstile in the app, so the limits are per user (5 an hour, 20 a day).
 //
 //   { "action": "submit", "kind": "support"|"enhancement", "subject": "...", "description": "...",
-//     "app_version": "...", "device_model": "...", "android_sdk": 34,
+//     "app_version": "...", "device_model": "...", "android_sdk": 34, "voice_note_only": false,
 //     "attachments": [ { "kind": "image"|"audio", "mime": "image/png", "size": 12345 } ] }
 //        Saves the report (service role) and returns one signed upload URL per declared attachment.
 //        The request is visible to the admin at once; attachments_complete stays false until `confirm`.
@@ -22,9 +22,9 @@
 import { createClient } from "jsr:@supabase/supabase-js@2";
 import {
   CONFIRM_PER_HOUR, UPLOAD_URLS_PER_HOUR, SUBMIT_PER_DAY, SUBMIT_PER_HOUR,
-  checkUploadedFile, confirmBucket, duplicateSinceIso, isDuplicateWithin, kindLabel, mayReport,
+  checkUploadedFile, confirmBucket, duplicateCandidateLimit, duplicateSinceIso, findDuplicate, kindLabel, mayReport,
   storagePathFor, submitBuckets, toRequestRow, uploadUrlsBucket, upsertForAction, validateSubmit,
-  type AttachmentKind, type RequestKind,
+  type AttachmentKind, type DuplicateCandidate, type RequestKind, type StoredAttachment,
 } from "./policy.ts";
 
 const BUCKET = "request-attachments";
@@ -210,11 +210,23 @@ Deno.serve(async (req) => {
       const report = v.value;
 
       // Double tap (EC3.1): same author, subject and description within 2 minutes returns the same
-      // request. Checked before the rate limit so a double tap does not use up a slot.
-      const { data: dupe } = await admin.from("enhancement_requests").select("id, created_at")
+      // request; a voice-note-only report must also declare the same files (findDuplicate).
+      // Checked before the rate limit so a double tap does not use up a slot.
+      const { data: candidates } = await admin.from("enhancement_requests").select("id, created_at, voice_note_only")
         .eq("author_id", userId).eq("source", "app").eq("title", report.subject).eq("goal", report.description)
-        .gte("created_at", duplicateSinceIso(Date.now())).order("created_at", { ascending: false }).limit(1).maybeSingle();
-      if (dupe && isDuplicateWithin(dupe.created_at, Date.now())) {
+        .gte("created_at", duplicateSinceIso(Date.now())).order("created_at", { ascending: false })
+        .limit(duplicateCandidateLimit(report.voiceNoteOnly));
+      const candidateList = (candidates ?? []) as DuplicateCandidate[];
+      const storedFiles = new Map<number, StoredAttachment[]>();
+      if (report.voiceNoteOnly && candidateList.length > 0) {
+        const { data: files } = await admin.from("request_attachments").select("request_id, kind, declared_mime, declared_size")
+          .in("request_id", candidateList.map((c) => c.id));
+        for (const f of (files ?? []) as (StoredAttachment & { request_id: number })[]) {
+          storedFiles.set(f.request_id, [...(storedFiles.get(f.request_id) ?? []), f]);
+        }
+      }
+      const dupe = findDuplicate(report, candidateList, (id) => storedFiles.get(id) ?? [], Date.now());
+      if (dupe) {
         const again = await uploadsFor(admin, dupe.id, upsertForAction("submit"));
         return json(200, { ok: true, request_id: dupe.id, duplicate: true, uploads: again.uploads });
       }
@@ -263,7 +275,9 @@ Deno.serve(async (req) => {
           notify,
           `New ${label.toLowerCase()} request #${created.id} [${label}] (app): ${subjectLine}`,
           `A tester sent a report from the Android app.\n\nType: ${label}\nSubject: ${report.subject}\n` +
-          `Attachments declared: ${report.attachments.length}\n\n${report.description.slice(0, 600)}\n\n` +
+          `Attachments declared: ${report.attachments.length}\n` +
+          (report.voiceNoteOnly ? "Voice note only: the audio file is the report.\n" : "") +
+          `\n${report.description.slice(0, 600)}\n\n` +
           `Review it: ${SITE_URL}/admin/requests/${created.id}\n`,
         ).catch(() => console.error("[submit-request-app] notify email threw"));
       } else {
