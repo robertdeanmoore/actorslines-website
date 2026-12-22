@@ -40,8 +40,19 @@ Both are kept for each play, so different plays can be set up differently.
 - The page opens filling the width of the screen. Pinch with two fingers to zoom. Pinching right
   out makes the page smaller than the screen, so you can see more of it. Zooming never moves marks.
 - The page number for where you are appears at the top.
-- Search for a word, or type a page number to jump to that page.
+- The search bar under the top bar finds words, with arrows to step through them. Type a page number
+  to jump to that page. While you draw or delete, the mark-up banner takes its place and keeps what
+  you typed.
 - Long-press a line to edit it, practise from it or add a comment.
+
+## The ⋮ menu
+
+- **Practice** and **Edit** come first. Each opens that screen at the line in the middle of the page,
+  with a **Read** button to bring you back. See
+  [Switching between Practice, Edit and Read](practice-edit-switch.md).
+- **Highlight my lines** is a tick-box that turns the highlighter on your own lines on or off.
+- **My Comments** is a tick-box that shows only the lines you have commented on. The number beside
+  it counts those lines.
 
 ## Drawing and highlighting
 
