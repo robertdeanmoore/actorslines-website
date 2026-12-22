@@ -10,7 +10,7 @@
 //        emails Robert, and starts triage in the background. One Turnstile token covers all of it.
 //   { "action": "triage-report",       "request_id": 123, "turnstileToken": "..." }
 //        Runs triage now and returns when the report is stored. Non-admins: own request, one
-//        report only. Admins: any request, re-runnable, no captcha.
+//        report only. Admins (aal2 session): any request, re-runnable, no captcha.
 //
 //   { "action": "triage-app",          "request_id": 123 }
 //        Server-to-server only (called by submit-request-app, AC4.8). No user JWT: the bearer token must
@@ -30,6 +30,7 @@ import {
   captchaRequired, isServerCall, kindLabel, TRIAGE_REQUEST_WINDOW,
   triageRequestBucket, validateSubmitRequestBody, storagePathFor,
 } from "./policy.ts";
+import { isAal2 } from "./aal.ts";
 import { FAILURE_PREFIX, runTriage, type TriageDeps } from "./triage.ts";
 
 const ALLOWED_ACTIONS = ["submit-request", "triage-report", "triage-app", "expunge-attachment"];
@@ -70,7 +71,7 @@ async function sendEmail(to: string, subject: string, text: string): Promise<boo
     }),
   });
   if (!resp.ok) {
-    console.error(`[dispatch] brevo send failed subject="${subject}" status=${resp.status}`);
+    console.error(`[dispatch] brevo send failed status=${resp.status}`);
   }
   return resp.ok;
 }
@@ -211,10 +212,11 @@ Deno.serve(async (req) => {
     }
 
     // Identify the caller from their JWT.
+    const authHeader = req.headers.get("Authorization") ?? "";
     const supabase = createClient(
       Deno.env.get("SUPABASE_URL")!,
       Deno.env.get("SUPABASE_ANON_KEY")!,
-      { global: { headers: { Authorization: req.headers.get("Authorization") ?? "" } } },
+      { global: { headers: { Authorization: authHeader } } },
     );
     const { data: { user } } = await supabase.auth.getUser();
     if (!user) return fail(401, "Not signed in");
@@ -227,6 +229,9 @@ Deno.serve(async (req) => {
     const { data: profile } = await admin
       .from("profiles").select("role").eq("id", user.id).single();
     const isAdmin = profile?.role === "admin";
+
+    // Admin powers need the authenticator code (WIP #321). submit-request is a member action, so it stays open.
+    if (isAdmin && action !== "submit-request" && !isAal2(authHeader)) return fail(403, "admin_aal2_required");
 
     if (action === "expunge-attachment") {
       if (!isAdmin) return fail(403, "Forbidden");

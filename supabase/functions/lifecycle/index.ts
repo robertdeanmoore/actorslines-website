@@ -37,8 +37,8 @@ async function sendEmail(to: string, subject: string, text: string): Promise<boo
     }),
   });
   if (!resp.ok) {
-    const detail = await resp.text().catch(() => "");
-    console.error(`[lifecycle] brevo send failed subject="${subject}" status=${resp.status} body=${detail.slice(0, 300)}`);
+    // Status only: the provider's response body can echo the recipient address.
+    console.error(`[lifecycle] brevo send failed subject="${subject}" status=${resp.status}`);
   }
   return resp.ok;
 }

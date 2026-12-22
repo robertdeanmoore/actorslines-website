@@ -60,3 +60,11 @@
 
 - BETA-15: release-update emails go to the beta Google Group address only (`actorslines-beta-testers@googlegroups.com`), never to individual tester addresses, from `hello@actorslines.app`, sent by the RobLife send step (`Scripts/send_beta_update.py`, dry run by default) with Robert's go for each send. Every email ends: "You're getting this because you're in the Actors Lines beta testers group. To stop, reply and say so, or leave the group."
 - BETA-16: `/privacy` (beta application row) and `/beta` (intro) state this use: the Group also receives occasional emails about beta releases, and a tester can leave the group at any time. `LAST_UPDATED` moved to 18 December 2026; the deploy commit sets it to the actual go-live date.
+
+## Correcting an applicant's details (WIP #321, DEF602; migration 0054)
+
+- BETA-17: on `/admin/beta/:id`, "Edit details" corrects any field the applicant supplied, before or after Accept. The save goes through `beta-decide` action `edit` (`edit_policy.ts`, same rules as the public form) to `beta_edit_application` (service role only). The browser has no write grant on these fields.
+- BETA-18: each changed field writes one `beta_application_edits` row (who, when, old, new), shown on the page. These rows are deleted with the application.
+- BETA-19: changing the contact email before an account exists closes the open invitation and clears its sent marks; the admin then presses Resend invite (or Add licence now if the new address already has an account). It never changes the email a member signs in with.
+- BETA-20: changing the Google account email clears the Google Group tick and its sent mark, so the Play link email can be sent again for the new address.
+- All beta admin reads and actions need an aal2 session: see `admin-access.md`.

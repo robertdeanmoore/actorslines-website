@@ -1,7 +1,7 @@
 // Invite-only registration.
 //
 // Actions:
-//   { "action": "send",   "email": "..." }                                — admin only
+//   { "action": "send",   "email": "..." }                                — admin only, aal2 session
 //   { "action": "check",  "token": "..." }                                — public
 //   { "action": "accept", "token": "...", "password": "...",
 //     "displayName": "...", "turnstileToken": "..." }                     — public
@@ -11,6 +11,7 @@
 //          TURNSTILE_SECRET_KEY (already provisioned, see dispatch/index.ts)
 
 import { createClient } from "jsr:@supabase/supabase-js@2";
+import { isAal2 } from "./aal.ts";
 
 const SITE_URL = "https://actorslines.app";
 
@@ -42,15 +43,18 @@ async function sendEmail(to: string, subject: string, text: string): Promise<boo
     }),
   });
   if (!resp.ok) {
-    const detail = await resp.text().catch(() => "");
-    console.error(`[invite] brevo send failed to=${to} status=${resp.status} body=${detail.slice(0, 300)}`);
+    // Status only: the provider's response body can echo the recipient address.
+    console.error(`[invite] brevo send failed status=${resp.status}`);
   }
   return resp.ok;
 }
 
 async function verifyTurnstile(token: unknown, remoteip?: string): Promise<boolean> {
   const secret = Deno.env.get("TURNSTILE_SECRET_KEY");
-  if (!secret) return false;
+  if (!secret) {
+    console.error("[invite] TURNSTILE_SECRET_KEY not configured: failing closed");
+    return false;
+  }
   if (typeof token !== "string" || token.length === 0) return false;
   const body = new URLSearchParams({ secret, response: token });
   if (remoteip) body.set("remoteip", remoteip);
@@ -95,15 +99,17 @@ Deno.serve(async (req) => {
       if (!email || !email.includes("@")) return fail(400, "Valid email required");
 
       // Identify the caller and confirm they're an admin.
+      const authHeader = req.headers.get("Authorization") ?? "";
       const caller = createClient(
         Deno.env.get("SUPABASE_URL")!,
         Deno.env.get("SUPABASE_ANON_KEY")!,
-        { global: { headers: { Authorization: req.headers.get("Authorization") ?? "" } } },
+        { global: { headers: { Authorization: authHeader } } },
       );
       const { data: { user } } = await caller.auth.getUser();
       if (!user) return fail(401, "Not signed in");
       const { data: profile } = await admin.from("profiles").select("role").eq("id", user.id).single();
       if (profile?.role !== "admin") return fail(403, "Admin only");
+      if (!isAal2(authHeader)) return fail(403, "admin_aal2_required");
 
       const token = crypto.randomUUID();
       const { error: insErr } = await admin.from("invites").insert({
@@ -120,7 +126,7 @@ Deno.serve(async (req) => {
       );
       if (!ok) return fail(502, "Could not send the invite email");
 
-      console.log(`[invite] sent email=${email} by=${user.id}`);
+      console.log(`[invite] sent by=${user.id}`);
       return new Response(JSON.stringify({ ok: true }), {
         headers: { ...cors, "Content-Type": "application/json" },
       });
@@ -149,7 +155,7 @@ Deno.serve(async (req) => {
       if (!token || password.length < 8) return fail(400, "token and an 8+ character password are required");
 
       const captchaOk = await verifyTurnstile(body.turnstileToken, req.headers.get("cf-connecting-ip") ?? undefined);
-      if (Deno.env.get("TURNSTILE_SECRET_KEY") && !captchaOk) return fail(403, "Captcha verification failed");
+      if (!captchaOk) return fail(403, "Captcha verification failed");
 
       // Atomically claim the invite — a single UPDATE with these WHERE clauses affects at
       // most one row, so two simultaneous accepts of the same token can't both succeed.
@@ -194,7 +200,7 @@ Deno.serve(async (req) => {
         console.error("[invite] beta grant lookup threw");
       }
 
-      console.log(`[invite] accepted email=${claimed.email} user=${created.user.id}`);
+      console.log(`[invite] accepted user=${created.user.id}`);
       return new Response(JSON.stringify({ ok: true, email: claimed.email }), {
         headers: { ...cors, "Content-Type": "application/json" },
       });
@@ -202,7 +208,8 @@ Deno.serve(async (req) => {
 
     return fail(400, "Unknown action");
   } catch (e) {
-    console.error(`[invite] unhandled error action=${action ?? "unknown"}`, e);
-    return fail(500, e instanceof Error ? e.message : "Unexpected error");
+    console.error(`[invite] unhandled error action=${action ?? "unknown"}`, e instanceof Error ? e.name : "unknown");
+    // Never the raw message: a JSON parse error quotes the request body, and fail() logs what it returns.
+    return fail(500, "Unexpected error");
   }
 });
