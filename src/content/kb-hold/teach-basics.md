@@ -1,41 +1,38 @@
 ---
-title: Teach & Fill-in-Teach — preparing a scene
+title: Teach & Fill-in-Teach — timing a scene
 summary: The two ways to record timing for your lines before Practice can run a scene.
 date: 2026-12-22
 ---
 
-Practice needs to know how long your own lines normally take to say, so it
-can time the countdown before your cue and pace the run correctly. **Teach** and **Fill-in-Teach**
-are the two ways to record that timing, line by line, before Practice can run a scene —
-in the app's own on-screen language this step is called "Prepare scene"; "Teach"/"Timers" are the
-internal/developer names still used in these help articles.
+Practice needs to know how long your own lines normally take to say, so it can time the countdown
+for your lines and pace the run correctly. **Teach** records that timing, line by line. The bottom
+row of Edit has a **Teach** button. A line with no time can still be practised: it ends once you have
+finished it and stop speaking.
 
 ## Choosing which one
 
-From a scene's "Prepare scene" button (Edit mode's bottom row), pick "Missing lines only" or
-"All lines":
+In Edit, tap **Teach**, then tap a scene. "Time your lines" asks how you would like to time it:
 
-- **Teach** walks the *whole scene* in order, playing every line — yours and everyone else's —
-  so you experience the scene the way it will eventually run.
-- **Fill-in-Teach** shows only *your own* lines, one at a time, each with the line(s) that lead
-  into it for context — a faster pass once a scene is already partly taught and you just need to
-  fill in a handful of missing timers.
-
-Tapping an untaught scene from Practice offers a one-tap "This scene needs a quick
-set-up first — do it now?" shortcut straight into the right one of these (Fill-in-Teach if the
-scene's partly taught already, otherwise the full Teach flow) rather than a dead end.
+- **Time lines with no time** (Fill-in-Teach) shows only *your own* lines that have no time yet, one
+  at a time, each with the line(s) that lead into it. Rough times from a scan are skipped.
+- **Re-time every line** (Teach) walks the *whole scene* in order, playing every line, yours and
+  everyone else's, and replaces each of your times as you reach it.
 
 ## While it's running
 
-Other characters' lines play automatically, spoken by TTS at your set pacing. When the scene
-reaches one of your own lines, a live timer starts and the on-screen prompt reads "Counting the
-pause for you to speak your line" — say your line at your own pace, then tap **"Next Line"** to
-save that timing and move the scene on. "Pause"/"Resume" let you pause the timer mid-line if you
-need a moment; "Repeat" replays the current line if you want to hear it again before speaking.
+Tap **Start this scene**. If you stopped part-way last time, you can **Carry on** or **Start again**.
+Other characters' lines play automatically, spoken by TTS at your set pacing. When the scene reaches
+one of your own lines, a live timer starts: say your line at your own pace, then tap **Next Line** to
+save that timing and move on. **Pause** and **Resume** hold the timer if you need a moment, and
+**Stop** ends the run.
 
-Once a scene's lines are all timed, it shows "Scene complete" and a "Done" button takes you back
-out. Teach also offers "Run this and onward" from its start screen, to prepare this scene and
-continue straight into the next one without stopping.
+Turn on **Carry on into the next scene** on the start screen if you want Teach to go straight on when a
+scene ends. When the scene is timed it shows "Scene complete", and **Done** takes you back.
+
+## Listening for the end of your line
+
+On Teach's start screen, turn on **Listen for the end of my line** and Teach stops the clock when you
+finish speaking. It is off until you turn it on, and you can still tap **Next Line** at any moment.
 
 ## Shortest saved time
 

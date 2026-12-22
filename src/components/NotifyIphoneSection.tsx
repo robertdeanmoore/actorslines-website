@@ -1,7 +1,7 @@
 import { useRef, useState } from "react";
 import type { TurnstileInstance } from "@marsidev/react-turnstile";
 import { supabase, supabaseConfigured } from "../lib/supabase";
-import TurnstileWidget, { turnstileConfigured } from "./TurnstileWidget";
+import TurnstileWidget, { turnstileConfigured, useNightWidgetSize } from "./TurnstileWidget";
 import Button from "./ui/Button";
 import Callout from "./ui/Callout";
 import Card from "./ui/Card";
@@ -14,12 +14,6 @@ const CONSENT_LABEL =
 
 const EMAIL_RE = /^[^\s@<>()[\]\\,;:"]+@[^\s@<>()[\]\\,;:"]+\.[A-Za-z]{2,}$/;
 
-// The normal Turnstile widget is 300px wide and overflows the night card on a 390px phone; the compact
-// widget (150px) fits. Read once at mount: Turnstile cannot change size after it renders.
-function narrowViewport(): boolean {
-  return typeof window !== "undefined" && window.matchMedia("(max-width: 30rem)").matches;
-}
-
 /** Front-page opt-in list for iPhone users. Honest copy: Android now, iPhone only being explored. */
 export default function NotifyIphoneSection() {
   const [email, setEmail] = useState("");
@@ -29,7 +23,7 @@ export default function NotifyIphoneSection() {
   const [error, setError] = useState("");
   const [done, setDone] = useState(false);
   const turnstileRef = useRef<TurnstileInstance>(null);
-  const [compactWidget] = useState(narrowViewport);
+  const widgetSize = useNightWidgetSize();
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
@@ -89,7 +83,7 @@ export default function NotifyIphoneSection() {
               </Field>
               <Checkbox checked={consent} onChange={(e) => setConsent(e.target.checked)} label={CONSENT_LABEL} />
               <TurnstileWidget ref={turnstileRef} onToken={setCaptchaToken} theme="dark"
-                size={compactWidget ? "compact" : "normal"} className="al-notify__captcha" />
+                size={widgetSize} className="al-notify__captcha" />
               {error && <Callout tone="error">{error}</Callout>}
               <Button type="submit" block busy={busy} className="al-notify__submit"
                 disabledReason={turnstileConfigured && !captchaToken ? "Complete the security check to continue." : undefined}

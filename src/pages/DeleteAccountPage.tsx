@@ -76,9 +76,13 @@ export default function DeleteAccountPage() {
           <li>
             <strong>Free-trial abuse-prevention record (24 months):</strong> when a free trial starts we store a
             one-way coded version of your email address (a keyed HMAC hash, not the email address itself) and the trial
-            start date. If you delete your account we keep only that coded hash and trial
+            start date. If you delete your account we keep that coded hash and trial
             start date for up to <strong>24 months</strong> from the trial start to prevent repeated free trials by
             deleting and re-creating an account, after which it is automatically deleted.
+          </li>
+          <li>
+            <strong>Licence record:</strong> we also keep a record of the licence itself (type, dates and status) with
+            your identity removed.
           </li>
           <li>
             <strong>Comments on other members&apos; requests:</strong> comments you wrote on other people&apos;s

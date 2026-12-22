@@ -14,6 +14,8 @@ Because it runs entirely from your own phone and key, it works on any Android ph
 8.0** upwards — there's no need for a Gemini Nano-class device or flagship hardware, and nothing is
 sent to us.
 
+To open it, tap the ⋮ menu on the Play List or in Play Setup and choose **Script Analysis Tools**.
+
 ## Connecting your OpenRouter account
 
 Actors Lines uses Bring Your Own Key (BYOK), so you stay in control of what is spent and where your
@@ -63,12 +65,21 @@ Analysis only ever reaches a provider that meets a strict privacy bar.
 
 Rather than make you read a model list, the app offers three smart tiers:
 
-- **Fast & Low-Cost** — quick and cheap, ideal for a single scene or a first pass.
+- **Budget / Fast** — quick and cheap, ideal for a single scene or a first pass.
 - **Balanced (Recommended)** — the sensible everyday choice for most plays.
 - **Deep Reasoning** — slower and dearer, for dense text or when you want the deepest thought.
 
-You can also set an optional custom **maximum price ceiling** (`$/1M` tokens) and a **completion
-cap** (`max_tokens`: `512`, `1,536` by default, or `4,096`) to bound how long each report may run.
+You can instead set your own price ceiling (**Custom Max Price**, `$/1M` tokens).
+
+## Choosing the answer length
+
+Pick how long each report may be. A longer answer costs a little more.
+
+| Length | Limit (tokens) | Roughly |
+| --- | --- | --- |
+| **Normal** (the default) | 4,096 | 3,000 words |
+| **Long** | 8,192 | 6,000 words |
+| **Maximum** | 16,384 | 12,500 words |
 
 ## Dramatic prompt presets
 
@@ -77,10 +88,10 @@ Tick the questions you want answered, or add your own. The presets are:
 - **Given Circumstances** — who, where, when, and what is already true before your first line.
 - **Objectives & Super-Objective** — what your character wants in the scene, and across the play.
 - **Obstacles & Conflict** — what stands in the way.
-- **Action Verbs & Tactics** — the active doing-verbs behind each line.
-- **Scene Beats & Turnings** — where the scene shifts and turns.
-- **Relationship & Status Dynamics** — the power and connection between the characters.
-- **Subtext & Unspoken Thoughts** — what's really being said beneath the words.
+- **Actions & Tactics** — the active doing-verbs behind each line.
+- **Beats & Turning Points** — where the scene shifts and turns.
+- **Relationship Dynamics** — the power and connection between the characters.
+- **Subtext & The Unspoken** — what's really being said beneath the words.
 - **Textual & Period Context** — unusual words, references and conventions.
 
 There's also a free-text box for **custom questions**, so you can ask something the presets don't
@@ -88,28 +99,28 @@ cover.
 
 ## Choosing what to send
 
-To keep requests small and cheap, the app extracts a smart subset of the script rather than sending
-the whole thing:
+Choose a scope: **Auto** (worked out from your question), **Scene**, **Act**, **Character** or
+**Whole Play**. A smaller scope is quicker and cheaper.
 
-- **Play Header** — the title page and casting, for context.
-- **Scene-Scoped** — just the scene you're working on.
-- **Character Dialogue Windows** — your character's lines plus `±3` surrounding cue lines.
+- Every request starts with the play's title, your character and the cast list.
+- **Character** scope sends the chosen characters' lines with the two lines before each and the line
+  after it, not the whole scene.
 
-Before you send, a collapsible **"Included Script Context"** drawer lets you inspect exactly which
-scenes are in the request and adjust the selection.
+Before you send, tap the context preview (it shows the number of lines of script) to read exactly what
+is in the request.
 
 ## The cost estimate and budget gate
 
-Every send shows a pre-send estimate in both tokens and US dollars, with a three-tier gate so
-nothing expensive ever runs by accident:
+Before you tap **Analyse**, the app shows an estimated cost in US dollars and the number of tokens,
+with a green, amber or red bar:
 
-1. **Within Budget (Normal)** — Run Analysis is enabled and everything is fine.
-2. **High-Context / High-Cost Warning (Soft Gate)** — an amber warning appears when your selection
-   exceeds 75% of the model's context window, or the estimated maximum cost is over `$0.25`. You
-   can read it and still go ahead.
-3. **Over-Budget Hard Block (Hard Gate)** — Run Analysis is disabled when the context window would
-   be exceeded, or your known balance or key limit is `$0.00`, with a direct link to add credits or
-   adjust the key limit.
+1. **Green** — within budget.
+2. **Amber** — a long section, a cost that may be higher than usual (by default 12,000 tokens or more,
+   or a possible cost of `$0.05` or more), a section that nearly fills the model's limit, or a possible
+   cost above your remaining balance. You can still go ahead.
+3. **Red** — **Analyse** is disabled, with the reason shown: the section is too long for the model at
+   that answer length, or it would cost more than your remaining OpenRouter balance. Choose a smaller
+   scope, a shorter answer or another model, or add credits.
 
 ## Opt-in web research
 
@@ -150,11 +161,11 @@ exports, and your OpenRouter key is never backed up by any of them. See
   moment. Wait a minute and try again — Actors Lines won't fall back to a non-private provider.
 - **Price cap set too low.** If your maximum price ceiling is too tight, no responsive ZDR endpoint
   can meet it and requests fail. Raise the ceiling, or pick a lighter tier.
-- **Time-to-first-token timeout (15 seconds).** The endpoint was slow to respond. Retry, choose
-  **Fast & Low-Cost**, or send a smaller context selection.
+- **Time-to-first-token timeout (15 seconds, or 25 with Deep Reasoning).** The endpoint was slow to respond. Retry, choose
+  **Budget / Fast**, or send a smaller context selection.
 - **Content-filter refusal.** Some models refuse stage violence or strong language. Try a different
   tier or model, and note that the refusal is the provider's filter, not Actors Lines.
 
-> **Tip:** For a first go, connect your key, pick **Balanced**, tick **Scene-Scoped** and one or two
-> presets, and run it on a single scene. It keeps the cost tiny, the wait short, and you'll see
+> **Tip:** For a first go, connect your key, pick **Balanced**, choose **Scene** scope and one preset,
+> and run it on a single scene. It keeps the cost tiny, the wait short, and you'll see
 > exactly what the reports give you before pointing them at a whole play.
