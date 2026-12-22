@@ -1,5 +1,5 @@
 -- WIP #269 P5 slice 5.2d: beta_applications.status_changed_at.
--- NOT YET APPLIED. Gated step: Holly review + Robert sign-off, then the gated migration runner
+-- APPLIED 2026-12-03; the gate note that follows is history. Gated step: Holly review + Robert sign-off, then the gated migration runner
 -- (Skills/applying-supabase-migration). Needs 0036 (beta_applications) and 0038 (decided_at).
 --
 -- Retention rules (Robert's G1 decision, ADR-0184):

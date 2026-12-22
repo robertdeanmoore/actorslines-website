@@ -1,5 +1,5 @@
 -- WIP #324 follow-up: allow voice-note-only requests to omit text detail fields.
--- NOT YET APPLIED. Gated step: Holly review + Robert sign-off, then Skills/applying-supabase-migration.
+-- APPLIED 2026-12-16; the gate note that follows is history. Gated step: Holly review + Robert sign-off, then Skills/applying-supabase-migration.
 -- Idempotent: safe to run twice.
 
 -- 1. Add voice_note_only flag to public.enhancement_requests

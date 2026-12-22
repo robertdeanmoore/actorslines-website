@@ -2,7 +2,7 @@
 
 **Purpose:** replaces the "Tell me when it's ready" mailto with an application form for the Actors Lines beta programme (Android, Google Play Closed Testing, cap 50). WIP #269 phase P1. An applicant is a pending record, never an auth user; the account is created on approval (phase P2, through the `invite` function).
 
-**Status:** P1 on a branch, migration `0036_beta_applications.sql` written and NOT applied (gated: Holly review, Robert sign-off). Accept and reject, the licence grant and the decision emails are phase P2 (below, branch `feature/wip269-p2-decide`, migrations `0038` and `0039` written and NOT applied, function NOT deployed). Approving real applicants waits for the Play Closed Testing release (WIP #265).
+**Status:** live. P1 and P2 are merged; migrations `0036`, `0038`, `0039` applied (2026-11-26/27) and `beta-apply`, `beta-decide` deployed. Deploy history: RobLife `Data/supabase-migrate.log`. The WIP #321 changes (migration `0054`, applicant edits) are not applied or deployed at the time of writing.
 
 **Go-live note:** the CTA switch to /beta has happened: the Landing hero, the Landing Coming-soon band and the Features page CTA are "Apply to join the beta", linking to `/beta`; the old mailto is gone. `/beta` is the Android interest list: applications are reviewed and acceptance follows Google Play closed-testing readiness. `/beta` is now indexable and in `public/sitemap.xml`; the `Disallow: /beta$` rule has been removed from `public/robots.txt`.
 
@@ -44,11 +44,11 @@
 
 - `/beta` is full site width on desktop; the apply form is for signed-out visitors only. A signed-in user sees "You're signed in as <email>. Beta applications are made signed out; sign out to apply with another email." with Sign out and My requests (`betaFormGate` in `src/lib/beta.ts`).
 - The Google Play tick in `/admin/beta/:id` is disabled with "Available after you accept." until the application is Approved (`groupTickState`).
-- All beta emails (beta-apply and beta-decide) are sent with a branded HTML part (logo, brand-colour rule, signature with the website link) plus a text signature, from `email_brand.ts`. beta-apply keeps a byte-identical copy (functions cannot import across directories); `email_brand.test.ts` asserts they match.
+- All beta emails (beta-apply and beta-decide) are sent with a branded HTML part (logo, brand-colour rule, signature with the website link) plus a text signature, from `email_brand.ts`. Since WIP #321 every mail-sending function (also `invite`, `lifecycle`, `notify-list`, `dispatch`, `submit-request-app`) keeps a byte-identical copy (functions cannot import across directories); `beta-decide/email_brand.test.ts` asserts they match and that no send site bypasses the wrapper. Mail to members is branded; admin notices stay text only (Holly C1).
 - The application receipt no longer says "do not reply"; the acceptance emails name Settings, Diagnostics, Report a problem or suggestion as well as actorslines.app.
 - Box office (`/admin/licences`) lists the 20 newest users with their current licence by default; search filters. Redemption codes and minting moved to `/admin/codes`; code rows read "N of M uses".
 
-## Retention (G1, WIP #269, Robert's decision, ADR-0184; migrations 0042 and 0046, NOT applied)
+## Retention (G1, WIP #269, Robert's decision, ADR-0184; migrations 0042 and 0046, applied 2026-11-27 and 2026-12-03)
 
 - BETA-12: rejected applications are deleted 6 months after the decision (`decided_at`). Pending and withdrawn applications are deleted 12 months after the last status change (`status_changed_at`). Approved applications whose applicant never created an account (`user_id` null) are deleted 12 months after approval. Approved applications with an account are kept until the account is deleted (foreign key cascade). Attachments on bug reports are deleted 90 days after the request closes.
 - BETA-13: `status_changed_at` is set by a database trigger (`beta_applications_touch_status`): it moves only when `status` changes, including a reopen back to Pending, and no client or edge path can move it otherwise. Existing rows were backfilled from `coalesce(decided_at, created_at)`.

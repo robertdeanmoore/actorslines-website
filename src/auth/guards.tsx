@@ -5,12 +5,15 @@ import { AUTH_LOAD_ERROR, AUTH_LOAD_TIMEOUT_MS, withTimeout } from "./authLoad";
 import { decideAdminGate, type AdminGate } from "./adminGate";
 import { supabase } from "../lib/supabase";
 import { isNightTheme } from "../lib/theme";
+import { useNoindex } from "../lib/useNoindex";
 import MfaStepUp from "../components/MfaStepUp";
 import Card from "../components/ui/Card";
 import { Container } from "../components/ui/Layout";
 import { ErrorState, LoadingState } from "../components/ui/States";
 
+/** Also marks every signed-in page (admin included, being nested) noindex (ADR-0186). */
 export function RequireAuth() {
+  useNoindex();
   const { session, profile, loading, needsMfa, error, retry } = useAuth();
   const location = useLocation();
   const night = isNightTheme();

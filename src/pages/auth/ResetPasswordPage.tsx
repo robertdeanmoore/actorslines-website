@@ -8,8 +8,10 @@ import Card from "../../components/ui/Card";
 import Button from "../../components/ui/Button";
 import Callout from "../../components/ui/Callout";
 import { Field, Input } from "../../components/ui/Field";
+import { useNoindex } from "../../lib/useNoindex";
 
 export default function ResetPasswordPage() {
+  useNoindex();
   const [email, setEmail] = useState("");
   const [sent, setSent] = useState(false);
   const [error, setError] = useState("");

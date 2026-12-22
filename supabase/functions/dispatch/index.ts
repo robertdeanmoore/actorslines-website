@@ -32,6 +32,7 @@ import {
 } from "./policy.ts";
 import { isAal2 } from "./aal.ts";
 import { FAILURE_PREFIX, runTriage, type TriageDeps } from "./triage.ts";
+import { messageFields } from "./email_brand.ts";
 
 const ALLOWED_ACTIONS = ["submit-request", "triage-report", "triage-app", "expunge-attachment"];
 const ATTACHMENT_BUCKET = "request-attachments";
@@ -66,8 +67,8 @@ async function sendEmail(to: string, subject: string, text: string): Promise<boo
     body: JSON.stringify({
       sender: { name: fromName, email: fromEmail },
       to: [{ email: to }],
-      subject,
-      textContent: text,
+      // The only mail from here is the admin notice (member free text): text only (Holly C1).
+      ...messageFields({ subject, text }, "admin"),
     }),
   });
   if (!resp.ok) {

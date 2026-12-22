@@ -2,7 +2,7 @@
 --   * anonymous usage data (telemetry_events) and recognition reports: 12 months from collection
 --   * support messages (request_messages): 12 months after the case closes
 --   * trusted-device records and invitation records: "removed within 90 days" (Privacy page, PR 67)
--- NOT YET APPLIED. Gated step: Holly review + Robert data-risk sign-off, then
+-- APPLIED 2026-11-17; the gate note that follows is history. Gated step: Holly review + Robert data-risk sign-off, then
 -- Scripts/supabase_migrate.sh --gate WIP#257 (Skills/applying-supabase-migration). The first
 -- run after apply deletes the telemetry/report backlog older than 12 months, irreversibly
 -- (request threads of already-closed cases are not in that backlog: see the back-fill below).

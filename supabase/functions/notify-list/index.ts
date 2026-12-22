@@ -12,6 +12,7 @@
 //          never stored on a sign-up row). If unset the per-IP limit fails closed to one shared bucket.
 
 import { createClient } from "jsr:@supabase/supabase-js@2";
+import { messageFields } from "./email_brand.ts";
 
 const SITE_URL = "https://actorslines.app";
 const ALLOWED_ORIGINS = new Set(["https://actorslines.app", "https://www.actorslines.app"]);
@@ -70,8 +71,7 @@ async function sendEmail(to: string, subject: string, text: string): Promise<boo
     body: JSON.stringify({
       sender: { name: fromName, email: fromEmail },
       to: [{ email: to }],
-      subject,
-      textContent: text,
+      ...messageFields({ subject, text }, "applicant"),
     }),
   });
   if (!resp.ok) {
@@ -171,7 +171,7 @@ Deno.serve(async (req) => {
         `Actors Lines is on Android now; an iPhone version is being explored and is not promised.\n\n` +
         `To confirm, open: ${base}/confirm/${inserted.token}\n\n` +
         `If this was not you, ignore this email and nothing more will be sent.\n` +
-        `To remove your address at any time: ${base}/unsubscribe/${inserted.token}\n\n- Actors Lines`,
+        `To remove your address at any time: ${base}/unsubscribe/${inserted.token}`,
       ).catch(() => console.error("[notify-list] confirm email threw"));
       (globalThis as { EdgeRuntime?: { waitUntil(p: Promise<unknown>): void } }).EdgeRuntime?.waitUntil(send);
     }

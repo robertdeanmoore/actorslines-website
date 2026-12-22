@@ -1,5 +1,5 @@
 -- WIP #272 Slice 1: 1-to-many private admin intake dispatches (`public.inlet_dispatches`).
--- NOT YET APPLIED. Gated step: Holly review (RLS, grants, isolation) + Robert sign-off,
+-- APPLIED 2026-12-01; the gate note that follows is history. Gated step: Holly review (RLS, grants, isolation) + Robert sign-off,
 -- then the gated migration runner (Skills/applying-supabase-migration).
 --
 -- Security model (03-holly-security-intake.md):

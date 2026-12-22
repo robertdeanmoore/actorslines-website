@@ -12,8 +12,10 @@ import Card from "../../components/ui/Card";
 import Button from "../../components/ui/Button";
 import Callout from "../../components/ui/Callout";
 import { Checkbox, Field, Input } from "../../components/ui/Field";
+import { useNoindex } from "../../lib/useNoindex";
 
 export default function LoginPage() {
+  useNoindex();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [mfaCode, setMfaCode] = useState("");

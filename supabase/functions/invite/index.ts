@@ -12,6 +12,7 @@
 
 import { createClient } from "jsr:@supabase/supabase-js@2";
 import { isAal2 } from "./aal.ts";
+import { messageFields } from "./email_brand.ts";
 
 const SITE_URL = "https://actorslines.app";
 
@@ -38,8 +39,7 @@ async function sendEmail(to: string, subject: string, text: string): Promise<boo
     body: JSON.stringify({
       sender: { name: fromName, email: fromEmail },
       to: [{ email: to }],
-      subject,
-      textContent: text,
+      ...messageFields({ subject, text }, "applicant"),
     }),
   });
   if (!resp.ok) {
@@ -122,7 +122,7 @@ Deno.serve(async (req) => {
         email,
         "You're invited to Actors Lines",
         `Hello,\n\nYou've been invited to join actorslines.app. Click the link below to ` +
-        `create your account (this link works once and expires in 14 days):\n\n${link}\n\n— Actors Lines`,
+        `create your account (this link works once and expires in 14 days):\n\n${link}`,
       );
       if (!ok) return fail(502, "Could not send the invite email");
 

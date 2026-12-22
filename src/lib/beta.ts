@@ -7,7 +7,7 @@ export const SUPPORT_EMAIL = "hello@actorslines.app";
 
 /** Shown beside the submit button; the same wording the function records as CONSENT_VERSION. */
 export const BETA_CONSENT_LABEL =
-  `I agree that Actors Lines may store these details to review my application and, if I'm accepted, to run the beta. I understand they are seen only by the developer, and I can ask for them to be deleted by writing to ${SUPPORT_EMAIL}.`;
+  `I agree that Actors Lines may store these details to review my application and, if I'm accepted, to run the beta. I understand they are seen only by the developer and anyone the developer authorises as an admin, and I can ask for them to be deleted by writing to ${SUPPORT_EMAIL}.`;
 
 export type BetaStatus = "pending" | "approved" | "rejected" | "withdrawn";
 

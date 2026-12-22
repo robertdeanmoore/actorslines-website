@@ -10,6 +10,9 @@ Disallow: /invite/
 Disallow: /reset-password
 Disallow: /update-password
 Disallow: /mobile-captcha
+Disallow: /delete-account
+Disallow: /login
+Disallow: /register
 Disallow: /cms/
 
 Sitemap: https://actorslines.app/sitemap.xml

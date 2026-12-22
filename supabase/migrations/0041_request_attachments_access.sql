@@ -1,5 +1,5 @@
 -- WIP #269 P4 slice 4.1b: access control and private storage bucket for request attachments.
--- NOT YET APPLIED. Gated step: Holly review (bucket, RLS, storage policy) + Robert sign-off, then the
+-- APPLIED 2026-11-27; the gate note that follows is history. Gated step: Holly review (bucket, RLS, storage policy) + Robert sign-off, then the
 -- gated migration runner (Skills/applying-supabase-migration). Needs 0040 (public.request_attachments).
 --
 -- Model:

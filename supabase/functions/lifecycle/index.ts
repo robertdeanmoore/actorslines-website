@@ -16,10 +16,14 @@ import { runInactivity } from "./inactivity.ts";
 import { secretMatches } from "./secret_compare.ts";
 import { licenceDisplayName } from "./licence_text.ts";
 import { shouldSuppressExpiryWarning, type WarnLicenceLike } from "./licence_warn.ts";
+import { messageFields } from "./email_brand.ts";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
-async function sendEmail(to: string, subject: string, text: string): Promise<boolean> {
+// "admin" mail is text only (Holly C1); everything sent to a member is branded.
+async function sendEmail(
+  to: string, subject: string, text: string, audience: "applicant" | "admin" = "applicant",
+): Promise<boolean> {
   const [fromName, fromEmail] =
     (Deno.env.get("MAIL_FROM") ?? "Actors Lines <hello@actorslines.app>")
       .match(/^(.*) <(.*)>$/)?.slice(1) ?? ["Actors Lines", "hello@actorslines.app"];
@@ -32,8 +36,7 @@ async function sendEmail(to: string, subject: string, text: string): Promise<boo
     body: JSON.stringify({
       sender: { name: fromName, email: fromEmail },
       to: [{ email: to }],
-      subject,
-      textContent: text,
+      ...messageFields({ subject, text }, audience),
     }),
   });
   if (!resp.ok) {
@@ -150,7 +153,7 @@ Deno.serve(async (req) => {
         const ok = await sendEmail(email, "Your Actors Lines licence renews in about a month",
           `Hello,\n\nYour ${licenceDisplayName(l.product_code)} is due to expire in about a month, on ` +
           `${new Date(l.ends_at).toDateString()}.\n\nSee your account page for details: ${accountLink}\n\n` +
-          `Nothing is auto-billed -- if you'd like to continue, visit actorslines.app to renew.\n\n— Actors Lines`);
+          `Nothing is auto-billed -- if you'd like to continue, visit actorslines.app to renew.`);
         if (ok) {
           await admin.from("licences").update({ warned_1mo_at: new Date().toISOString() }).eq("id", l.id);
           summary.licence1moWarned++;
@@ -160,7 +163,7 @@ Deno.serve(async (req) => {
           `Hello,\n\nYour ${licenceDisplayName(l.product_code)} expires in about a week, on ` +
           `${new Date(l.ends_at).toDateString()}. After that you'll drop to the Free tier -- your ` +
           `plays and data stay exactly where they are, you just lose import/scan, audio-driven ` +
-          `runs, and Selftape until you renew.\n\nSee your account page: ${accountLink}\n\n— Actors Lines`);
+          `runs, and Selftape until you renew.\n\nSee your account page: ${accountLink}`);
         if (ok) {
           await admin.from("licences").update({ warned_1wk_at: new Date().toISOString() }).eq("id", l.id);
           summary.licence1wkWarned++;
@@ -236,7 +239,7 @@ Deno.serve(async (req) => {
         console.error("[lifecycle] REQUEST_NOTIFY_EMAIL not configured; trial-check alert not sent");
         return false;
       }
-      return await sendEmail(notify, subject, body).catch(() => false);
+      return await sendEmail(notify, subject, body, "admin").catch(() => false);
     },
     now: () => new Date(),
   });

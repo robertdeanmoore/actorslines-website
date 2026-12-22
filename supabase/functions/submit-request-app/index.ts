@@ -26,6 +26,7 @@ import {
   storagePathFor, submitBuckets, toRequestRow, uploadUrlsBucket, upsertForAction, validateSubmit,
   type AttachmentKind, type DuplicateCandidate, type RequestKind, type StoredAttachment,
 } from "./policy.ts";
+import { messageFields } from "./email_brand.ts";
 
 const BUCKET = "request-attachments";
 const SITE_URL = "https://actorslines.app";
@@ -144,7 +145,12 @@ async function sendEmail(to: string, subject: string, text: string): Promise<boo
   const resp = await fetch("https://api.brevo.com/v3/smtp/email", {
     method: "POST",
     headers: { "api-key": Deno.env.get("BREVO_API_KEY") ?? "", "Content-Type": "application/json" },
-    body: JSON.stringify({ sender: { name: fromName, email: fromEmail }, to: [{ email: to }], subject, textContent: text }),
+    // The only mail from here is the admin notice (member free text): text only (Holly C1).
+    body: JSON.stringify({
+      sender: { name: fromName, email: fromEmail },
+      to: [{ email: to }],
+      ...messageFields({ subject, text }, "admin"),
+    }),
   });
   if (!resp.ok) console.error(`[submit-request-app] brevo send failed status=${resp.status}`);
   return resp.ok;

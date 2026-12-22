@@ -1,5 +1,5 @@
 -- WIP #269 P1 slice 1.1: beta programme applications (pending applicants; NOT auth users).
--- NOT YET APPLIED. Gated step: Holly review (PII table + RLS) + Robert sign-off, then the
+-- APPLIED 2026-11-26; the gate note that follows is history. Gated step: Holly review (PII table + RLS) + Robert sign-off, then the
 -- gated migration runner (Skills/applying-supabase-migration). Needs 0024 (rate_limit_hit).
 --
 -- Written by the `beta-apply` edge function (service role). Read by admins only (RLS below).
