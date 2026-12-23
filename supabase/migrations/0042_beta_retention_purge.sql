@@ -1,6 +1,6 @@
 -- WIP #269 P5 slice 5.2a: beta/attachment retention purge.
 -- (SQL drafted by the workhorse, reviewed line by line; RLS line added by the reviewer.)
--- NOT YET APPLIED. Gated step: Holly review + Robert data-risk sign-off, then the gated migration runner.
+-- APPLIED 2026-11-27; the gate note that follows is history. Gated step: Holly review + Robert data-risk sign-off, then the gated migration runner.
 -- Needs 0036 (beta_applications), 0027 (enhancement_requests.closed_at) and 0040 (request_attachments).
 --
 -- Retention rules (Robert approved, WIP 269 D4):

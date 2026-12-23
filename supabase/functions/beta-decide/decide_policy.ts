@@ -2,7 +2,7 @@
 
 import { BETA_CAP, SITE_URL } from "./constants.ts";
 
-export const ACTIONS = ["accept", "reject", "resend_invite", "group_added", "withdraw", "reopen"] as const;
+export const ACTIONS = ["accept", "reject", "resend_invite", "group_added", "withdraw", "reopen", "edit"] as const;
 export type DecideAction = typeof ACTIONS[number];
 
 export const MAX_INTERNAL_NOTE = 1000;

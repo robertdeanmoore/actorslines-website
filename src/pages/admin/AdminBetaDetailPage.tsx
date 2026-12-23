@@ -20,6 +20,7 @@ import Callout from "../../components/ui/Callout";
 import Card from "../../components/ui/Card";
 import Modal from "../../components/ui/Modal";
 import { Checkbox, Field, Textarea } from "../../components/ui/Field";
+import BetaApplicantEdit from "../../components/admin/BetaApplicantEdit";
 import { ErrorState, EmptyState, LoadingState } from "../../components/ui/States";
 
 function when(value: string | null): string {
@@ -271,7 +272,10 @@ export default function AdminBetaDetailPage() {
           <dt style={DT_STYLE}>Email</dt>
           <dd style={DD_STYLE}>{row.email}</dd>
           <dt style={DT_STYLE}>Google account email</dt>
-          <dd style={DD_STYLE}>{row.google_email}</dd>
+          <dd style={DD_STYLE}>
+            {row.google_email}
+            {row.google_email === row.email && " (same as contact email)"}
+          </dd>
           <dt style={DT_STYLE}>Town</dt>
           <dd style={DD_STYLE}>{row.town}</dd>
           <dt style={DT_STYLE}>Actor type</dt>
@@ -292,6 +296,8 @@ export default function AdminBetaDetailPage() {
           </dd>
         </dl>
       </Card>
+
+      <BetaApplicantEdit key={row.id} row={row} disabled={busy} onSaved={reloadRowAndCount} />
 
       <Card as="section" className="mt-4" title="Timeline" headingLevel={2}>
         <ul className="al-panel-text">
@@ -342,6 +348,14 @@ export default function AdminBetaDetailPage() {
               <li>
                 Licence granted:{" "}
                 {row.grant_applied_at ? new Date(row.grant_applied_at).toLocaleString() : "Not yet"}
+                {!row.grant_applied_at && !row.user_id && row.existing_user && (
+                  <>
+                    {" "}
+                    <Button variant="secondary" disabled={busy} onClick={() => void run("accept")}>
+                      Add licence now
+                    </Button>
+                  </>
+                )}
               </li>
               {!row.user_id && (
                 <li>

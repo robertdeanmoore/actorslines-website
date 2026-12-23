@@ -157,7 +157,7 @@ export default function ProfilePage() {
 
           <Card as="section" tone="dense" title="Delete account" headingLevel={2}>
             <p className="mt-2">
-              Deleting your account removes your details, scripts, votes and requests, including any request on the public board and its message threads. Comments you wrote on other people&apos;s requests stay on the board without your name. To stop the free trial being repeated, we keep a coded version of your email address (not the address itself) and your trial start date for 24 months, then delete them.
+              Deleting your account removes your details, scripts, votes and requests, including any request on the public board and its message threads. Comments you wrote on other people&apos;s requests stay on the board without your name. To stop the free trial being repeated, we keep a coded version of your email address (not the address itself) and your trial start date for 24 months, then delete them. We also keep a record of the licence itself (type, dates and status) with your identity removed.
             </p>
             {deleteError && <Callout tone="error" className="mt-4">{deleteError}</Callout>}
             {deleteStepUp && (
@@ -174,7 +174,7 @@ export default function ProfilePage() {
               onClose={() => setConfirmDelete(false)}
               onConfirm={() => { setConfirmDelete(false); void deleteAccount(); }}
               title="Delete account"
-              description="Deleting your account removes your details, scripts, votes and requests, including any request on the public board and its message threads. Comments you wrote on other people's requests stay on the board without your name. To stop the free trial being repeated, we keep a coded version of your email address (not the address itself) and your trial start date for 24 months, then delete them. This cannot be undone."
+              description="Deleting your account removes your details, scripts, votes and requests, including any request on the public board and its message threads. Comments you wrote on other people's requests stay on the board without your name. To stop the free trial being repeated, we keep a coded version of your email address (not the address itself) and your trial start date for 24 months, then delete them. We also keep a record of the licence itself (type, dates and status) with your identity removed. This cannot be undone."
               confirmLabel="Yes, delete my account"
               destructive
             />
@@ -243,7 +243,7 @@ export default function ProfilePage() {
       <div className="bg-white rounded-xl shadow-sm p-6">
         <h2 className="font-semibold text-red-700">Delete account</h2>
         <p className="mt-2 text-sm text-gray-600">
-          Deleting your account removes your details, scripts, votes and requests, including any request on the public board and its message threads. Comments you wrote on other people&apos;s requests stay on the board without your name. To stop the free trial being repeated, we keep a coded version of your email address (not the address itself) and your trial start date for 24 months, then delete them. This cannot be undone.
+          Deleting your account removes your details, scripts, votes and requests, including any request on the public board and its message threads. Comments you wrote on other people&apos;s requests stay on the board without your name. To stop the free trial being repeated, we keep a coded version of your email address (not the address itself) and your trial start date for 24 months, then delete them. We also keep a record of the licence itself (type, dates and status) with your identity removed. This cannot be undone.
         </p>
         {deleteError && <p className="mt-2 text-sm text-red-600">{deleteError}</p>}
         {deleteStepUp && (

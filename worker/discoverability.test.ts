@@ -16,7 +16,7 @@ const kbSlugs = readdirSync(new URL("../src/content/kb/", import.meta.url))
   .map((f) => f.replace(/\.md$/, ""))
   .sort();
 
-const PUBLIC_PAGES = ["/", "/features", "/faq", "/support", "/tutorials", "/kb", "/privacy", "/delete-account", "/terms", "/beta"];
+const PUBLIC_PAGES = ["/", "/features", "/faq", "/support", "/tutorials", "/kb", "/privacy", "/terms", "/beta", "/classics"];
 const FILES = { "/robots.txt": "text/plain", "/sitemap.xml": "application/xml", "/llms.txt": "text/plain" } as const;
 
 function env(files: Record<string, string>) {
@@ -52,7 +52,7 @@ test("robots.txt: allows the site, blocks account and token routes, points at th
   const robots = pub("robots.txt");
   assert.match(robots, /^User-agent: \*$/m);
   assert.doesNotMatch(robots, /^Disallow:\s*\/\s*$/m);
-  for (const p of ["/admin", "/profile", "/requests", "/board", "/learn-lines", "/notify/", "/invite/", "/reset-password", "/update-password", "/cms/"]) {
+  for (const p of ["/admin", "/profile", "/requests", "/board", "/learn-lines", "/notify/", "/invite/", "/reset-password", "/update-password", "/mobile-captcha", "/delete-account", "/login", "/register", "/cms/"]) {
     assert.match(robots, new RegExp(`^Disallow: ${p}$`, "m"), p);
   }
   assert.match(robots, /^Sitemap: https:\/\/actorslines\.app\/sitemap\.xml$/m);
@@ -68,7 +68,7 @@ test("sitemap.xml lists exactly the public pages and every KB article, canonical
   assert.deepEqual([...locs].sort(), [...expected].sort());
   assert.equal(new Set(locs).size, locs.length, "no duplicates");
   for (const loc of locs) assert.ok(loc === "https://actorslines.app/" || !loc.endsWith("/"), loc);
-  for (const hidden of ["/_ui-gallery", "/admin", "/login", "/register", "/profile", "/learn-lines", "/board", "/requests"]) {
+  for (const hidden of ["/_ui-gallery", "/admin", "/login", "/register", "/delete-account", "/profile", "/learn-lines", "/board", "/requests"]) {
     assert.ok(!locs.some((l) => l.includes(hidden)), `${hidden} must not be listed`);
   }
 });

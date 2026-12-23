@@ -14,7 +14,7 @@
 --     public_pricing_offers uses security_invoker = true; resolve_user_price & grant_purchase_licence
 --     are service_role only.
 --
--- NOT YET APPLIED. Gated step: Holly review + Robert data-risk sign-off, then Scripts/supabase_migrate.sh.
+-- APPLIED 2026-12-07; the gate note that follows is history. Gated step: Holly review + Robert data-risk sign-off, then Scripts/supabase_migrate.sh.
 
 -- ── 1. Sync public.products and purchase idempotency index on public.licences ─────────────────
 alter table public.products

@@ -16,6 +16,7 @@ const REDEEM_ERROR_COPY: Record<string, string> = {
   code_invalid: "That code doesn't look right — check for typos.",
   code_expired: "That code has expired.",
   code_exhausted: "That code has already been fully used.",
+  rate_limited: "Too many attempts. Please wait an hour, then try again.",
   server_error: "Something went wrong redeeming that code — try again shortly.",
 };
 

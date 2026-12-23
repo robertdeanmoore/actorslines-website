@@ -1,5 +1,5 @@
 -- WIP #257 row 1.8: opt-in "notify me when iPhone is available" list.
--- NOT YET APPLIED. Gated step: Holly (privacy) review + Robert sign-off, then `supabase db push`.
+-- APPLIED 2026-11-11; the gate note that follows is history. Gated step: Holly (privacy) review + Robert sign-off, then `supabase db push`.
 -- Written and read only by the `notify-list` edge function (service role). Needs 0024
 -- (rate_limit_hit) first. The privacy page paragraph for this list ships in the site PR.
 --

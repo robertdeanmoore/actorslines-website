@@ -1,11 +1,13 @@
 // Admin-only decisions on beta programme applications (WIP #269 P2).
 //
-//   POST { action, id, internal_note? }   Authorization: the admin's own session JWT
-//   action: accept | reject | resend_invite | group_added | withdraw | reopen
+//   POST { action, id, internal_note?, changes? }   Authorization: the admin's own session JWT
+//   action: accept | reject | resend_invite | group_added | withdraw | reopen | edit
+//   edit: `changes` = any applicant-supplied fields (edit_policy.ts); audited per field (migration 0054, DEF602)
 //   -> 200 { ok: true, status, ... }   409 conflict (cap full, wrong state)   401 / 403 not an admin
+//      403 admin_aal2_required: an admin without the authenticator step (WIP #321, F1)
 //
 // Authorisation: the caller's JWT is resolved with the anon key and the caller's profiles.role must be
-// 'admin' (same pattern as the invite function). Every write then uses the service role; the browser
+// 'admin' in an aal2 session (same pattern as the invite function). Every write then uses the service role; the browser
 // has no write grant on status, decision or licence columns.
 //
 // accept: beta_accept RPC (advisory lock, 50-place cap, replay-safe) stores the grant intent; the
@@ -28,6 +30,8 @@ import {
   type AccountState,
 } from "./decide_policy.ts";
 import { brandEmail } from "./email_brand.ts";
+import { isAal2 } from "./aal.ts";
+import { parseEdit } from "./edit_policy.ts";
 
 const ALLOWED_ORIGINS = new Set(["https://actorslines.app", "https://www.actorslines.app"]);
 
@@ -96,9 +100,11 @@ Deno.serve(async (req) => {
     const admin = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
     const { data: profile } = await admin.from("profiles").select("role").eq("id", user.id).single();
     if (profile?.role !== "admin") return fail(403, "Admin only");
+    if (!isAal2(authHeader)) return fail(403, "admin_aal2_required");
 
     // 2. What do they want?
-    const parsed = parseRequest(await req.json().catch(() => null));
+    const body = await req.json().catch(() => null);
+    const parsed = parseRequest(body);
     if (!parsed.ok) return fail(400, parsed.error);
     const { action, id, note } = parsed;
 
@@ -150,6 +156,29 @@ Deno.serve(async (req) => {
       if (aErr || !au?.user) return null;
       return { state: classifyAccount(true, au.user.email_confirmed_at), id: prof.id };
     };
+
+    if (action === "edit") {
+      const edit = parseEdit((body as Record<string, unknown>).changes);
+      if (!edit.ok) return fail(400, edit.error);
+      const { data: res, error: editErr } = await admin.rpc("beta_edit_application", {
+        p_id: app.id, p_admin: user.id, p_changes: edit.changes,
+      });
+      if (editErr) {
+        // Code only: the database message can quote the applicant's details.
+        console.error(`[beta-decide] edit failed code=${editErr.code ?? "unknown"}`);
+        return editErr.code === "23505"
+          ? fail(409, "This address already has a live application")
+          : fail(500, "Could not save the changes");
+      }
+      const r = (res ?? {}) as { result?: string; invite_reset?: boolean; group_reset?: boolean };
+      if (r.result === "not_found") return fail(404, "Application not found");
+      if (r.result === "duplicate") return fail(409, "This address already has a live application");
+      if (r.result === "unchanged") return json(200, { ok: true, status: app.status, already: true });
+      if (r.result !== "ok") return fail(500, "Could not save the changes");
+      return json(200, {
+        ok: true, status: app.status, invite_reset: r.invite_reset === true, group_reset: r.group_reset === true,
+      });
+    }
 
     if (action === "accept") {
       const { data: result, error: rpcErr } = await admin.rpc("beta_accept", {

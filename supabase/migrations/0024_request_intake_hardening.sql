@@ -1,5 +1,5 @@
 -- WIP #257 row 1.3: tighten enhancement-request intake.
--- NOT YET APPLIED. Gated step: Holly review + Robert sign-off, then `supabase db push`
+-- APPLIED 2026-11-11; the gate note that follows is history. Gated step: Holly review + Robert sign-off, then `supabase db push`
 -- (Skills/applying-supabase-migration). Purely additive: it does NOT remove the existing
 -- client insert policy ("requests_insert"), so the live site keeps working. The policy is
 -- dropped later by 0026 (site PR), after the new `dispatch` action and the site are live.
