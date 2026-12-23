@@ -18,6 +18,7 @@ except archived-plays.md (see below).
     fast-path-timing.md      (Teach button and option names)
     selftape.md              (Teach button, "All recordings")
     cue-to-cue.md            (Teach dialog name)
+    run-pace.md              (Pace no longer delays your own line; needs 4.11.9 or later)
 
 archived-plays.md was written from Robert's decision of 2026-12-22, before the app code did it
 (4.11.6 still says an archived play can be opened). Publish it only with the release that blocks
