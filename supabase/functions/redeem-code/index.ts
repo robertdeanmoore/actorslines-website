@@ -7,10 +7,11 @@
 // POST { "code": "AL-XXXX-XXXX" }
 // Response 200: { ok, product_code, label, ends_at }
 // Errors: 400 bad_request · 401 not_authenticated · 404 code_invalid · 410 code_expired ·
-//         409 code_exhausted · 500 server_error
+//         409 code_exhausted · 429 rate_limited · 500 server_error (detail is logged, never returned)
 
 import { createClient } from "jsr:@supabase/supabase-js@2";
 import { canonicalCode } from "./code.ts";
+import { RATE_LIMIT_MESSAGE, redeemAllowed, SERVER_ERROR_MESSAGE } from "./limit.ts";
 
 const ALLOWED_ORIGINS = new Set(["https://actorslines.app", "https://www.actorslines.app"]);
 
@@ -47,6 +48,11 @@ Deno.serve(async (req) => {
     });
   };
 
+  const serverError = (detail: unknown) => {
+    console.error("[redeem-code] server error detail", detail);
+    return fail(500, "server_error", SERVER_ERROR_MESSAGE);
+  };
+
   try {
     const body = await req.json().catch(() => ({}));
     const rawCode = typeof body.code === "string" ? body.code : "";
@@ -65,6 +71,10 @@ Deno.serve(async (req) => {
       Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!,
     );
 
+    if (!(await redeemAllowed((args) => admin.rpc("rate_limit_hit", args), user.id))) {
+      return fail(429, "rate_limited", RATE_LIMIT_MESSAGE);
+    }
+
     // The mint hashes the hyphenated plaintext "AL-XXXX-XXXX"; hash the same canonical form.
     const canonical = canonicalCode(rawCode);
     if (!canonical) return fail(404, "code_invalid", "This code isn't valid, has expired, or has already been fully used.");
@@ -75,9 +85,9 @@ Deno.serve(async (req) => {
     if (error) {
       const mapped = RPC_ERROR_TO_HTTP[error.message];
       if (mapped) return fail(mapped.status, mapped.code, "This code isn't valid, has expired, or has already been fully used.");
-      return fail(500, "server_error", error.message);
+      return serverError(error.message);
     }
-    if (!rows || rows.length === 0) return fail(500, "server_error", "redeem_code_tx returned nothing");
+    if (!rows || rows.length === 0) return serverError("redeem_code_tx returned nothing");
 
     const result = rows[0] as { product_code: string; label: string; ends_at: string };
     console.log(`[redeem-code] redeemed user=${user.id} product=${result.product_code}`);
@@ -86,7 +96,6 @@ Deno.serve(async (req) => {
       { headers: { ...cors, "Content-Type": "application/json" } },
     );
   } catch (e) {
-    console.error("[redeem-code] unhandled error", e);
-    return fail(500, "server_error", e instanceof Error ? e.message : "Unexpected error");
+    return serverError(e);
   }
 });
