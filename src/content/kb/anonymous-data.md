@@ -26,13 +26,10 @@ parts you rely on get the attention.
 
 ## Reporting a recognition problem
 
-If a script does not import properly, newer versions of the app let you send us the problem pages
-with "Report this import". You need to be signed in. You pick the pages, 10 at most, see each one,
-and tick two boxes to agree before you tap Send. A person looks at them, and we use them only to fix the
-problem you reported. This is separate from usage data and works whether that is on or off.
-
-Older versions of the app have "Report a recognition problem" instead, which sends only the short
-piece of text you see and confirm.
+When the app mis-reads a scanned line during script import review, you can report it so
+recognition improves. You'll always see exactly the short piece of text that will be sent and
+have to tap Send — nothing is sent behind your back. This is the only case where a small piece
+of script text is ever shared, and only with your per-report consent.
 
 > **Note:** An earlier version of the app also let you report a *misheard spoken* line, from
 > Practice's Line Review menu ("Ignore and report"). That option was removed from the UI in

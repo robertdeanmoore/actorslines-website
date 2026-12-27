@@ -120,7 +120,7 @@ export const frontPageDefaults: FrontPageContent = {
   trust: {
     title: "Why actors trust it",
     lines: [
-      "In the app, your scripts stay on your phone unless you choose to send us pages that will not import. Android backup and speech recognition can involve Google.",
+      "In the app, your scripts are stored on your phone and are not uploaded to us. Android backup and speech recognition can involve Google.",
       "This website sets no advertising or analytics cookies.",
       "Made by You Never Know Productions.",
     ],

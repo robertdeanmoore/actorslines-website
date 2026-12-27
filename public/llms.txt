@@ -1,6 +1,6 @@
 # Actors Lines
 
-> Actors Lines is an Android app for actors learning their lines. You scan or import your script and practise on your phone. Scripts you add in the app stay on your phone unless you choose to send us pages that will not import. The website's Learn Lines tool stores scripts you upload on our server.
+> Actors Lines is an Android app for actors learning their lines. You scan or import your script and practise on your phone. Scripts you add in the app stay on your phone. The website's Learn Lines tool stores scripts you upload on our server.
 
 What the app does:
 - Imports a script by scanning paper pages with the camera or from a PDF, and builds the scenes, characters and lines.

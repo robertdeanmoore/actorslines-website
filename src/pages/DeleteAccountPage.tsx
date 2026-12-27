@@ -61,11 +61,6 @@ export default function DeleteAccountPage() {
             problem&rdquo; and any screenshot or audio file you attached. The files are removed from storage by our daily
             clean-up, so a file can remain for up to a day after you delete your account.
           </li>
-          <li>
-            <strong>Script problem reports:</strong> the pages and details you sent with &ldquo;Report this
-            import&rdquo;. They are removed from the website and from our own server, normally within a day. System
-            snapshots may hold a copy for up to 7 days after that.
-          </li>
         </ul>
       </section>
 

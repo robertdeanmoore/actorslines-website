@@ -147,9 +147,9 @@ export const featuresDefaults: FeatureItem[] = [
     slug: "your-plays-are-yours",
     title: "Your plays are yours",
     description:
-      "In the app, your scripts are stored on your phone. They are not uploaded to us unless you choose to send us pages that will not import. Back up a play and share it with other cast members, or export it. Android backup, if you have it on, copies your plays to your own Google account.",
+      "In the app, your scripts are stored on your phone and are not uploaded to us. Back up a play and share it with other cast members, or export it. Android backup, if you have it on, copies your plays to your own Google account.",
     bullets: [
-      "Scripts added in the app stay on your phone unless you choose to send us problem pages. We use those only to fix the problem, then delete them.",
+      "Scripts added in the app stay on your phone and are never uploaded to our servers.",
       "Export a personal backup or a character-neutral cast copy to share with fellow actors.",
       "Create a full zip archive including cover images, sound cues and recordings, and restore by merging or replacing.",
     ],
