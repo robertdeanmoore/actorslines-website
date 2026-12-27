@@ -36,7 +36,9 @@ const report = (over: Record<string, unknown> = {}) => ({
 });
 
 type Call = { method: string; url: string; body: unknown };
-function world(opts: { reports?: Record<string, unknown>[]; deletions?: number[]; fail?: string; patched?: number } = {}) {
+function world(opts: {
+  reports?: Record<string, unknown>[]; deletions?: number[]; fail?: string; patched?: number; mailOk?: boolean;
+} = {}) {
   const calls: Call[] = [];
   const fetchFn = (async (input: string, init: RequestInit = {}) => {
     const url = decodeURIComponent(String(input));
@@ -186,4 +188,97 @@ test("a database failure is an error, never an answer the NAS could delete on", 
     assert.equal(res.body.reports, undefined);
   }
   assert.equal((await call(world({ fail: "/object/sign/" }).d, "script-pending")).status, 502);
+});
+
+// A tiny stateful table for the purge flow, so a retry and a repeat see what the first call wrote.
+function purgeWorld(row: Record<string, unknown>, mailOk = true) {
+  const state: Record<string, unknown> = {
+    request_id: 7, state: "scan_redo", handoff_at: HANDOFF, nas_received_at: HANDOFF, closed_at: NOW.toISOString(),
+    delete_by: null, purge_requested_at: NOW.toISOString(), purged_at: null, email_outcome: "held",
+    author_id: "u1", reject_reasons: ["personal_details"], enhancement_requests: { title: "Zorb" }, ...row,
+  };
+  const sent: { to: string; subject: string; text: string }[] = [];
+  const messages: unknown[] = [];
+  const fail = { once: "" };
+  const fetchFn = (async (input: string, init: RequestInit = {}) => {
+    const url = decodeURIComponent(String(input));
+    const method = init.method ?? "GET";
+    if (fail.once && method === "PATCH" && String(init.body).includes(fail.once)) {
+      fail.once = "";
+      return new Response("no", { status: 500 });
+    }
+    let out: unknown = [];
+    if (url.includes("/auth/v1/admin/users/")) out = { email: "m@example.invalid" };
+    else if (url.includes("/profiles?")) out = [{ display_name: "Ada" }];
+    else if (url.includes("/request_messages")) messages.push(JSON.parse(String(init.body)));
+    else if (url.includes("/script_report_files?")) out = [];
+    else if (url.includes("/script_reports?") && url.includes("purged_at=is.null&limit")) {
+      out = state.purge_requested_at && !state.purged_at ? [{ request_id: 7 }] : [];
+    } else if (url.includes("/script_reports?") && url.includes("handoff_at=not.is.null&nas")) out = [];
+    else if (url.includes("/script_reports?")) {
+      const wanted = (!url.includes("purged_at=is.null") || !state.purged_at) &&
+        (!url.includes("email_outcome=eq.held") || (state.email_outcome === "held" && state.state === "scan_redo" &&
+          (state.reject_reasons as string[]).includes("personal_details")));
+      if (method === "PATCH" && wanted) Object.assign(state, JSON.parse(String(init.body)));
+      out = wanted ? [state] : [];
+    }
+    return new Response(JSON.stringify(out), { status: 200 });
+  }) as unknown as typeof fetch;
+  const d: InletDeps = {
+    token: "t".repeat(64), supabaseUrl: "https://proj.supabase.co", serviceKey: "svc", fetchFn, now: () => NOW,
+    scriptPublicKey: b64(fromHex(PUBLIC)),
+    mail: async (to, subject, text) => {
+      sent.push({ to, subject, text });
+      return mailOk;
+    },
+  };
+  return { d, state, sent, messages, fail };
+}
+
+const PURGED = { request_id: 7, result: "purged" };
+
+test("purge: listed and answered until confirmed, then one email, however often it is repeated", async () => {
+  const w = purgeWorld({});
+  assert.deepEqual((await call(w.d, "script-pending")).body.purge, [7]);
+  assert.equal((await call(w.d, "script-status", { request_ids: [7] })).body.reports[0].status, "purge");
+  assert.equal((await call(w.d, "script-confirm", { request_id: 7, result: "received" })).body.status, "purge");
+  assert.equal(w.sent.length, 0, "no email before the pages are gone");
+
+  for (let i = 0; i < 3; i++) assert.equal((await call(w.d, "script-confirm", PURGED)).body.status, "purged");
+  assert.equal(w.sent.length, 1);
+  assert.equal(w.messages.length, 1);
+  assert.equal(w.state.email_outcome, "sent");
+  assert.equal(w.state.purged_at, NOW.toISOString());
+  assert.equal(w.sent[0].subject, "Your script report, number 7: please send it again");
+  assert.match(w.sent[0].text, /Hello Ada[\s\S]*shows someone's personal details, so we have deleted[\s\S]*up to 7 days more/);
+  assert.doesNotMatch(w.sent[0].text, /We will delete/);
+  assert.deepEqual((await call(w.d, "script-pending")).body.purge, []);
+});
+
+test("purge: a website failure part way is finished by the NAS retry", async () => {
+  for (const step of ["purged_at", "email_outcome"]) {
+    const w = purgeWorld({});
+    w.fail.once = step;
+    assert.equal((await call(w.d, "script-confirm", PURGED)).status, 502);
+    assert.equal(w.sent.length, 0);
+    assert.equal((await call(w.d, "script-confirm", PURGED)).status, 200);
+    assert.equal(w.sent.length, 1, step);
+  }
+});
+
+test("purge: a failed email is left visible and never resent by a repeat", async () => {
+  const w = purgeWorld({}, false);
+  await call(w.d, "script-confirm", PURGED);
+  await call(w.d, "script-confirm", PURGED);
+  assert.equal(w.sent.length, 1);
+  assert.equal(w.state.email_outcome, "failed");
+});
+
+test("purge: refused unless asked for; no email for other reasons", async () => {
+  const unasked = purgeWorld({ purge_requested_at: null });
+  assert.equal((await call(unasked.d, "script-confirm", PURGED)).status, 409);
+  assert.equal(unasked.state.purged_at, null);
+  const other = purgeWorld({ reject_reasons: ["other"] });
+  assert.equal((await call(other.d, "script-confirm", PURGED)).status, 200);
+  assert.equal(other.sent.length, 0);
 });

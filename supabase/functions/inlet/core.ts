@@ -53,6 +53,8 @@ export interface InletDeps {
   now?: () => Date;
   /** Public half of the NAS container's key for the script routes; unset = those routes are closed. */
   scriptPublicKey?: string | undefined;
+  /** Member email from the script routes (purge notice). */
+  mail?: (to: string, subject: string, text: string) => Promise<boolean>;
 }
 
 let unauthorizedCount = 0;

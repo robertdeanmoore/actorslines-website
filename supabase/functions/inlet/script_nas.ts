@@ -2,6 +2,9 @@
 // collecting container only (script_routes.ts). No author id, name or email is ever selected, so none can
 // leave. Logs carry request numbers and fixed words only.
 //
+// "Purge" (Holly ruling 6): when purge_requested_at is set the NAS deletes its copy at once and says "purged".
+// Only then is the member told the pages are deleted (wording file 2.2a), and only once.
+//
 // Repeat-safe by design (there is no replay cache): pending and status only read; confirm "received" sets the
 // same state again and removes files already gone; confirm "refused" applies only to the exact hand-off the
 // NAS was given (its handoff_at), so a repeat cannot undo a later approval.
@@ -10,10 +13,13 @@ export interface NasDeps {
   supabaseUrl: string;
   serviceKey: string;
   fetchFn: typeof fetch;
+  /** Member email; unset or false = recorded as failed, for Robert to resend. */
+  mail?: (to: string, subject: string, text: string) => Promise<boolean>;
 }
 
 export const MAX_SCRIPT_PENDING = 3;
 export const MAX_STATUS_IDS = 200;
+export const MAX_PURGE = 50;
 export const SCRIPT_URL_TTL_SECONDS = 300;
 export const REFUSAL_CODES = ["hash", "type", "size", "image", "schema", "dimensions", "files"];
 const BUCKET = "script-reports";
@@ -74,7 +80,7 @@ async function pending(d: NasDeps): Promise<NasReply> {
   const found = await rows<PendingRow>(
     d,
     `script_reports?select=${PENDING_SELECT}&handoff_at=not.is.null&nas_received_at=is.null` +
-      `&state=in.(received,looking)&order=handoff_at.asc&limit=${MAX_SCRIPT_PENDING}`,
+      `&state=in.(received,looking)&purge_requested_at=is.null&order=handoff_at.asc&limit=${MAX_SCRIPT_PENDING}`,
   );
   const items: Record<string, unknown>[] = [];
   for (const r of found) {
@@ -118,19 +124,23 @@ async function pending(d: NasDeps): Promise<NasReply> {
       })),
     });
   }
-  console.log(`[inlet] script-pending items=${items.length}`);
-  return reply({ items });
+  // Listed until the NAS answers, whether or not it still holds anything, so a lost answer is asked again.
+  const purge = await rows<{ request_id: number }>(
+    d, `script_reports?select=request_id&purge_requested_at=not.is.null&purged_at=is.null&limit=${MAX_PURGE}`);
+  console.log(`[inlet] script-pending items=${items.length} purge=${purge.length}`);
+  return reply({ items, purge: purge.map((r) => r.request_id) });
 }
 
 type StateRow = {
   request_id: number; state: string; handoff_at: string | null; nas_received_at: string | null;
-  closed_at: string | null; delete_by: string | null;
+  closed_at: string | null; delete_by: string | null; purge_requested_at: string | null;
 };
-const STATE_SELECT = "request_id,state,handoff_at,nas_received_at,closed_at,delete_by";
+const STATE_SELECT = "request_id,state,handoff_at,nas_received_at,closed_at,delete_by,purge_requested_at";
 
-/** What the NAS should do with its copy: only "withdrawn", "deleted" and "expired" delete it. */
-export function nasStatus(state: string): "live" | "withdrawn" | "expired" {
+/** What the NAS should do with its copy: anything but "live" (and "unknown") deletes it. */
+export function nasStatus(state: string, purgeRequested: string | null = null): "live" | "withdrawn" | "expired" | "purge" {
   if (state === "withdrawn") return "withdrawn";
+  if (purgeRequested) return "purge";
   return state === "closed_no_fix" ? "expired" : "live";
 }
 
@@ -147,7 +157,7 @@ async function removeFiles(d: NasDeps, requestId: number): Promise<void> {
 
 async function confirm(d: NasDeps, body: Record<string, unknown>, now: Date): Promise<NasReply> {
   const { request_id: id, result, code, handoff_at: handoff } = body;
-  if (!isId(id) || (result !== "received" && result !== "refused")) return badRequest();
+  if (!isId(id) || (result !== "received" && result !== "refused" && result !== "purged")) return badRequest();
   if (result === "refused" &&
     (!REFUSAL_CODES.includes(code as string) || typeof handoff !== "string" || Number.isNaN(Date.parse(handoff)))) {
     return badRequest();
@@ -155,12 +165,15 @@ async function confirm(d: NasDeps, body: Record<string, unknown>, now: Date): Pr
   const read = async () =>
     (await rows<StateRow>(d, `script_reports?request_id=eq.${id}&select=${STATE_SELECT}`))[0];
   const report = await read();
+  if (result === "purged" && report) return purged(d, report, now);
   if (!report) {
     const deleted = await rows<{ request_id: number }>(
       d, `script_report_deletions?request_id=eq.${id}&select=request_id`);
     return deleted.length ? reply({ ok: true, status: "deleted" }) : reply({ error: "not found" }, 404);
   }
-  if (nasStatus(report.state) !== "live") return reply({ ok: true, status: nasStatus(report.state) });
+  if (nasStatus(report.state, report.purge_requested_at) !== "live") {
+    return reply({ ok: true, status: nasStatus(report.state, report.purge_requested_at) });
+  }
 
   if (result === "refused") {
     if (report.nas_received_at) return reply({ error: "conflict" }, 409);
@@ -184,13 +197,73 @@ async function confirm(d: NasDeps, body: Record<string, unknown>, now: Date): Pr
       // Changed under us (withdrawn, or a second confirm got there first): look again, delete nothing blindly.
       const again = await read();
       if (!again) return reply({ ok: true, status: "deleted" });
-      if (nasStatus(again.state) !== "live") return reply({ ok: true, status: nasStatus(again.state) });
+      const now2 = nasStatus(again.state, again.purge_requested_at);
+      if (now2 !== "live") return reply({ ok: true, status: now2 });
       if (!again.nas_received_at) return reply({ error: "conflict" }, 409);
     }
   }
   await removeFiles(d, id);
   console.log(`[inlet] script-confirm received request_id=${id}`);
   return reply({ ok: true, status: "live" });
+}
+
+type PurgedRow = {
+  author_id: string; state: string; reject_reasons: string[] | null; nas_received_at: string | null;
+  enhancement_requests: { title: string } | null;
+};
+
+/** Wording file 2.2a. No title in the subject. */
+export function personalDetailsEmail(
+  name: string, id: number, title: string, onOurServer: boolean,
+): { subject: string; text: string } {
+  const snapshots = onOurServer ? "System snapshots may hold a copy for up to 7 days more.\n\n" : "";
+  return {
+    subject: `Your script report, number ${id}: please send it again`,
+    text: `Hello ${name},\n\nThank you for your report about "${title}". We looked at the pages, but we cannot work from ` +
+      "them as they are.\n\nAt least one page shows someone's personal details, so we have deleted the pages and will " +
+      "not work from them. Please send the report again without that page, or with those details covered before you " +
+      "scan it.\n\nThe app does not keep a copy after you send a report. Import the script again first, then tap " +
+      `Report this import.\n\n${snapshots}Your report is here: ${SITE_URL}/requests/${id}\n\nRobert\nActors Lines`,
+  };
+}
+
+async function purged(d: NasDeps, report: StateRow, now: Date): Promise<NasReply> {
+  const id = report.request_id;
+  if (!report.purge_requested_at) return reply({ error: "conflict" }, 409);
+  await removeFiles(d, id);
+  await rows(d, `script_reports?request_id=eq.${id}&purge_requested_at=not.is.null&purged_at=is.null`,
+    { method: "PATCH", body: JSON.stringify({ purged_at: now.toISOString() }) });
+  // Claim the held email before sending, as "failed": a repeat cannot send twice, and a crash between here
+  // and the send leaves it where Robert sees it and can resend.
+  const claimed = await rows<PurgedRow>(
+    d,
+    `script_reports?request_id=eq.${id}&email_outcome=eq.held&state=eq.scan_redo` +
+      "&reject_reasons=cs.{personal_details}" +
+      "&select=author_id,state,reject_reasons,nas_received_at,enhancement_requests(title)",
+    { method: "PATCH", body: JSON.stringify({ email_outcome: "failed" }) },
+  );
+  if (claimed.length) await tellMember(d, id, claimed[0]);
+  console.log(`[inlet] script-confirm purged request_id=${id}`);
+  return reply({ ok: true, status: "purged" });
+}
+
+/** Never fails the confirm: the pages are gone either way. */
+async function tellMember(d: NasDeps, id: number, r: PurgedRow): Promise<void> {
+  try {
+    const profile = await rows<{ display_name: string | null }>(d, `profiles?id=eq.${r.author_id}&select=display_name`);
+    const mail = personalDetailsEmail(
+      profile[0]?.display_name || "there", id, r.enhancement_requests?.title ?? "", r.nas_received_at !== null);
+    await rows(d, "request_messages", {
+      method: "POST", body: JSON.stringify({ request_id: id, author_kind: "system", body: mail.text }),
+    });
+    const res = await d.fetchFn(`${d.supabaseUrl}/auth/v1/admin/users/${r.author_id}`, { headers: headers(d) });
+    const email = res.ok ? ((await res.json()) as { email?: string }).email : null;
+    if (email && d.mail && await d.mail(email, mail.subject, mail.text)) {
+      await rows(d, `script_reports?request_id=eq.${id}`, { method: "PATCH", body: JSON.stringify({ email_outcome: "sent" }) });
+    }
+  } catch {
+    console.error(`[inlet] purge notice failed request_id=${id}`);
+  }
 }
 
 async function status(d: NasDeps, body: Record<string, unknown>): Promise<NasReply> {
@@ -205,7 +278,7 @@ async function status(d: NasDeps, body: Record<string, unknown>): Promise<NasRep
   return reply({
     reports: ids.map((id) => {
       const r = byId.get(id);
-      if (r) return { request_id: id, status: nasStatus(r.state), closed_at: r.closed_at, delete_by: r.delete_by };
+      if (r) return { request_id: id, status: nasStatus(r.state, r.purge_requested_at), closed_at: r.closed_at, delete_by: r.delete_by };
       return { request_id: id, status: gone.has(id) ? "deleted" : "unknown" };
     }),
   });
