@@ -138,7 +138,7 @@ export function supabaseScriptStore(admin: any, supabaseUrl: string, serviceKey:
       const pages = await admin.from("script_report_pages").delete().eq("request_id", requestId);
       if (pages.error) return false;
       const rep = await admin.from("script_reports").update({
-        state: "withdrawn", handoff_at: null, pending_outcome: null, closed_at: new Date().toISOString(),
+        state: "withdrawn", handoff_at: null, pending_outcome: null, held_email: null, closed_at: new Date().toISOString(),
       }).eq("request_id", requestId);
       return !rep.error;
     },
