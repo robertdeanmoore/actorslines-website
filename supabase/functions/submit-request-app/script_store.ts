@@ -93,8 +93,8 @@ export function supabaseScriptStore(admin: any, supabaseUrl: string, serviceKey:
       const { error } = await admin.storage.from(BUCKET).remove([path]);
       return !error;
     },
-    async markConfirmed(fileId) {
-      must(await admin.from("script_report_files").update({ status: "confirmed" }).eq("id", fileId));
+    async markConfirmed(fileId, sha256) {
+      must(await admin.from("script_report_files").update({ status: "confirmed", sha256 }).eq("id", fileId));
     },
     async markReceived(requestId) {
       const rows = must(await admin.from("script_reports").update({ state: "received" })

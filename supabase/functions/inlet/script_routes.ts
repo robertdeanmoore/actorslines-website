@@ -1,10 +1,13 @@
 // Script-report routes (WIP #255 P8.2, C4 (f)). They never accept INLET_TOKEN: that token is readable on the
 // NAS by AI agents. The collecting container signs each call with its own Ed25519 key; this function holds only
 // the public half (secret SCRIPT_INLET_PUBLIC_KEY, base64 of the 32 raw bytes). No key set = closed (503).
-// The routes themselves are built in P8.5; a correctly signed call gets 501 until then.
+// What each route does: script_nas.ts.
+// No query parameters are accepted, because the signature does not cover them.
 //
 // Signed text: "<METHOD>\n<route>\n<unix seconds>\n<sha256 hex of body>".
 // Headers: Authorization: Signature <base64>, X-Script-Timestamp: <unix seconds>.
+
+import { type NasDeps, runScriptRoute } from "./script_nas.ts";
 
 export const SCRIPT_ROUTES = ["script-pending", "script-confirm", "script-status"];
 export const MAX_SKEW_SECONDS = 300;
@@ -20,7 +23,9 @@ export async function signedText(method: string, route: string, timestamp: strin
   return new TextEncoder().encode(`${method}\n${route}\n${timestamp}\n${hex}`);
 }
 
-export async function handleScriptRoute(req: Request, route: string, publicKey: string | undefined, now: Date): Promise<Response> {
+export async function handleScriptRoute(
+  req: Request, route: string, publicKey: string | undefined, now: Date, nas: NasDeps,
+): Promise<Response> {
   let key: CryptoKey;
   try {
     const raw = fromBase64((publicKey ?? "").trim());
@@ -33,10 +38,11 @@ export async function handleScriptRoute(req: Request, route: string, publicKey: 
   const header = req.headers.get("Authorization") ?? "";
   const timestamp = req.headers.get("X-Script-Timestamp") ?? "";
   let valid = false;
+  let body = "";
   if (header.startsWith("Signature ") && /^[0-9]{1,12}$/.test(timestamp) &&
     Math.abs(now.getTime() / 1000 - Number(timestamp)) <= MAX_SKEW_SECONDS) {
     try {
-      const body = await req.text();
+      body = await req.text();
       valid = body.length <= 8192 && await crypto.subtle.verify(
         { name: "Ed25519" }, key, fromBase64(header.slice(10)), await signedText(req.method, route, timestamp, body));
     } catch {
@@ -47,5 +53,8 @@ export async function handleScriptRoute(req: Request, route: string, publicKey: 
     console.warn("[inlet] script route refused");
     return new Response(null, { status: 401 });
   }
-  return json({ error: "not built yet" }, 501);
+  if (new URL(req.url).search !== "") return json({ error: "bad request" }, 400);
+  if (req.method !== (route === "script-pending" ? "GET" : "POST")) return json({ error: "method not allowed" }, 405);
+  const out = await runScriptRoute(nas, route, body, now);
+  return json(out.body, out.status);
 }

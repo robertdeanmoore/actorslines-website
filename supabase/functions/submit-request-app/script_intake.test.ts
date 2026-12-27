@@ -86,7 +86,10 @@ function fake(opts: { open?: boolean; waiting?: number } = {}) {
     signedUpload: async (path) => ({ signedUrl: `https://up.invalid/${path}`, token: "t" }),
     download: async (path) => objects.get(path) ?? null,
     removeObject: async (path) => { objects.delete(path); return true; },
-    markConfirmed: async (fid) => { files.find((f) => f.id === fid)!.status = "confirmed"; },
+    markConfirmed: async (fid, sha256) => {
+      assert.match(sha256, /^[0-9a-f]{64}$/);
+      Object.assign(files.find((f) => f.id === fid)!, { status: "confirmed", sha256 });
+    },
     markReceived: async (id) => {
       const r = reports.find((x) => x.request_id === id)!;
       if (r.state !== "uploading") return false;
