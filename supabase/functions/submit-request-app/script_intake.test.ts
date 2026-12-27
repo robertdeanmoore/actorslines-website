@@ -2,7 +2,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
-  confirmScript, submitScript, uploadUrlsScript, withdrawScript,
+  confirmScript, listScript, submitScript, uploadUrlsScript, withdrawScript,
   type Deps, type ScriptStore, type ScriptUser, type StoredFile, type StoredReport,
 } from "./script_intake.ts";
 import { inspectJpeg, validateBundle, validateScriptSubmit, WAITING_CAP_BYTES } from "./script_policy.ts";
@@ -30,7 +30,7 @@ const body = (pageNos = [3], extra: Record<string, unknown> = {}) => ({
       { role: "page", page_no: n, mime: "image/jpeg", size: 1000 },
       { role: "preview", page_no: n, mime: "image/jpeg", size: 100 },
     ]),
-    { role: "bundle", mime: "application/json", size: 500 },
+    { role: "bundle", mime: "application/json", size: 5000 },
   ],
   ...extra,
 });
@@ -54,7 +54,8 @@ const bundle = (extra: Record<string, unknown> = {}) => ({
 });
 
 type FakeReport = StoredReport & { client: string; description: string };
-function fake(opts: { open?: boolean; waiting?: number } = {}) {
+function fake(opts: { open?: boolean; waiting?: number; mine?: number; limit?: boolean } = {}) {
+  const reads: string[] = [];
   const reports: FakeReport[] = [];
   const files: (StoredFile & { request_id: number })[] = [];
   const pages = new Map<number, number[]>();
@@ -65,12 +66,19 @@ function fake(opts: { open?: boolean; waiting?: number } = {}) {
   let nextId = 100;
   let uuid = 0;
   const store: ScriptStore = {
+    listOwn: async (u) => reports.filter((r) => r.author_id === u).map((r) => ({
+      request_id: r.request_id, client_report_id: r.client, title: r.title, received_at: "2027-01-10T12:00:00Z",
+      state: r.state, released_version: null,
+    })),
     intakeOpen: async () => opts.open ?? true,
-    waitingBytes: async () => opts.waiting ?? 0,
+    waitingLoad: async () => ({ totalBytes: opts.waiting ?? 0, userBytes: opts.mine ?? 0 }),
+    objectSizes: async (id) => new Map(files.filter((f) => f.request_id === id && objects.has(f.storage_path))
+      .map((f) => [f.storage_path, objects.get(f.storage_path)!.length])),
     rateLimit: async (b, max) => { const n = (buckets.get(b) ?? 0) + 1; buckets.set(b, n); return n <= max; },
     findByClientId: async (u, c) => reports.find((r) => r.author_id === u && r.client === c) ?? null,
     findReport: async (id) => reports.find((r) => r.request_id === id) ?? null,
     create: async (u, rep, _s, pathFor) => {
+      if (opts.limit) return "limit";
       const id = nextId++;
       reports.push({ request_id: id, author_id: u, state: "uploading", title: rep.title, page_count: rep.pages.length,
         email_received: "none", client: rep.clientReportId, description: rep.description });
@@ -84,7 +92,7 @@ function fake(opts: { open?: boolean; waiting?: number } = {}) {
     files: async (id) => files.filter((f) => f.request_id === id),
     pageNumbers: async (id) => pages.get(id) ?? [],
     signedUpload: async (path) => ({ signedUrl: `https://up.invalid/${path}`, token: "t" }),
-    download: async (path) => objects.get(path) ?? null,
+    download: async (path) => { reads.push(path); return objects.get(path) ?? null; },
     removeObject: async (path) => { objects.delete(path); return true; },
     markConfirmed: async (fid, sha256) => {
       assert.match(sha256, /^[0-9a-f]{64}$/);
@@ -122,7 +130,7 @@ function fake(opts: { open?: boolean; waiting?: number } = {}) {
         : f.role === "page" ? page : jpeg(400, 600));
     }
   };
-  return { deps, reports, files, objects, mails, thread, upload };
+  return { deps, reports, files, objects, mails, thread, reads, upload };
 }
 
 test("limits: pages, sizes, types, versions, consent and chips are checked on the server", () => {
@@ -175,8 +183,24 @@ test("bundle: unknown fields and text from unchosen pages are refused", () => {
 });
 
 test("jpeg header: size and Exif", () => {
-  assert.deepEqual(inspectJpeg(jpeg(800, 1200)), { width: 800, height: 1200, exif: false });
-  assert.equal(inspectJpeg(jpeg(800, 1200, true))?.exif, true);
+  assert.deepEqual(inspectJpeg(jpeg(800, 1200)), { width: 800, height: 1200, metadata: false });
+  assert.equal(inspectJpeg(jpeg(800, 1200, true))?.metadata, true);
+  const plain = [...jpeg(800, 1200)];
+  const head = plain.slice(0, -2);
+  const end = [0xff, 0xd9];
+  const segment = (marker: number, text: string) =>
+    [0xff, marker, 0, text.length + 2, ...[...text].map((c) => c.charCodeAt(0))];
+  const scan = [...segment(0xda, "ab"), 0x12, 0xff, 0x00, 0x34, 0xff, 0xd0, 0x56];
+  const meta = (bytes: number[]) => inspectJpeg(new Uint8Array(bytes))?.metadata;
+  assert.equal(meta([...head, ...scan, ...end]), false);
+  assert.equal(meta([...head, ...segment(0xe2, "ICC_PROFILE\0x"), ...scan, ...end]), false);
+  assert.equal(meta([...head, ...segment(0xe1, "Exif\0\0"), ...end]), true, "Exif after the frame header");
+  assert.equal(meta([...head, ...segment(0xe1, "http://ns.adobe.com/xap/1.0/\0"), ...end]), true, "XMP");
+  assert.equal(meta([...head, ...scan, ...segment(0xe1, "Exif\0\0"), ...end]), true, "after the coded data");
+  assert.equal(meta([...head, ...segment(0xfe, "a comment"), ...end]), true);
+  assert.equal(meta([...head, ...segment(0xed, "Photoshop"), ...end]), true);
+  assert.equal(meta([...plain, 1, 2, 3]), true, "bytes after the end");
+  assert.equal(inspectJpeg(new Uint8Array(head)), null, "no end marker");
   assert.equal(inspectJpeg(new Uint8Array([0x89, 0x50, 0x4e, 0x47])), null);
 });
 
@@ -255,3 +279,42 @@ test("withdraw deletes files and description, is final and emails once", async (
   const resent = await submitScript(f.deps, ALICE, body());
   assert.equal((resent.body.uploads as unknown[]).length, 0);
 });
+
+test("one member cannot fill the website: own byte share and waiting-report limit answer 429", async () => {
+  assert.equal((await submitScript(fake({ mine: 75 * 1024 * 1024 }).deps, ALICE, body())).status, 429);
+  assert.equal((await submitScript(fake({ limit: true }).deps, ALICE, body())).status, 429);
+});
+
+test("confirm reads nothing while a file is missing or bigger than declared, and re-reads are limited", async () => {
+  const f = fake();
+  const id = (await submitScript(f.deps, ALICE, body())).body.request_id as number;
+  f.upload(id);
+  const [first, second] = f.files;
+  f.objects.delete(first.storage_path);
+  assert.deepEqual((await confirmScript(f.deps, ALICE, id)).body.missing, ["page:3"]);
+  f.upload(id);
+  f.objects.set(second.storage_path, new Uint8Array(second.declared_size + 1));
+  assert.deepEqual((await confirmScript(f.deps, ALICE, id)).body.rejected, ["preview:3"]);
+  assert.ok(!f.objects.has(second.storage_path), "oversize file removed");
+  assert.equal(f.reads.length, 0);
+  // Right sizes, wrong picture: each try reads the files, so tries are counted.
+  const statuses: number[] = [];
+  for (let n = 0; n < 7; n++) {
+    f.upload(id, bundle(), jpeg(801, 1200));
+    statuses.push((await confirmScript(f.deps, ALICE, id)).status);
+  }
+  assert.deepEqual(statuses, [200, 200, 200, 200, 200, 200, 429]);
+});
+
+test("list returns the caller's own reports only, with id, date, title and status", async () => {
+  const f = fake();
+  const id = (await submitScript(f.deps, ALICE, body())).body.request_id as number;
+  assert.deepEqual((await listScript(f.deps, BOB)).body.reports, []);
+  const mine = (await listScript(f.deps, ALICE)).body.reports as Record<string, unknown>[];
+  assert.equal(mine.length, 1);
+  assert.equal(mine[0].request_id, id);
+  assert.equal(mine[0].title, "The Made Up Play");
+  assert.equal(mine[0].state, "uploading");
+  assert.ok(mine[0].received_at);
+});
+
