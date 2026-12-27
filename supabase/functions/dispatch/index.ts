@@ -30,6 +30,7 @@ import {
   captchaRequired, isServerCall, kindLabel, TRIAGE_REQUEST_WINDOW,
   triageRequestBucket, validateSubmitRequestBody, storagePathFor,
 } from "./policy.ts";
+import { otherRequestsQuery } from "./others.ts";
 import { FAILURE_PREFIX, runTriage, type TriageDeps } from "./triage.ts";
 
 const ALLOWED_ACTIONS = ["submit-request", "triage-report", "triage-app", "expunge-attachment"];
@@ -88,8 +89,7 @@ function triageDeps(admin: ReturnType<typeof createClient>): TriageDeps {
       .select("id, kind, title, goal, where_in_app, how_it_works, usage_frequency, extra_notes")
       .eq("id", id).maybeSingle()) as never,
     loadOthers: async (id) => {
-      const { data, error } = await admin.from("enhancement_requests").select("id, title, goal")
-        .neq("id", id).order("created_at", { ascending: false }).limit(200);
+      const { data, error } = await otherRequestsQuery(admin, id);
       return error ? null : (data as { id: number; title: string; goal: string }[]);
     },
     countSuccessfulReports: async (id) => {
@@ -202,6 +202,7 @@ Deno.serve(async (req) => {
           await svc.from("rate_limit_events").delete().eq("bucket", triageRequestBucket(request_id!))
             .then(({ error }) => { if (error) console.error("[dispatch] guard release failed", error); });
         }
+        if (appResult.code === "script_no_ai") return fail(409, "AI sorting is off for script reports.");
         if (appResult.code === "already_reported") return fail(409, "This request already has an AI report.");
         if (appResult.code === "too_many_failures") return fail(429, "The AI report keeps failing for this request.");
         return fail(502, `AI report failed (${appResult.code})`);
@@ -401,6 +402,7 @@ Deno.serve(async (req) => {
         await admin.from("rate_limit_events").delete().eq("bucket", triageRequestBucket(request_id!))
           .then(({ error }) => { if (error) console.error("[dispatch] guard release failed", error); });
       }
+      if (result.code === "script_no_ai") return fail(409, "AI sorting is off for script reports.");
       if (result.code === "already_reported") return fail(409, "This request already has an AI report.");
       if (result.code === "too_many_failures") return fail(429, "The AI report keeps failing for this request. Please contact the team.");
       return fail(502, `AI report failed (${result.code})`);
