@@ -85,6 +85,8 @@ create table if not exists public.script_reports (
     'uploading', 'received', 'looking', 'scan_redo', 'fixed', 'cannot_support', 'withdrawn', 'closed_no_fix')),
   pending_outcome text check (pending_outcome is null or pending_outcome in ('scan_redo', 'fixed', 'cannot_support')),
   fixed_in_version text check (fixed_in_version is null or char_length(fixed_in_version) <= 40),
+  -- What the member may read: the version, only once the outcome is 'fixed' (set by trigger).
+  released_version text,
   reject_reasons text[] not null default '{}' check (reject_reasons <@ array[
     'dark', 'off_glass', 'blur', 'skew', 'personal_details', 'handwritten',
     'two_speakers', 'screenplay', 'alphabet', 'not_a_script', 'other']),
@@ -149,6 +151,7 @@ insert into public.script_report_settings (id) values (true) on conflict (id) do
 create or replace function public.script_report_delete_by()
 returns trigger language plpgsql set search_path = '' as $$
 begin
+  new.released_version := case when new.state = 'fixed' then new.fixed_in_version end;
   new.delete_by := least(new.received_at + interval '180 days',
                          coalesce(new.closed_at + interval '90 days', new.received_at + interval '180 days'));
   return new;
@@ -187,13 +190,47 @@ drop trigger if exists enhancement_requests_record_script_deletion on public.enh
 create trigger enhancement_requests_record_script_deletion after delete on public.enhancement_requests
   for each row execute function public.record_script_report_deletion();
 
--- Bytes of website copies still waiting (the 500 MB cap). A function, so a row limit cannot shorten the sum.
-create or replace function public.script_waiting_bytes()
-returns bigint language sql stable security definer set search_path = '' as $$
-  select coalesce(sum(declared_size), 0)::bigint from public.script_report_files;
+-- One member may not fill the website: at most 3 reports whose files may still be here, 2 of them unfinished.
+-- A trigger under a per-member lock, so parallel submits cannot slip past a count made earlier.
+create or replace function public.guard_script_report_cap()
+returns trigger language plpgsql security definer set search_path = '' as $$
+declare unfinished integer; waiting integer;
+begin
+  perform pg_advisory_xact_lock(hashtext('script_report:' || new.author_id::text));
+  select count(*) filter (where state = 'uploading'), count(*) into unfinished, waiting
+    from public.script_reports
+   where author_id = new.author_id and state in ('uploading', 'received')
+     and client_report_id <> new.client_report_id;
+  if unfinished >= 2 or waiting >= 3 then
+    raise exception 'script_report: too many reports waiting' using errcode = 'SR001';
+  end if;
+  return new;
+end;
 $$;
-revoke execute on function public.script_waiting_bytes() from public, anon, authenticated;
-grant execute on function public.script_waiting_bytes() to service_role;
+revoke execute on function public.guard_script_report_cap() from public, anon, authenticated;
+drop trigger if exists script_reports_cap on public.script_reports;
+create trigger script_reports_cap before insert on public.script_reports
+  for each row execute function public.guard_script_report_cap();
+
+-- Bytes waiting on the website, in total and for one member. Real stored sizes are counted, not only what
+-- the phone declared, and objects with no row (a late upload after a delete) are counted too.
+create or replace function public.script_load(p_author uuid)
+returns table (total_bytes bigint, user_bytes bigint)
+language sql stable security definer set search_path = '' as $$
+  with items as (
+    select coalesce(f.request_id,
+             case when o.name ~ '^script/[0-9]{1,18}/' then split_part(o.name, '/', 2)::bigint end) as rid,
+           greatest(coalesce(f.declared_size, 0)::bigint, coalesce((o.metadata ->> 'size')::bigint, 0)) as bytes
+      from public.script_report_files f
+      full outer join (select name, metadata from storage.objects where bucket_id = 'script-reports') o
+        on o.name = f.storage_path
+  )
+  select coalesce(sum(i.bytes), 0)::bigint,
+         coalesce(sum(i.bytes) filter (where r.author_id = p_author), 0)::bigint
+    from items i left join public.script_reports r on r.request_id = i.rid;
+$$;
+revoke execute on function public.script_load(uuid) from public, anon, authenticated;
+grant execute on function public.script_load(uuid) to service_role;
 
 -- 4. Access: clients read only; every write is the service role in an edge function. -------------
 do $$
@@ -206,8 +243,13 @@ begin
     execute format('grant select, insert, update, delete on public.%I to service_role', t);
   end loop;
 end $$;
-grant select on public.script_reports, public.script_report_pages, public.script_report_files,
-  public.script_report_settings to authenticated;
+grant select on public.script_report_pages, public.script_report_files, public.script_report_settings to authenticated;
+-- Column grant: an outcome Robert has not sent yet (pending_outcome, fixed_in_version) is not readable by a
+-- client. Clients must name their columns; `select *` is refused. Admin screens read held values via a function.
+grant select (request_id, author_id, client_report_id, contract_version, edition, consent_version, consent_use,
+  consent_share, consent_at, state, released_version, reject_reasons, email_received, email_outcome, page_count,
+  flag_count, worst_page, received_at, handoff_at, nas_received_at, closed_at, delete_by)
+  on public.script_reports to authenticated;
 
 drop policy if exists script_reports_read on public.script_reports;
 create policy script_reports_read on public.script_reports for select to authenticated
@@ -237,6 +279,11 @@ declare t text;
 begin
   if not exists (select 1 from storage.buckets where id = 'script-reports' and public = false) then
     raise exception '0056 post-condition: bucket script-reports missing or public';
+  end if;
+  if has_column_privilege('authenticated', 'public.script_reports', 'pending_outcome', 'select')
+     or has_column_privilege('authenticated', 'public.script_reports', 'fixed_in_version', 'select')
+     or has_table_privilege('authenticated', 'public.script_reports', 'select') then
+    raise exception '0056 post-condition: held outcome readable by clients';
   end if;
   foreach t in array array['public.script_reports', 'public.script_report_pages', 'public.script_report_files',
                            'public.script_file_deletions', 'public.script_report_deletions', 'public.script_report_settings'] loop

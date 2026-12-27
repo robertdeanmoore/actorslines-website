@@ -94,3 +94,42 @@ test("script routes: closed without a key, never open to the inlet token, open o
   assert.equal((await call(now, "script-status")).status, 401, "signature is bound to the route");
   assert.equal(urls.length, 0, "no database read on any refused or unbuilt script call");
 });
+
+// Each filter on its own: the fake returns rows whatever is asked, so every later query still runs.
+async function urlsFor(path: string) {
+  const urls: string[] = [];
+  const fetchFn = (async (input: string) => {
+    const url = decodeURIComponent(String(input));
+    urls.push(url);
+    const out = url.includes("/enhancement_requests?") ? [request(99, "support")]
+      : url.includes("/request_attachments?") ? [{ id: 1, request_id: 99, storage_path: "x", declared_mime: "audio/mp4" }]
+      : url.includes("status=eq.pending")
+        ? [{ submission_id: "s", request_id: 99, kind: "defect", admin_prompt: "p", status: "pending", created_at: "x" }]
+        : [];
+    return new Response(JSON.stringify(out));
+  }) as unknown as typeof fetch;
+  await handleInlet(get(path, bearer), { ...deps().d, fetchFn });
+  return urls;
+}
+const OWN = "&kind=neq.script";
+const EMBED = ["enhancement_requests!inner(kind)", "&enhancement_requests.kind=neq.script"];
+
+test("dispatch list: the list query, the request query and the legacy query each carry their filter", async () => {
+  const urls = await urlsFor("");
+  const list = urls.find((u) => u.includes("/inlet_dispatches?") && u.includes("status=eq.pending"))!;
+  for (const part of EMBED) assert.ok(list.includes(part), `dispatch list: ${part}`);
+  const byId = urls.filter((u) => u.includes("/enhancement_requests?id=in."));
+  assert.ok(byId.length > 0, "dispatch request query ran");
+  for (const u of byId) assert.ok(u.includes(OWN), "dispatch request query");
+  const legacy = urls.find((u) => u.includes("status=eq.ready_for_dev"))!;
+  assert.ok(legacy.includes(OWN), "legacy query");
+});
+
+test("audio route: the attachment query and the request query each carry their filter", async () => {
+  const urls = await urlsFor("/audio-pending");
+  const list = urls.find((u) => u.includes("/request_attachments?"))!;
+  for (const part of EMBED) assert.ok(list.includes(part), `audio attachments: ${part}`);
+  const byId = urls.find((u) => u.includes("/enhancement_requests?id=in."))!;
+  assert.ok(byId && byId.includes(OWN), "audio request query");
+});
+

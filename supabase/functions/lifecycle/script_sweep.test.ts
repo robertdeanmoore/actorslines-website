@@ -9,7 +9,7 @@ const row = (days: number, state = "received", has_files = true, id = 1): SweepR
 
 test("website files go before day 180 whatever the state", () => {
   assert.equal(sweepAction(row(177), NOW), null);
-  for (const state of ["uploading", "received", "looking"]) {
+  for (const state of ["received", "looking"]) {
     assert.equal(sweepAction(row(178, state), NOW)?.close, true, state);
   }
   for (const state of ["fixed", "scan_redo", "cannot_support", "withdrawn", "closed_no_fix"]) {
@@ -19,17 +19,20 @@ test("website files go before day 180 whatever the state", () => {
   assert.equal(sweepAction(row(200, "withdrawn", false), NOW), null);
 });
 
-test("an upload never completed is cleared after 7 days, without an email", () => {
-  assert.equal(sweepAction(row(6, "uploading"), NOW), null);
+test("an unfinished upload loses its files after a day and is closed after 7 days, without an email", () => {
+  assert.equal(sweepAction(row(0.5, "uploading"), NOW), null);
+  assert.deepEqual(sweepAction(row(6, "uploading"), NOW), { requestId: 1, close: false, notify: false, uploadsOnly: true });
+  assert.equal(sweepAction(row(178, "uploading"), NOW)?.close, true);
   assert.deepEqual(sweepAction(row(7, "uploading"), NOW), { requestId: 1, close: true, notify: false });
 });
 
 function fake(rows: SweepRow[], opts: { removeFails?: boolean; deleteFails?: boolean } = {}) {
   const calls: string[] = [];
-  let queue = ["script/1/a.jpg"];
+  let queue = [{ path: "script/1/a.jpg", queuedAt: ago(1) }];
   const store: SweepStore = {
     candidates: async () => rows,
     deleteFiles: async (id) => { calls.push(`delete ${id}`); return !opts.deleteFails; },
+    removeUploads: async (id) => { calls.push(`uploads ${id}`); return true; },
     closeNoFix: async (id) => { calls.push(`close ${id}`); return true; },
     notifyClosed: async (id) => { calls.push(`email ${id}`); return true; },
     queuedPaths: async () => queue,

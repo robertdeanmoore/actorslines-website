@@ -7,15 +7,17 @@ NAS review route are later slices. Not open to members until `script_report_sett
 ## Rules
 
 - SCR-1: App only. `submit-request-app` actions `submit` (`kind: "script"`), `confirm`, `upload-urls`,
-  `withdraw`. The web form and the web `submit-request` action refuse the type.
+  `withdraw`, `list` (the member's own reports). The web form and the web `submit-request` action refuse the type.
 - SCR-2: Both consent ticks (`consent_use`, `consent_share`), a known `consent_version` and a time are
   required by the server and stored.
 - SCR-3: 1-10 pages; one JPEG (5 MB) and one preview (200 KB) per page, one `bundle.json` (2 MB); 25 MB a
-  report; 3 reports a day; one report per `client_report_id`; 500 MB of website copies in total.
+  report; 3 reports a day; one report per `client_report_id`; 500 MB of website copies in total. One member:
+  at most 2 unfinished and 3 waiting reports, and 75 MB. Sizes counted are those stored, not those declared.
 - SCR-4: Every field is on an allow-list; unknown fields are refused. Character names only in the cast. The
   layout profile is switches and numbers; header text and misread names only if on a chosen page.
-- SCR-5: `confirm` checks each picture is a JPEG without Exif, at most 30 million pixels, and the size the
-  bundle says the text reader saw.
+- SCR-5: `confirm` reads nothing while a file is missing or bigger than declared, and reads a report's files
+  at most 6 times an hour. Each picture is a whole JPEG with no Exif, XMP, comment or other extra data (an ICC
+  colour profile is allowed), at most 30 million pixels, and the size the bundle says the text reader saw.
 - SCR-6: No AI triage for any part of a script report, by any caller. Script reports are also left out of the
   duplicate check of other requests.
 - SCR-7: Never dispatched, never "ready for developer", never published, never an ordinary attachment. The
@@ -27,7 +29,12 @@ NAS review route are later slices. Not open to members until `script_report_sett
 - SCR-10: Withdraw is the author's only, final: page files, page rows and description go; hand-off is
   cancelled.
 - SCR-11: Website copies are deleted by the daily job at day 178 from receipt whatever the state; unfinished
-  uploads after 7 days. A deletion record (number and date) outlives the account and is purged after 12 months.
+  uploads lose their stored files after 1 day and are closed after 7. Files of a deleted account go at the
+  next run. A deletion record (number and date) outlives the account and is purged after 12 months.
+- SCR-12: A member cannot read an outcome before it is sent. Clients name their columns on `script_reports`
+  (`select *` is refused); `released_version` is filled only when the state is `fixed`.
+- SCR-13: `list` returns the caller's own reports only: number, `client_report_id`, title, date, state and
+  released version.
 
 ## Operate
 

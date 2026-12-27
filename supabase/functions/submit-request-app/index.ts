@@ -16,7 +16,7 @@
 // After the insert, `submit` asks dispatch to triage the report (`triage-app`, service-role key, id only).
 // Nothing from an attachment is sent to AI triage (decision D8). An expired or withdrawn licence does
 // not stop a report (decision D3): only a signed-in, existing account is required.
-// `kind: "script"` (WIP #255 P8) and `withdraw` are handled in script_intake.ts; no AI triage for that kind.
+// `kind: "script"` (WIP #255 P8), `withdraw` and `list` (the caller's own script reports) are handled in script_intake.ts; no AI triage for that kind.
 // Secrets: BREVO_API_KEY, MAIL_FROM, REQUEST_NOTIFY_EMAIL (as in dispatch). Self-contained: imports
 // nothing from outside this directory.
 
@@ -27,12 +27,12 @@ import {
   storagePathFor, submitBuckets, toRequestRow, uploadUrlsBucket, upsertForAction, validateSubmit,
   type AttachmentKind, type DuplicateCandidate, type RequestKind, type StoredAttachment,
 } from "./policy.ts";
-import { confirmScript, submitScript, uploadUrlsScript, withdrawScript, type Deps, type ScriptUser } from "./script_intake.ts";
+import { confirmScript, listScript, submitScript, uploadUrlsScript, withdrawScript, type Deps, type ScriptUser } from "./script_intake.ts";
 import { supabaseScriptStore } from "./script_store.ts";
 
 const BUCKET = "request-attachments";
 const SITE_URL = "https://actorslines.app";
-const ALLOWED_ACTIONS = ["submit", "confirm", "upload-urls", "withdraw"];
+const ALLOWED_ACTIONS = ["submit", "confirm", "upload-urls", "withdraw", "list"];
 const ALLOWED_ORIGINS = new Set(["https://actorslines.app", "https://www.actorslines.app"]);
 
 function corsHeadersFor(req: Request): Record<string, string> {
@@ -219,6 +219,10 @@ Deno.serve(async (req) => {
       const { data } = await admin.from("profiles").select("display_name").eq("id", userId).maybeSingle();
       return { id: userId, email: user!.email, name: (data as { display_name?: string } | null)?.display_name };
     };
+    if (action === "list") {
+      const r = await listScript(scriptDeps(), await scriptUser());
+      return json(r.status, r.body);
+    }
     if (action === "submit" && body.kind === "script") {
       const r = await submitScript(scriptDeps(), await scriptUser(), body);
       return json(r.status, r.body);

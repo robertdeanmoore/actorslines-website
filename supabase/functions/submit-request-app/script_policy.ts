@@ -10,6 +10,8 @@ export const PREVIEW_MAX_BYTES = 200 * 1024;
 export const BUNDLE_MAX_BYTES = 2 * 1024 * 1024;
 export const REPORT_MAX_BYTES = 25 * 1024 * 1024;
 export const WAITING_CAP_BYTES = 500 * 1024 * 1024;
+/** One member's share of the website, so one member cannot close intake for everyone. */
+export const USER_CAP_BYTES = 3 * REPORT_MAX_BYTES;
 export const SCRIPT_PER_DAY = 3;
 export const MAX_PIXELS = 30_000_000;
 export const PROBLEMS = [
@@ -157,26 +159,42 @@ export function scriptStoragePath(requestId: number, uuid: string, role: FileRol
   return `script/${requestId}/${uuid}.${role === "bundle" ? "json" : "jpg"}`;
 }
 
-/** Size from the frame header, and whether an Exif block is present. null = not a JPEG we can read. */
-export function inspectJpeg(b: Uint8Array): { width: number; height: number; exif: boolean } | null {
+/**
+ * Size, and whether the file carries anything but a picture. Every segment is walked, including those after
+ * the frame header and between scans. A picture written fresh on the phone holds only APP0 (JFIF) and perhaps
+ * an ICC colour profile, so Exif, XMP (APP1), comments, any other APP segment and bytes after the end are all
+ * "metadata". null = not a whole JPEG with one frame.
+ */
+export function inspectJpeg(b: Uint8Array): { width: number; height: number; metadata: boolean } | null {
   if (b.length < 4 || b[0] !== 0xff || b[1] !== 0xd8 || b[2] !== 0xff) return null;
   let i = 2;
-  let exif = false;
-  while (i + 4 <= b.length) {
+  let metadata = false;
+  let size: { width: number; height: number } | null = null;
+  while (i + 2 <= b.length) {
     if (b[i] !== 0xff) return null;
     const marker = b[i + 1];
     if (marker === 0xff) { i++; continue; }
+    if (marker === 0xd9) return size ? { ...size, metadata: metadata || i + 2 < b.length } : null;
+    if (marker === 0x01 || (marker >= 0xd0 && marker <= 0xd7)) { i += 2; continue; }
+    if (i + 4 > b.length) return null;
     const len = (b[i + 2] << 8) | b[i + 3];
-    if (len < 2) return null;
-    if (marker === 0xe1 && String.fromCharCode(...b.subarray(i + 4, i + 8)) === "Exif") exif = true;
+    if (len < 2 || i + 2 + len > b.length) return null;
+    if (marker === 0xfe || (marker >= 0xe1 && marker <= 0xef && !isIccProfile(b, marker, i))) metadata = true;
     if (marker >= 0xc0 && marker <= 0xcf && marker !== 0xc4 && marker !== 0xc8 && marker !== 0xcc) {
-      if (i + 9 > b.length) return null;
-      return { height: (b[i + 5] << 8) | b[i + 6], width: (b[i + 7] << 8) | b[i + 8], exif };
+      if (size || len < 7) return null;
+      size = { height: (b[i + 5] << 8) | b[i + 6], width: (b[i + 7] << 8) | b[i + 8] };
     }
-    if (marker === 0xda) return null;
     i += 2 + len;
+    if (marker === 0xda) {
+      // Skip the coded data: the next real marker is FF followed by neither 00 nor a restart marker.
+      while (i + 1 < b.length && !(b[i] === 0xff && b[i + 1] !== 0x00 && !(b[i + 1] >= 0xd0 && b[i + 1] <= 0xd7))) i++;
+    }
   }
   return null;
+}
+
+function isIccProfile(b: Uint8Array, marker: number, at: number): boolean {
+  return marker === 0xe2 && String.fromCharCode(...b.subarray(at + 4, at + 15)) === "ICC_PROFILE";
 }
 
 // --- bundle.json -----------------------------------------------------------
