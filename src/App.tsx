@@ -19,7 +19,7 @@ import RequestDetailPage from "./pages/requests/RequestDetailPage";
 import BoardPage from "./pages/board/BoardPage";
 import BoardPostPage from "./pages/board/BoardPostPage";
 import AdminQueuePage from "./pages/admin/AdminQueuePage";
-import AdminRequestPage from "./pages/admin/AdminRequestPage";
+import AdminRequestRoute from "./pages/admin/AdminRequestRoute";
 import AdminInvitesPage from "./pages/admin/AdminInvitesPage";
 import AdminLicencesPage from "./pages/admin/AdminLicencesPage";
 import AdminUserLicencesPage from "./pages/admin/AdminUserLicencesPage";
@@ -83,7 +83,7 @@ export default function App() {
 
           <Route element={<RequireAdmin />}>
             <Route path="/admin" element={<AdminQueuePage />} />
-            <Route path="/admin/requests/:id" element={<AdminRequestPage />} />
+            <Route path="/admin/requests/:id" element={<AdminRequestRoute />} />
             <Route path="/admin/invites" element={<AdminInvitesPage />} />
             <Route path="/admin/licences" element={<AdminLicencesPage />} />
             <Route path="/admin/licences/:userId" element={<AdminUserLicencesPage />} />

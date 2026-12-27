@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { supabase } from "../../lib/supabase";
 import type { EnhancementRequest, RequestKind, RequestStatus } from "../../lib/types";
 import { KIND_LABELS, STATUS_LABELS } from "../../lib/types";
@@ -16,13 +16,15 @@ import {
 import { Container } from "../../components/ui/Layout";
 import { Badge, StatusBadge as UiStatusBadge } from "../../components/ui/Badge";
 import { LoadingState, EmptyState } from "../../components/ui/States";
+import ScriptQueue, { type ScriptQueueRow } from "../../components/script/ScriptQueue";
+import { memberStatus, queueTab, reportProblems, type PageChecks, type ScriptReportRow } from "../../lib/scriptReview";
 
 const FILTERS: (RequestStatus | "all")[] = [
   "all", "submitted", "reported", "published", "ready_for_dev", "planned", "implemented",
   "closed", "rejected",
 ];
 
-const KIND_FILTERS: (RequestKind | "all")[] = ["all", "support", "enhancement"];
+const KIND_FILTERS: (RequestKind | "all")[] = ["all", "support", "enhancement", "script"];
 
 const COLUMNS: { key: QueueSortKey; label: string; width?: string }[] = [
   { key: "id", label: "#", width: "4.5rem" },
@@ -55,7 +57,7 @@ function indicator(sortKey: QueueSortKey, sortDir: SortDirection, key: QueueSort
 
 function KindBadge({ kind }: { kind?: RequestKind | null }) {
   return (
-    <Badge tone={kind === "support" ? "warn" : "info"}>{KIND_LABELS[kind ?? "enhancement"]}</Badge>
+    <Badge tone={kind === "support" ? "warn" : kind === "script" ? "lilac" : "info"}>{KIND_LABELS[kind ?? "enhancement"]}</Badge>
   );
 }
 
@@ -64,7 +66,12 @@ export default function AdminQueuePage() {
   const [requests, setRequests] = useState<EnhancementRequest[]>([]);
   const [profiles, setProfiles] = useState<Map<string, RequesterProfile>>(new Map());
   const [filter, setFilter] = useState<RequestStatus | "all">("all");
-  const [kindFilter, setKindFilter] = useState<RequestKind | "all">("all");
+  // The type filter lives in the address, so Back and "← Queue" return to the same list.
+  const [params, setParams] = useSearchParams();
+  const kindFilter: RequestKind | "all" = KIND_FILTERS.find((k) => k === params.get("kind")) ?? "all";
+  const setKindFilter = (k: RequestKind | "all") => setParams(k === "all" ? {} : { kind: k }, { replace: true });
+  const [scripts, setScripts] = useState<ScriptQueueRow[]>([]);
+  const [scriptsLoading, setScriptsLoading] = useState(true);
   const [search, setSearch] = useState("");
   const [sortKey, setSortKey] = useState<QueueSortKey>("created_at");
   const [sortDir, setSortDir] = useState<SortDirection>("desc");
@@ -99,6 +106,35 @@ export default function AdminQueuePage() {
     };
   }, [filter, kindFilter]);
 
+  useEffect(() => {
+    let cancelled = false;
+    Promise.all([
+      supabase.from("script_reports").select("*, enhancement_requests(title)").order("request_id"),
+      supabase.from("script_report_pages").select("request_id, page_checks"),
+    ]).then(([reports, pages]) => {
+      if (cancelled) return;
+      const byReport = new Map<number, { page_checks: PageChecks }[]>();
+      for (const p of (pages.data ?? []) as { request_id: number; page_checks: PageChecks }[]) {
+        byReport.set(p.request_id, [...(byReport.get(p.request_id) ?? []), p]);
+      }
+      setScripts(((reports.data ?? []) as (ScriptReportRow & { enhancement_requests?: { title: string } })[]).map((r) => ({
+        ...r, title: r.enhancement_requests?.title ?? "", problems: reportProblems(byReport.get(r.request_id) ?? []),
+      })));
+      setScriptsLoading(false);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  const toLookAt = scripts.filter((r) => queueTab(r) === "look").length;
+  const statusBadge = (r: EnhancementRequest) => {
+    const s = r.kind === "script" ? scripts.find((x) => x.request_id === r.id) : null;
+    if (!s) return <UiStatusBadge status={r.status} />;
+    const status = memberStatus(s.state, s.fixed_in_version);
+    return <Badge tone={status.tone}>{status.label}</Badge>;
+  };
+
   const visible = sortQueueRequests(
     filterQueueRequests(requests, profiles, search),
     profiles,
@@ -124,7 +160,7 @@ export default function AdminQueuePage() {
             {KIND_FILTERS.map((k) => (
               <button key={k} type="button" className={`al-queue-seg${kindFilter === k ? " al-queue-seg--active" : ""}`}
                 aria-pressed={kindFilter === k} onClick={() => setKindFilter(k)}>
-                {k === "all" ? "All" : KIND_LABELS[k]}
+                {k === "all" ? "All" : KIND_LABELS[k]}{k === "script" && toLookAt > 0 ? ` (${toLookAt})` : ""}
               </button>
             ))}
           </div>
@@ -132,10 +168,11 @@ export default function AdminQueuePage() {
             <input type="search" className="al-control al-queue-search" aria-label="Search requests"
               placeholder="Search #ID, title, requester…" value={search}
               onChange={(e) => setSearch(e.target.value)} />
-            <span className="text-sm tabular-nums text-fg-muted">{countLabel}</span>
+            {kindFilter !== "script" && <span className="text-sm tabular-nums text-fg-muted">{countLabel}</span>}
           </div>
         </div>
 
+        {kindFilter === "script" ? <ScriptQueue rows={scripts} search={search} loading={scriptsLoading} /> : <>
         <div className="mt-3 flex flex-wrap items-center gap-1.5" role="group" aria-label="Filter by status">
           {FILTERS.map((f) => (
             <button key={f} type="button" className={`al-queue-chip${filter === f ? " al-queue-chip--active" : ""}`}
@@ -185,7 +222,7 @@ export default function AdminQueuePage() {
                         </div>
                       </td>
                       <td className="al-queue-from">{requesterDisplay(profiles.get(r.author_id))}</td>
-                      <td><UiStatusBadge status={r.status} /></td>
+                      <td>{statusBadge(r)}</td>
                       <td className="tabular-nums">{formatShortDate(r.created_at)}</td>
                     </tr>
                   ))}
@@ -215,7 +252,7 @@ export default function AdminQueuePage() {
                       </span>
                       <span className="al-queue-mobile-line2">
                         <KindBadge kind={r.kind} />
-                        <UiStatusBadge status={r.status} />
+                        {statusBadge(r)}
                         <span className="al-queue-mobile-from">{requesterDisplay(profiles.get(r.author_id))}</span>
                         <span className="al-queue-mobile-date">{formatShortDate(r.created_at)}</span>
                       </span>
@@ -226,6 +263,7 @@ export default function AdminQueuePage() {
             </div>
           </>
         )}
+        </>}
       </section>
     </Container>
   );

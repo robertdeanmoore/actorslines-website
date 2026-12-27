@@ -10,14 +10,20 @@ import Card from "../../components/ui/Card";
 import { StatusBadge as UiStatusBadge } from "../../components/ui/Badge";
 import LinkButton from "../../components/ui/LinkButton";
 import { LoadingState, EmptyState } from "../../components/ui/States";
+import { Badge } from "../../components/ui/Badge";
+import { memberStatus, type ScriptReportRow } from "../../lib/scriptReview";
 
 export default function MyRequestsPage() {
   const { session } = useAuth();
   const night = isNightTheme();
   const [requests, setRequests] = useState<EnhancementRequest[]>([]);
   const [loading, setLoading] = useState(true);
+  const [scripts, setScripts] = useState<Map<number, ScriptReportRow>>(new Map());
 
   useEffect(() => {
+    supabase.from("script_reports").select("*").eq("author_id", session!.user.id).then(({ data }) => {
+      setScripts(new Map(((data as ScriptReportRow[] | null) ?? []).map((s) => [s.request_id, s])));
+    });
     supabase
       .from("enhancement_requests")
       .select("*")
@@ -28,6 +34,13 @@ export default function MyRequestsPage() {
         setLoading(false);
       });
   }, [session]);
+
+  const scriptBadge = (id: number) => {
+    const s = scripts.get(id);
+    if (!s) return null;
+    const status = memberStatus(s.state, s.fixed_in_version);
+    return <Badge tone={status.tone}>{status.label}</Badge>;
+  };
 
   return night ? (
     <Container size="detail" className="al-members">
@@ -46,7 +59,7 @@ export default function MyRequestsPage() {
           {requests.map((r) => (
             <Card key={r.id} as="li" to={`/requests/${r.id}`} title={r.title}>
               <div className="mt-2 flex items-center gap-3">
-                <UiStatusBadge status={r.status} />
+                {r.kind === "script" ? scriptBadge(r.id) : <UiStatusBadge status={r.status} />}
                 <span className="text-sm">
                   Submitted {new Date(r.created_at).toLocaleDateString()}
                 </span>
@@ -77,7 +90,7 @@ export default function MyRequestsPage() {
             className="block bg-white rounded-xl shadow-sm p-4 hover:shadow-md transition-shadow">
             <div className="flex items-center gap-3">
               <span className="flex-1 font-medium text-gray-900">{r.title}</span>
-              <StatusBadge status={r.status} />
+              {r.kind === "script" ? scriptBadge(r.id) : <StatusBadge status={r.status} />}
             </div>
             <p className="mt-1 text-xs text-gray-400">
               Submitted {new Date(r.created_at).toLocaleDateString()}

@@ -1,7 +1,7 @@
 # Script problem reports
 
 A member sends chosen script pages from the Android app when import goes wrong. A third request type,
-`script`. This file covers what the website does (WIP #255 P8.2); the admin view, the app screen and the
+`script`. This file covers what the website does (WIP #255 P8.2 intake, P8.3 review); the app screen and the
 NAS review route are later slices. Not open to members until `script_report_settings.intake_open` is true.
 
 ## Rules
@@ -29,8 +29,23 @@ NAS review route are later slices. Not open to members until `script_report_sett
 - SCR-11: Website copies are deleted by the daily job at day 178 from receipt whatever the state; unfinished
   uploads after 7 days. A deletion record (number and date) outlives the account and is purged after 12 months.
 
+## Review (admin) and member view
+
+- SCR-12: A script report has its own admin screen; no support or enhancement control appears on it. The queue
+  has a "Script problem" filter: To look at, Waiting for NAS, On NAS, Closed.
+- SCR-13: Every admin action goes through `script-admin`, which checks admin role and second factor on each
+  call. Page links are made there and last 5 minutes.
+- SCR-14: Reject (before hand-off only): reasons, editable message, state "scan needs redoing" or "cannot
+  support", page files deleted, thread message and email. "Contains personal details" locks its wording. A
+  failed deletion or email is shown and can be retried.
+- SCR-15: Send to labeller sets `handoff_at` once; a second press changes nothing. The state stays
+  "received" until the NAS confirms (which sets "looking" and `nas_received_at`).
+- SCR-16: Outcomes need the pages to be on the server. "Fixed in version" is held, with nothing sent, until
+  Robert presses "Version is live, send".
+- SCR-17: The member sees status, description, conversation and "Withdraw this report".
+
 ## Operate
 
 - Migration: `0056_wip255_script_reports.sql`. Local test: `supabase/tests/run_local.sh`.
-- Functions changed: `inlet`, `dispatch`, `submit-request-app`, `lifecycle`.
+- Functions changed: `inlet`, `dispatch`, `submit-request-app`, `lifecycle`; new: `script-admin`.
 - Open intake: `update public.script_report_settings set intake_open = true;` (close again the same way).

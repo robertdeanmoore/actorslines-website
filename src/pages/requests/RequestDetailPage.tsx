@@ -12,6 +12,7 @@ import Button from "../../components/ui/Button";
 import LinkButton from "../../components/ui/LinkButton";
 import { Field, Input } from "../../components/ui/Field";
 import { LoadingState, EmptyState } from "../../components/ui/States";
+import ScriptRequestView from "./ScriptRequestView";
 
 export default function RequestDetailPage() {
   const { id } = useParams();
@@ -74,6 +75,9 @@ export default function RequestDetailPage() {
       </div>
     );
   }
+
+  // Script problem reports have their own status, wording and Withdraw.
+  if (request.kind === "script") return <ScriptRequestView key={request.id} request={request} onChange={load} />;
 
   const qa: [string, string][] = [
     ["What you're trying to achieve", request.goal],
