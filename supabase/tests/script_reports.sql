@@ -109,6 +109,57 @@ set request.jwt.claims = '{"sub":"00000000-0000-4000-8000-000000000003","aal":"a
 select pg_temp.check_is(count(*) = 1, 'admin with second factor reads files') from public.script_report_files;
 reset role;
 
+-- a script report's request, thread and notes need the second factor even while 0055 is unapplied
+insert into public.request_messages (request_id, author_kind, author_id, body)
+  select id, 'system', null, 'thread ' || kind from public.enhancement_requests;
+insert into public.dev_notes (request_id, body) select id, 'note ' || kind from public.enhancement_requests;
+create function pg_temp.sees(p_requests int, p_messages int, p_notes int, p_who text) returns void language plpgsql as $$
+declare a int; b int; c int;
+begin
+  select count(*) into a from public.enhancement_requests where kind = 'script';
+  select count(*) into b from public.request_messages where body = 'thread script';
+  select count(*) into c from public.dev_notes where body = 'note script';
+  if (a, b, c) <> (p_requests, p_messages, p_notes) then
+    raise exception '% sees % request, % messages, % notes', p_who, a, b, c;
+  end if;
+end $$;
+grant execute on function pg_temp.sees(int, int, int, text) to authenticated;
+-- rows changed by a write made as the current role
+create function pg_temp.changed(p_sql text) returns int language plpgsql as $$
+declare n int;
+begin
+  execute p_sql; get diagnostics n = row_count; return n;
+end $$;
+grant execute on function pg_temp.changed(text) to authenticated;
+
+select set_config('wip255.script_id', id::text, false) from r;
+set role authenticated;
+set request.jwt.claims = '{"sub":"00000000-0000-4000-8000-000000000003","aal":"aal1"}';
+select pg_temp.sees(0, 0, 0, 'password-only admin');
+select pg_temp.check_is(pg_temp.changed('update public.enhancement_requests set goal = ''changed by aal1'' where kind = ''script''') = 0, 'aal1 update');
+select pg_temp.check_is(pg_temp.changed('delete from public.enhancement_requests where kind = ''script''') = 0, 'aal1 delete');
+select pg_temp.refused(format('insert into public.request_messages (request_id, author_kind, author_id, body)
+  values (%s, ''admin'', ''00000000-0000-4000-8000-000000000003'', ''reply'')', current_setting('wip255.script_id')));
+select pg_temp.check_is(count(*) = 1, 'aal1 support request unchanged') from public.enhancement_requests where kind = 'support';
+select pg_temp.check_is(count(*) = 1, 'aal1 support thread unchanged') from public.request_messages where body = 'thread support';
+select pg_temp.check_is(count(*) = 1, 'aal1 support note unchanged') from public.dev_notes where body = 'note support';
+select pg_temp.check_is(pg_temp.changed('insert into public.request_messages (request_id, author_kind, author_id, body)
+  select id, ''admin'', ''00000000-0000-4000-8000-000000000003'', ''support reply'' from public.enhancement_requests where kind = ''support''') = 1, 'aal1 support reply unchanged');
+
+set request.jwt.claims = '{"sub":"00000000-0000-4000-8000-000000000003","aal":"aal2"}';
+select pg_temp.sees(1, 1, 1, 'aal2 admin');
+select pg_temp.check_is(pg_temp.changed('update public.enhancement_requests set goal = goal where kind = ''script''') = 1, 'aal2 update');
+select pg_temp.check_is(pg_temp.changed('insert into public.request_messages (request_id, author_kind, author_id, body)
+  select id, ''admin'', ''00000000-0000-4000-8000-000000000003'', ''admin reply'' from public.enhancement_requests where kind = ''script''') = 1, 'aal2 reply');
+
+set request.jwt.claims = '{"sub":"00000000-0000-4000-8000-000000000001"}';
+select pg_temp.sees(1, 1, 0, 'author');
+select pg_temp.check_is(pg_temp.changed('insert into public.request_messages (request_id, author_kind, author_id, body)
+  select id, ''user'', ''00000000-0000-4000-8000-000000000001'', ''my reply'' from public.enhancement_requests where kind = ''script''') = 1, 'author reply');
+set request.jwt.claims = '{"sub":"00000000-0000-4000-8000-000000000002"}';
+select pg_temp.sees(0, 0, 0, 'other member');
+reset role;
+
 -- at most 2 unfinished and 3 waiting reports per member
 create function pg_temp.add_report(p_n int) returns void language plpgsql as $$
 declare rid bigint;

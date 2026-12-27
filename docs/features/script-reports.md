@@ -31,6 +31,8 @@ NAS review route are later slices. Not open to members until `script_report_sett
 - SCR-11: Website copies are deleted by the daily job at day 178 from receipt whatever the state; unfinished
   uploads lose their stored files after 1 day and are closed after 7. Files of a deleted account go at the
   next run. A deletion record (number and date) outlives the account and is purged after 12 months.
+- SCR-14: A script report's request, thread and notes are readable and writable only by its author or an admin
+  who has given the authenticator code, whether or not the site-wide admin rule (0055) is applied.
 - SCR-12: A member cannot read an outcome before it is sent. Clients name their columns on `script_reports`
   (`select *` is refused); `released_version` is filled only when the state is `fixed`.
 - SCR-13: `list` returns the caller's own reports only: number, `client_report_id`, title, date, state and

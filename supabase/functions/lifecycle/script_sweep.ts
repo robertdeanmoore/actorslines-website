@@ -42,6 +42,8 @@ export interface SweepStore {
   /** Every report that has files, or is not yet finished. */
   candidates(): Promise<SweepRow[]>;
   deleteFiles(requestId: number): Promise<boolean>;
+  /** The report's state now, or null if it has gone. */
+  currentState(requestId: number): Promise<string | null>;
   /** Removes the stored objects of an unfinished report and keeps its rows. */
   removeUploads(requestId: number): Promise<boolean>;
   /** state -> closed_no_fix, hand-off cancelled, request closed. */
@@ -70,7 +72,9 @@ export async function runScriptSweep(store: SweepStore, nowMs: number): Promise<
     const action = sweepAction(row, nowMs);
     if (!action) continue;
     if (action.uploadsOnly) {
-      await step(() => store.removeUploads(action.requestId));
+      // The list was read at the start of the run: a phone may have finished its upload since.
+      await step(async () =>
+        (await store.currentState(action.requestId)) !== "uploading" || await store.removeUploads(action.requestId));
       continue;
     }
     // Files first: if this fails the report stays open and is tried again tomorrow.
