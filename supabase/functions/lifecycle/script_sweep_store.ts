@@ -4,6 +4,8 @@ import { closedNoFixEmail, type SweepRow, type SweepStore } from "./script_sweep
 
 const BUCKET = "script-reports";
 const PAGE = 1000;
+// Longer than a signed upload link lives (two hours), so a late upload is removed too.
+const QUEUE_SETTLE_MS = 3 * 3_600_000;
 
 // deno-lint-ignore no-explicit-any
 export function supabaseSweepStore(admin: any, sendEmail: (to: string, subject: string, text: string) => Promise<boolean>): SweepStore {
@@ -29,7 +31,10 @@ export function supabaseSweepStore(admin: any, sendEmail: (to: string, subject: 
     },
     async deleteFiles(requestId) {
       // The delete trigger queues each path; the queue drain below removes the objects in the same run.
-      return !(await admin.from("script_report_files").delete().eq("request_id", requestId)).error;
+      const { data, error } = await admin.from("script_report_files").delete().eq("request_id", requestId).select("storage_path");
+      if (error) return false;
+      const paths = (data as { storage_path: string }[]).map((r) => r.storage_path);
+      return paths.length === 0 || !(await admin.storage.from(BUCKET).remove(paths)).error;
     },
     async closeNoFix(requestId) {
       const rep = await admin.from("script_reports").update({
@@ -53,7 +58,8 @@ export function supabaseSweepStore(admin: any, sendEmail: (to: string, subject: 
       return sent;
     },
     async queuedPaths(limit) {
-      const rows = must(await admin.from("script_file_deletions").select("storage_path").order("queued_at").limit(limit)) as
+      const rows = must(await admin.from("script_file_deletions").select("storage_path")
+        .lt("queued_at", new Date(Date.now() - QUEUE_SETTLE_MS).toISOString()).order("queued_at").limit(limit)) as
         { storage_path: string }[];
       return rows.map((r) => r.storage_path);
     },

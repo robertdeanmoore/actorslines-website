@@ -18,7 +18,6 @@ export function supabaseScriptStore(admin: any, supabaseUrl: string, serviceKey:
   };
   const reportQuery = () => admin.from("script_reports")
     .select("request_id, author_id, state, page_count, email_received, enhancement_requests(title)");
-  const queueAck = (paths: string[]) => admin.from("script_file_deletions").delete().in("storage_path", paths);
 
   return {
     async intakeOpen() {
@@ -127,11 +126,9 @@ export function supabaseScriptStore(admin: any, supabaseUrl: string, serviceKey:
       const rows = must(await admin.from("script_report_files").delete().eq("request_id", requestId)
         .select("storage_path")) as { storage_path: string }[];
       if (rows.length === 0) return true;
-      const paths = rows.map((r) => r.storage_path);
-      const { error } = await admin.storage.from(BUCKET).remove(paths);
-      if (error) return false;
-      await queueAck(paths);
-      return true;
+      // Removed now; the queue entry stays so the daily job removes again. A signed upload link lives for two
+      // hours and could otherwise put a file back after it was deleted.
+      return !(await admin.storage.from(BUCKET).remove(rows.map((r) => r.storage_path))).error;
     },
   };
 }

@@ -233,7 +233,7 @@ Deno.serve(async (req) => {
       // request; a voice-note-only report must also declare the same files (findDuplicate).
       // Checked before the rate limit so a double tap does not use up a slot.
       const { data: candidates } = await admin.from("enhancement_requests").select("id, created_at, voice_note_only")
-        .eq("author_id", userId).eq("source", "app").eq("title", report.subject).eq("goal", report.description)
+        .eq("author_id", userId).eq("source", "app").neq("kind", "script").eq("title", report.subject).eq("goal", report.description)
         .gte("created_at", duplicateSinceIso(Date.now())).order("created_at", { ascending: false })
         .limit(duplicateCandidateLimit(report.voiceNoteOnly));
       const candidateList = (candidates ?? []) as DuplicateCandidate[];

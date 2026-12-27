@@ -3,7 +3,7 @@
 //     lands before the 180-day promise.
 //   - An upload never completed is cleared after 7 days.
 //   - A report already finished (withdrawn, closed, turned down) that still has files is cleared.
-//   - Queued storage paths are removed; deletion records older than 12 months are dropped.
+//   - Queued storage paths (queued more than 3 hours ago) are removed again; deletion records older than 12 months are dropped.
 // Counts only in logs.
 
 export const WEBSITE_DELETE_DAYS = 178;
