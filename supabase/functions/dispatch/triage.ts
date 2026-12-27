@@ -39,7 +39,8 @@ export type Verdict = (typeof VERDICTS)[number] | "UNAVAILABLE";
 export interface TriageRequest {
   id: number;
   /** Request type (migration 0037); absent on rows read before it, treated as enhancement. */
-  kind?: "enhancement" | "support";
+  /** "script" is never sent to a model (WIP #255 P8). */
+  kind?: "enhancement" | "support" | "script";
   title: string;
   goal: string;
   where_in_app: string;
@@ -276,15 +277,26 @@ export async function runTriage(
     return { ok: false, code, marked };
   };
 
+  // Script problem reports (WIP #255 P8): no AI on any route, admin included. Before everything else, so no
+  // model call and no failure marker. Old rows without a kind read as enhancement, as before.
+  let req: TriageRequest | null;
+  try {
+    req = await deps.loadRequest(requestId);
+  } catch {
+    // If the kind cannot be read, do not send anything.
+    return await fail("internal_error");
+  }
+  if (req?.kind === "script") return { ok: false, code: "script_no_ai", marked: false };
+
   try {
     if (!opts.isAdmin) {
       if (await deps.countSuccessfulReports(requestId) > 0) return { ok: false, code: "already_reported", marked: false };
       if (await deps.countFailureReports(requestId) >= MAX_FAILURE_ROWS) return { ok: false, code: "too_many_failures", marked: false };
     }
     if (!deps.apiKey) return await fail("not_configured");
-    const req = await deps.loadRequest(requestId);
     if (!req) return { ok: false, code: "not_found", marked: false };
     let others: OtherRequest[] | null = null;
+    // loadOthers must leave script reports out: their titles and text may not reach a model (others.ts).
     try { others = (await deps.loadOthers(requestId))?.slice(0, OTHERS_LIMIT) ?? null; } catch { others = null; }
 
     const call = await callOpenRouter(deps, buildBody(req, others));

@@ -13,6 +13,8 @@ import { deleteInactiveUser } from "./delete_user.ts";
 import { drainAttachmentDeletions, runBetaPurge, runUsagePurge } from "./purge.ts";
 import { runTrialMaintenance } from "./trial_maintenance.ts";
 import { runInactivity } from "./inactivity.ts";
+import { runScriptSweep } from "./script_sweep.ts";
+import { supabaseSweepStore } from "./script_sweep_store.ts";
 import { secretMatches } from "./secret_compare.ts";
 import { licenceDisplayName } from "./licence_text.ts";
 import { shouldSuppressExpiryWarning, type WarnLicenceLike } from "./licence_warn.ts";
@@ -77,6 +79,7 @@ Deno.serve(async (req) => {
     notifyPurged: 0, notifyPurgeErrors: 0,
     trialMaintenance: null as unknown,
     usagePurged: { telemetry_events: 0, recognition_reports: 0, request_messages: 0, trusted_devices: 0, invites: 0 }, usagePurgeErrors: 0,
+    scriptSweep: null as unknown,
     betaPurged: { rejected_applications: 0, pending_applications: 0, withdrawn_applications: 0, approved_no_account_applications: 0, attachments: 0 }, attachmentFilesRemoved: 0, betaPurgeErrors: 0,
   };
 
@@ -227,6 +230,10 @@ Deno.serve(async (req) => {
     console.error(`[lifecycle] attachment file removal failed code=${drained.errorCode}`);
     summary.betaPurgeErrors++;
   }
+
+  // Script problem reports (WIP #255 P8): 178-day website timer, unfinished uploads, queued page files and
+  // 12-month deletion records. After the inactivity step, so an account removed above is cleared today.
+  summary.scriptSweep = await runScriptSweep(supabaseSweepStore(admin, sendEmail), now);
 
   // Trial-check upkeep (WIP #262, DEF555): retry fail-closed trial checks, count-only alert to the
   // existing notify address, 90-day purge of trial_check_failed, 24-month purge of trial_used.

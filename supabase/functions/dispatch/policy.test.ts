@@ -133,3 +133,12 @@ test("validateSubmitRequestBody: voice_note_only requires audio attachment and t
   });
   assert.equal(normalMissingGoal.ok, false);
 });
+
+test("the web form cannot create a script report (WIP #255 P8: app only)", () => {
+  const r = validateSubmitRequestBody({
+    kind: "script", title: "A title", goal: "Some words about it that are long enough.",
+    where_in_app: "somewhere", how_it_works: "something long enough here", attachments: [],
+  });
+  assert.equal(r.ok, false);
+  assert.match((r as { error: string }).error, /kind/i);
+});
