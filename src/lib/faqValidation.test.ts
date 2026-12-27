@@ -118,6 +118,6 @@ test("validateFaqCategories: passes the shipped defaults", () => {
   if (result.valid) {
     assert.equal(result.data.length, 4);
     const total = result.data.reduce((sum, c) => sum + c.items.length, 0);
-    assert.equal(total, 21);
+    assert.equal(total, 23);
   }
 });
