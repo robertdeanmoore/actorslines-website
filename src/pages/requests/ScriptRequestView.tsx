@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { supabase } from "../../lib/supabase";
 import { useAuth } from "../../auth/AuthContext";
 import { invokeScript } from "../../lib/scriptReviewApi";
-import { memberStatus, type ScriptReportRow } from "../../lib/scriptReview";
+import { MEMBER_COLUMNS, memberStatus, type ScriptReportRow } from "../../lib/scriptReview";
 import type { EnhancementRequest, RequestMessage } from "../../lib/types";
 import { Container } from "../../components/ui/Layout";
 import Card from "../../components/ui/Card";
@@ -27,7 +27,7 @@ export default function ScriptRequestView({ request, onChange }: { request: Enha
 
   const load = useCallback(async () => {
     const [r, m] = await Promise.all([
-      supabase.from("script_reports").select("*").eq("request_id", request.id).maybeSingle(),
+      supabase.from("script_reports").select(MEMBER_COLUMNS).eq("request_id", request.id).maybeSingle(),
       supabase.from("request_messages").select("*").eq("request_id", request.id).order("created_at"),
     ]);
     setReport(r.data as ScriptReportRow | null);
@@ -47,7 +47,7 @@ export default function ScriptRequestView({ request, onChange }: { request: Enha
     setBusy(false);
   };
 
-  const status = report ? memberStatus(report.state, report.fixed_in_version) : null;
+  const status = report ? memberStatus(report.state, report.released_version) : null;
 
   return (
     <Container size="detail" className="al-members space-y-6">

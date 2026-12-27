@@ -11,7 +11,7 @@ import { StatusBadge as UiStatusBadge } from "../../components/ui/Badge";
 import LinkButton from "../../components/ui/LinkButton";
 import { LoadingState, EmptyState } from "../../components/ui/States";
 import { Badge } from "../../components/ui/Badge";
-import { memberStatus, type ScriptReportRow } from "../../lib/scriptReview";
+import { MEMBER_COLUMNS, memberStatus, type ScriptReportRow } from "../../lib/scriptReview";
 
 export default function MyRequestsPage() {
   const { session } = useAuth();
@@ -21,7 +21,7 @@ export default function MyRequestsPage() {
   const [scripts, setScripts] = useState<Map<number, ScriptReportRow>>(new Map());
 
   useEffect(() => {
-    supabase.from("script_reports").select("*").eq("author_id", session!.user.id).then(({ data }) => {
+    supabase.from("script_reports").select(MEMBER_COLUMNS).eq("author_id", session!.user.id).then(({ data }) => {
       setScripts(new Map(((data as ScriptReportRow[] | null) ?? []).map((s) => [s.request_id, s])));
     });
     supabase
@@ -38,7 +38,7 @@ export default function MyRequestsPage() {
   const scriptBadge = (id: number) => {
     const s = scripts.get(id);
     if (!s) return null;
-    const status = memberStatus(s.state, s.fixed_in_version);
+    const status = memberStatus(s.state, s.released_version);
     return <Badge tone={status.tone}>{status.label}</Badge>;
   };
 

@@ -11,8 +11,14 @@ export type ScriptReportRow = {
   flag_count: number;
   handoff_at: string | null;
   nas_received_at: string | null;
-  pending_outcome: string | null;
-  fixed_in_version: string | null;
+  /** Set only once the outcome is 'fixed'. */
+  released_version: string | null;
+  reject_reasons: string[];
+  purge_requested_at?: string | null;
+  /** Held values: clients cannot read these columns; admin screens get them from script-admin "held". */
+  pending_outcome?: string | null;
+  fixed_in_version?: string | null;
+  nas_refusal?: string | null;
   email_received: string;
   email_outcome: string;
   received_at: string;
@@ -20,20 +26,39 @@ export type ScriptReportRow = {
   edition: string | null;
 };
 
+/** Clients must name their columns: `select *` is refused (migration 0056). */
+export const MEMBER_COLUMNS = "request_id, state, released_version, edition";
+export const ADMIN_COLUMNS = `${MEMBER_COLUMNS}, reject_reasons, page_count, flag_count, received_at, handoff_at, ` +
+  "nas_received_at, email_received, email_outcome, delete_by, purge_requested_at";
+export type HeldRow = {
+  request_id: number; pending_outcome: string | null; fixed_in_version: string | null; nas_refusal: string | null;
+};
+
+/** Why the NAS sent a report back (wording file 9.1). */
+export const NAS_REFUSAL_LINES: Record<string, string> = {
+  hash: "A file is not the same as the one the website checked.",
+  type: "A page is not the kind of picture we accept.",
+  size: "A file is too large, or did not arrive whole.",
+  image: "A picture is damaged and will not open.",
+  schema: "The phone's reading results are not in the form we expect.",
+  dimensions: "A picture's size does not match the phone's reading results.",
+  files: "A file is missing, or there is one too many.",
+};
+
 export type Tone = "neutral" | "info" | "ok" | "warn" | "danger" | "lilac";
 
-/** Status and the line under it (wording file section 1.8). "uploading" has no signed-off line yet. */
+/** Status and the line under it (wording file section 1.8). */
 export function memberStatus(state: ScriptState, version: string | null): { label: string; line: string; tone: Tone } {
   const v = version ?? "";
   switch (state) {
     case "uploading":
-      return { label: "Not finished sending", line: "The app has not finished sending this report.", tone: "warn" };
+      return { label: "Not finished sending", line: "The app has not finished sending this report. Open the app while you are online to finish.", tone: "warn" };
     case "received":
       return { label: "Received", line: "We have your report. It is waiting for a first look.", tone: "neutral" };
     case "looking":
       return { label: "Being looked at", line: "Your pages are on our own server, waiting for a closer look or being worked on.", tone: "info" };
     case "scan_redo":
-      return { label: "Scan needs redoing", line: "The scan is stopping the script from being read. See the message below for what to try.", tone: "warn" };
+      return { label: "Scan needs redoing", line: "We need you to send this again. See the message below for what to do.", tone: "warn" };
     case "fixed":
       return { label: `Fixed in version ${v}`, line: `Update the app to version ${v} or later, then import the script again.`, tone: "ok" };
     case "cannot_support":
@@ -51,8 +76,8 @@ export const isOpen = (state: ScriptState): boolean => OPEN_STATES.includes(stat
 export type QueueTab = "look" | "waiting" | "nas" | "closed";
 export const QUEUE_TABS: { key: QueueTab; label: string }[] = [
   { key: "look", label: "To look at" },
-  { key: "waiting", label: "Waiting for NAS" },
-  { key: "nas", label: "On NAS" },
+  { key: "waiting", label: "Waiting for our server" },
+  { key: "nas", label: "On our server" },
   { key: "closed", label: "Closed" },
 ];
 
@@ -78,7 +103,7 @@ export const PROBLEM_LABELS: Record<string, string> = {
   directions_as_speech: "Directions read as speech",
   words_wrong: "Words missing or wrong",
   wrong_order: "Wrong order",
-  other: "Other",
+  other: "Something else",
 };
 
 export type PageChecks = Record<string, unknown>;

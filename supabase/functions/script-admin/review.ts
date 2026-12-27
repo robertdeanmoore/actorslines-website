@@ -3,27 +3,45 @@
 // withdrawal at the same moment cannot act twice. Logs carry request numbers and fixed words only.
 
 import {
-  defaultMessage, deleteByAfterClose, isReasonCode, MAX_MESSAGE, normaliseReasons, OUTCOME_MARKER, outcomeEmail,
-  outcomeFor, outcomeSubject, VERSION_RE, type OutcomeState, type ReasonCode,
+  aloneReason, defaultMessage, deleteByAfterClose, emailKind, type EmailKind, isReasonCode, MAX_MESSAGE, normaliseReasons, OUTCOME_MARKER,
+  outcomeEmail, outcomeFor, outcomeSubject, VERSION_RE, type OutcomeState, type ReasonCode,
 } from "./review_rules.ts";
 
 export const LINK_SECONDS = 300;
-export const ACTIONS = ["links", "reject", "approve", "outcome", "send-fixed", "resend", "delete-files"];
+export const ACTIONS = ["links", "reject", "approve", "outcome", "send-fixed", "resend", "delete-files", "held"];
 const OPEN = ["received", "looking"];
 
 export type ReviewReport = {
   request_id: number; author_id: string; state: string; title: string; received_at: string;
   handoff_at: string | null; nas_received_at: string | null; pending_outcome: string | null;
   fixed_in_version: string | null; email_outcome: string; reject_reasons: string[];
+  /** Set here when pages already on the NAS must go. The NAS route (P8.5) then deletes, sets purged_at (only
+   *  its signed confirm ever does) and sends email 2.2a itself. */
+  purge_requested_at: string | null; purged_at: string | null;
+  /** An email that says the pages are deleted, waiting until they are. Not readable by clients. */
+  held_email: string | null;
+};
+/** What the admin screens cannot read directly: an unsent outcome, and why the NAS turned a report back. */
+export type Held = {
+  request_id: number; pending_outcome: string | null; fixed_in_version: string | null; nas_refusal: string | null;
 };
 export type ReviewFile = { page_no: number | null; role: string; storage_path: string };
 /** Conditions that must still hold when the change is written. */
-export type Guard = { states: string[]; handoff?: "none" | "set"; nas?: "set"; pending?: "fixed" };
+export type Guard = {
+  states: string[]; handoff?: "none" | "set"; nas?: "set"; pending?: "fixed";
+  /** "none": no server deletion asked for. */
+  purge?: "none";
+  /** Only while the email is still held: claims it, so it is sent once. */
+  email?: "held";
+};
 export type Patch = Partial<Pick<ReviewReport,
-  "state" | "handoff_at" | "pending_outcome" | "fixed_in_version" | "email_outcome" | "reject_reasons">> & { closed_at?: string };
+  "state" | "handoff_at" | "pending_outcome" | "fixed_in_version" | "email_outcome" | "reject_reasons" | "purge_requested_at" | "held_email">>
+  & { closed_at?: string };
 
 export interface ReviewStore {
   find(requestId: number): Promise<ReviewReport | null>;
+  /** Reports with an unsent outcome or a NAS refusal. Clients cannot read these columns. */
+  held(): Promise<Held[]>;
   /** true only when this call made the change. */
   change(requestId: number, guard: Guard, patch: Patch): Promise<boolean>;
   closeRequest(requestId: number): Promise<boolean>;
@@ -46,6 +64,10 @@ const err = (status: number, message: string): Reply => ({ status, body: { error
 const ok = (body: Record<string, unknown>): Reply => ({ status: 200, body: { ok: true, ...body } });
 const CHANGED = "This report has changed. Reload the page.";
 
+/** Does this outcome's email tell the member the pages are already deleted? */
+const saysDeleted = (kind: EmailKind, onOurServer: boolean) =>
+  !onOurServer || kind === "personal_details" || kind === "files_damaged";
+
 async function deliver(deps: Deps, report: ReviewReport, subject: string, text: string): Promise<"sent" | "failed"> {
   let sent = false;
   try {
@@ -61,29 +83,59 @@ async function deliver(deps: Deps, report: ReviewReport, subject: string, text: 
 
 /** Final outcome, already written to the report: close the request, delete website files, tell the member. */
 async function finish(
-  deps: Deps, report: ReviewReport, state: OutcomeState, detail: { message?: string; version?: string },
+  deps: Deps, report: ReviewReport, state: OutcomeState,
+  detail: { message?: string; version?: string; reasons?: readonly string[] },
 ): Promise<Reply> {
   const id = report.request_id;
   const closed = await deps.store.closeRequest(id).catch(() => false);
   const filesDeleted = await deps.store.deleteFiles(id).catch(() => false);
   const { name } = await deps.store.member(report.author_id).catch(() => ({ name: "there" }));
-  const mail = outcomeEmail(state, {
-    name, id, title: report.title, ...detail, onOurServer: report.nas_received_at !== null,
+  const kind = emailKind(state, detail.reasons ?? []);
+  const mail = outcomeEmail(kind, {
+    name, id, title: report.title, message: detail.message, version: detail.version,
+    onOurServer: report.nas_received_at !== null,
     deleteByMs: deleteByAfterClose(report.received_at, deps.now()),
   });
+  if (!filesDeleted && saysDeleted(kind, report.nas_received_at !== null)) {
+    // Neither emailed nor posted in the thread: "delete-files" sends it once the deletion has worked.
+    const held = await deps.store.change(id, { states: [state] }, { email_outcome: "held", held_email: mail.text })
+      .catch(() => false);
+    console.log(`[script-admin] outcome request_id=${id} state=${state} files_deleted=false email=held saved=${held}`);
+    return ok({ request_id: id, state, files_deleted: false, email: "held", request_closed: closed });
+  }
   const thread = await deps.store.addSystemMessage(id, mail.text).catch(() => false);
   const email = await deliver(deps, { ...report, state }, mail.subject, mail.text);
   console.log(`[script-admin] outcome request_id=${id} state=${state} files_deleted=${filesDeleted} email=${email}`);
   return ok({ request_id: id, state, files_deleted: filesDeleted, email, thread, request_closed: closed });
 }
 
+/** Sends an email that was waiting for the website deletion, which has now worked. Once only. */
+async function sendHeld(deps: Deps, report: ReviewReport): Promise<"sent" | "failed" | null> {
+  const state = report.state;
+  // A held "fixed" report is still open; a purge is sent by the NAS route; a withdrawn one says nothing.
+  if (report.email_outcome !== "held" || report.purge_requested_at || (state !== "scan_redo" && state !== "cannot_support")) {
+    return null;
+  }
+  const kind = emailKind(state, report.reject_reasons);
+  const { name } = await deps.store.member(report.author_id).catch(() => ({ name: "there" }));
+  const text = report.held_email ?? outcomeEmail(kind, {
+    name, id: report.request_id, title: report.title, message: defaultMessage(report.reject_reasons as ReasonCode[]),
+    onOurServer: false, deleteByMs: deleteByAfterClose(report.received_at, deps.now()),
+  }).text;
+  // Claimed as "failed": a second press cannot send again, and a crash leaves it where Resend finds it.
+  if (!(await deps.store.change(report.request_id, { states: [state], email: "held" },
+    { email_outcome: "failed", held_email: null }))) return null;
+  await deps.store.addSystemMessage(report.request_id, text).catch(() => false);
+  return deliver(deps, report, outcomeSubject(kind, report.request_id), text);
+}
+
 /** Reasons and message for a "scan needs redoing" or "cannot support" outcome. */
 function readReasons(body: Record<string, unknown>): { codes: ReasonCode[]; message: string } | string {
   const raw = body.reasons;
-  if (!Array.isArray(raw) || raw.length === 0 || raw.length > 11 || !raw.every(isReasonCode)) return "Pick at least one reason";
+  if (!Array.isArray(raw) || raw.length === 0 || raw.length > 12 || !raw.every(isReasonCode)) return "Pick at least one reason";
   const codes = normaliseReasons(raw as ReasonCode[]);
-  // Personal details always uses its own wording.
-  const message = codes.includes("personal_details") || typeof body.message !== "string"
+  // A reason with its own email always uses its own wording.
+  const message = aloneReason(codes) || typeof body.message !== "string"
     ? defaultMessage(codes) : body.message.trim();
   if (!message) return "Write the message to the member";
   if (message.length > MAX_MESSAGE) return `The message must be at most ${MAX_MESSAGE} characters`;
@@ -97,6 +149,7 @@ export async function runReview(deps: Deps, caller: Caller, body: unknown): Prom
   const b = body as Record<string, unknown>;
   const action = b.action as string;
   if (!ACTIONS.includes(action)) return err(400, "Unknown action");
+  if (action === "held") return ok({ held: await deps.store.held() });
   const id = b.request_id as number;
   if (!Number.isInteger(id) || id <= 0) return err(400, "request_id required");
   const report = await deps.store.find(id);
@@ -134,12 +187,12 @@ export async function runReview(deps: Deps, caller: Caller, body: unknown): Prom
       state, closed_at: nowIso, reject_reasons: read.codes, pending_outcome: null,
     });
     if (!done) return err(409, CHANGED);
-    return finish(deps, report, state, { message: read.message });
+    return finish(deps, report, state, { message: read.message, reasons: read.codes });
   }
 
   if (action === "outcome") {
     if (!report.nas_received_at) return err(409, "The pages are not on your server yet");
-    const guard: Guard = { states: OPEN, nas: "set" };
+    const guard: Guard = { states: OPEN, nas: "set", purge: "none" };
     if (b.outcome === "fixed") {
       const version = typeof b.version === "string" ? b.version.trim() : "";
       if (!VERSION_RE.test(version)) return err(400, "Give the version number, for example 4.13.0");
@@ -151,10 +204,24 @@ export async function runReview(deps: Deps, caller: Caller, body: unknown): Prom
     if (typeof read === "string") return err(400, read);
     const state = outcomeFor(read.codes);
     if (b.outcome !== state) return err(400, "The reasons do not match the outcome");
+    // Damaged files are turned back before the server takes them; after that they were checked and read.
+    if (read.codes.includes("files_damaged")) return err(400, "These files have already arrived on your server");
+    if (read.codes.includes("personal_details")) {
+      // The email says the pages are deleted, so nothing is sent here: the NAS route deletes, then sends it.
+      const asked = await deps.store.change(id, guard, {
+        state, closed_at: nowIso, reject_reasons: read.codes, pending_outcome: null,
+        purge_requested_at: nowIso, email_outcome: "held",
+      });
+      if (!asked) return err(409, CHANGED);
+      await deps.store.closeRequest(id).catch(() => false);
+      await deps.store.deleteFiles(id).catch(() => false);
+      console.log(`[script-admin] purge requested request_id=${id}`);
+      return ok({ request_id: id, state, purge: true });
+    }
     const done = await deps.store.change(id, guard,
       { state, closed_at: nowIso, reject_reasons: read.codes, pending_outcome: null });
     if (!done) return err(409, CHANGED);
-    return finish(deps, report, state, { message: read.message });
+    return finish(deps, report, state, { message: read.message, reasons: read.codes });
   }
 
   if (action === "send-fixed") {
@@ -162,14 +229,16 @@ export async function runReview(deps: Deps, caller: Caller, body: unknown): Prom
     if (report.pending_outcome !== "fixed" || !version) return err(409, CHANGED);
     // The version the admin saw must still be the one held.
     if (b.version !== version) return err(409, CHANGED);
-    const done = await deps.store.change(id, { states: OPEN, pending: "fixed" },
+    const done = await deps.store.change(id, { states: OPEN, pending: "fixed", purge: "none" },
       { state: "fixed", closed_at: nowIso, pending_outcome: null });
     if (!done) return err(409, CHANGED);
     return finish(deps, report, "fixed", { version });
   }
 
   if (action === "resend") {
-    const state = report.state as OutcomeState | "closed_no_fix";
+    if (report.purge_requested_at && !report.purged_at) return err(409, "Your server has not confirmed the deletion yet");
+    const state = report.state === "closed_no_fix" ? report.state
+      : emailKind(report.state as OutcomeState, report.reject_reasons);
     const marker = OUTCOME_MARKER[state];
     if (!marker || report.email_outcome !== "failed") return err(409, "There is no failed email to send again");
     let text = (await deps.store.systemMessages(id)).find((m) => m.includes(marker));
@@ -191,7 +260,7 @@ export async function runReview(deps: Deps, caller: Caller, body: unknown): Prom
   // delete-files: the retry button. Never for a report whose pages are still wanted.
   if (OPEN.includes(report.state) && !report.nas_received_at) return err(409, "These pages are still needed");
   if (report.state === "uploading") return err(409, "These pages are still needed");
-  return (await deps.store.deleteFiles(id))
-    ? ok({ request_id: id, files_deleted: true })
-    : err(502, "Could not delete the page files. Try again.");
+  if (!(await deps.store.deleteFiles(id))) return err(502, "Could not delete the page files. Try again.");
+  const email = await sendHeld(deps, report);
+  return ok({ request_id: id, files_deleted: true, ...(email ? { email } : {}) });
 }

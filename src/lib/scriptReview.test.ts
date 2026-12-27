@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { keyAction, memberStatus, nextZoom, pageFlags, pageProblems, queueTab, reportProblems, type KeyContext } from "./scriptReview.ts";
+import { keyAction, memberStatus, NAS_REFUSAL_LINES, nextZoom, pageFlags, pageProblems, queueTab, reportProblems, type KeyContext } from "./scriptReview.ts";
 
 const ctx: KeyContext = { inField: false, dialogOpen: false, enabled: true, zoomed: false, modifier: false };
 
@@ -35,6 +35,10 @@ test("flags and problem chips", () => {
   assert.deepEqual(pageFlags(checks), ["Dark area"]);
   assert.deepEqual(pageProblems(checks), ["Speaker names"]);
   assert.deepEqual(reportProblems([{ page_checks: checks }, { page_checks: checks }]), ["Speaker names"]);
+});
+
+test("each NAS refusal code has its line", () => {
+  assert.deepEqual(Object.keys(NAS_REFUSAL_LINES), ["hash", "type", "size", "image", "schema", "dimensions", "files"]);
 });
 
 test("member status names the version once fixed", () => {

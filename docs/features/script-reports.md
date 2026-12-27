@@ -38,21 +38,30 @@ NAS review route are later slices. Not open to members until `script_report_sett
 
 ## Review (admin) and member view
 
-- SCR-12: A script report has its own admin screen; no support or enhancement control appears on it. The queue
+- SCR-30: A script report has its own admin screen; no support or enhancement control appears on it. The queue
   has a "Script problem" filter: To look at, Waiting for NAS, On NAS, Closed.
-- SCR-13: Every admin action goes through `script-admin`, which checks admin role and second factor on each
+- SCR-31: Every admin action goes through `script-admin`, which checks admin role and second factor on each
   call. Page links are made there and last 5 minutes.
-- SCR-14: Reject (before hand-off only): reasons, editable message, state "scan needs redoing" or "cannot
-  support", page files deleted, thread message and email. "Contains personal details" locks its wording. A
-  failed deletion or email is shown and can be retried.
-- SCR-15: Send to labeller sets `handoff_at` once; a second press changes nothing. The state stays
+- SCR-32: Reject (before hand-off only): reasons, editable message, state "scan needs redoing" or "cannot
+  support", page files deleted, thread message and email. A failed deletion or email is shown and can be
+  retried.
+- SCR-33: Send to labeller sets `handoff_at` once; a second press changes nothing. The state stays
   "received" until the NAS confirms (which sets "looking" and `nas_received_at`).
-- SCR-16: Outcomes need the pages to be on the server. "Fixed in version" is held, with nothing sent, until
+- SCR-34: Outcomes need the pages to be on the server. "Fixed in version" is held, with nothing sent, until
   Robert presses "Version is live, send".
-- SCR-17: The member sees status, description, conversation and "Withdraw this report".
+- SCR-35: The member sees status, description, conversation and "Withdraw this report".
+- SCR-36: "Personal details showing" and "Files arrived damaged" each have their own email and locked
+  wording. Damaged files can only be chosen before the NAS takes the report. Personal details chosen after
+  that closes the report, sets `purge_requested_at` and sends nothing: the NAS route deletes its copy, sets
+  `purged_at` and then sends the email.
+- SCR-37: Held outcomes and `nas_refusal` are read by admin screens through `script-admin` action `held`.
+- SCR-38: No email or thread message saying the pages are deleted goes before the deletion is confirmed. If
+  website deletion fails, the email is held and the admin screen offers "Delete the pages and send"; it is
+  sent once.
+- SCR-39: A report the NAS turns back shows why, in "To look at", and can be sent again or rejected.
 
 ## Operate
 
-- Migration: `0056_wip255_script_reports.sql`. Local test: `supabase/tests/run_local.sh`.
+- Migration: `0056_wip255_script_reports.sql`, then `0057_wip255_script_review.sql` (and `0058` from P8.5). Local test: `supabase/tests/run_local.sh`.
 - Functions changed: `inlet`, `dispatch`, `submit-request-app`, `lifecycle`; new: `script-admin`.
 - Open intake: `update public.script_report_settings set intake_open = true;` (close again the same way).

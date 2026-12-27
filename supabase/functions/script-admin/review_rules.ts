@@ -5,10 +5,10 @@
 
 export type OutcomeState = "scan_redo" | "cannot_support" | "fixed";
 
-/** Codes allowed by the reject_reasons check in migration 0056. */
+/** Codes allowed by the reject_reasons check in migrations 0056 and 0057. */
 export type ReasonCode =
   | "dark" | "off_glass" | "blur" | "skew" | "personal_details" | "handwritten"
-  | "two_speakers" | "screenplay" | "alphabet" | "not_a_script" | "other";
+  | "two_speakers" | "screenplay" | "alphabet" | "not_a_script" | "other" | "files_damaged";
 
 export type Reason = { code: ReasonCode; label: string; outcome: "scan_redo" | "cannot_support"; paragraph: string };
 
@@ -24,6 +24,7 @@ export const REASONS: Reason[] = [
   { code: "alphabet", label: "Unsupported alphabet", outcome: "cannot_support", paragraph: "The script is in an alphabet the app does not read. It reads the Latin alphabet only, the one used for English." },
   { code: "not_a_script", label: "Not a script", outcome: "cannot_support", paragraph: "These pages do not look like a play script, so the app has no speakers and lines to find. If the wrong pages were picked, please send the report again with the right ones." },
   { code: "other", label: "Other (or handwritten notes on a printed page)", outcome: "scan_redo", paragraph: "" },
+  { code: "files_damaged", label: "Files arrived damaged", outcome: "scan_redo", paragraph: "Some of the files were damaged on their way to us, so we could not open them. This is not your fault, and it does not mean anything is wrong with your scan." },
 ];
 
 export const HANDWRITTEN_NOTES_PARAGRAPH =
@@ -34,9 +35,19 @@ export const VERSION_RE = /^[0-9]{1,4}(\.[0-9A-Za-z-]{1,10}){0,3}$/;
 
 export const isReasonCode = (v: unknown): v is ReasonCode => REASONS.some((r) => r.code === v);
 
-/** Personal details locks to itself; otherwise the chosen codes, without repeats. */
+/** Reasons with an email of their own (wording 2.2a, 2.2b). Each is used alone, its wording cannot be
+ *  edited, and the email says the pages are deleted, so it waits until any server copy is gone. */
+export const ALONE = ["personal_details", "files_damaged"] as const;
+export type EmailKind = OutcomeState | (typeof ALONE)[number];
+export const aloneReason = (codes: readonly string[]): (typeof ALONE)[number] | null =>
+  ALONE.find((c) => codes.includes(c)) ?? null;
+export const emailKind = (state: OutcomeState, codes: readonly string[]): EmailKind =>
+  state === "scan_redo" ? aloneReason(codes) ?? state : state;
+
+/** A reason with its own email stands alone; otherwise the chosen codes, without repeats. */
 export function normaliseReasons(codes: ReasonCode[]): ReasonCode[] {
-  if (codes.includes("personal_details")) return ["personal_details"];
+  const alone = aloneReason(codes);
+  if (alone) return [alone];
   return REASONS.map((r) => r.code).filter((c) => codes.includes(c));
 }
 
@@ -83,18 +94,33 @@ export type EmailInput = {
   deleteByMs: number;
 };
 
-export function outcomeSubject(state: OutcomeState | "closed_no_fix", id: number, version = ""): string {
+export function outcomeSubject(state: EmailKind | "closed_no_fix", id: number, version = ""): string {
   const head = `Your script report, number ${id}: `;
+  if (state === "personal_details" || state === "files_damaged") return head + "please send it again";
   if (state === "scan_redo") return head + "the scan needs redoing";
   if (state === "cannot_support") return head + "we cannot support this script";
   if (state === "fixed") return head + `fixed in version ${version}`;
   return head + "closed without a fix";
 }
 
-export function outcomeEmail(state: OutcomeState, e: EmailInput): { subject: string; text: string } {
-  const tail = `${pagesLine(e.onOurServer, e.deleteByMs)}\n\nYour report is here: ${reportLink(e.id)}\n\nRobert\nActors Lines`;
+const SEND_AGAIN = "The app does not keep a copy after you send a report";
+
+export function outcomeEmail(state: EmailKind, e: EmailInput): { subject: string; text: string } {
+  const end = `Your report is here: ${reportLink(e.id)}\n\nRobert\nActors Lines`;
+  const tail = `${pagesLine(e.onOurServer, e.deleteByMs)}\n\n${end}`;
+  const paragraph = (code: ReasonCode) => REASONS.find((r) => r.code === code)!.paragraph;
   let text: string;
-  if (state === "scan_redo") {
+  if (state === "personal_details") {
+    // Never the "we will delete by" line here: the pages are already gone.
+    const snapshots = e.onOurServer ? "System snapshots may hold a copy for up to 7 days more.\n\n" : "";
+    text = `Hello ${e.name},\n\nThank you for your report about "${e.title}". We looked at the pages, but we cannot work from ` +
+      `them as they are.\n\n${paragraph(state)}\n\n${SEND_AGAIN}. Import the script again first, then tap Report this import.` +
+      `\n\n${snapshots}${end}`;
+  } else if (state === "files_damaged") {
+    text = `Hello ${e.name},\n\nThank you for your report about "${e.title}". ${paragraph(state)}\n\n` +
+      `Please send the report again. ${SEND_AGAIN}, so import the script again first, then tap Report this import.\n\n` +
+      `We have deleted the pages you sent.\n\n${end}`;
+  } else if (state === "scan_redo") {
     text = `Hello ${e.name},\n\nThank you for your report about "${e.title}". We looked at the pages. The app cannot read them well ` +
       `because of the scan itself.\n\n${e.message ?? ""}\n\nWhen you have a new scan, import it again. If it still goes wrong, tap ` +
       `Report this import and we will look again.\n\n${tail}`;
@@ -112,7 +138,9 @@ export function outcomeEmail(state: OutcomeState, e: EmailInput): { subject: str
 }
 
 /** A sentence only that outcome's email contains, to find it again in the thread for a resend. */
-export const OUTCOME_MARKER: Record<OutcomeState | "closed_no_fix", string> = {
+export const OUTCOME_MARKER: Record<EmailKind | "closed_no_fix", string> = {
+  personal_details: "but we cannot work from them as they are.",
+  files_damaged: "Some of the files were damaged on their way to us",
   scan_redo: "The app cannot read them well because of the scan itself.",
   cannot_support: "Actors Lines cannot read this kind of script.",
   fixed: "is fixed in Actors Lines version",

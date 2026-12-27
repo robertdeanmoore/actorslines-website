@@ -6,7 +6,7 @@ export async function invokeScript<T = Record<string, unknown>>(
 ): Promise<{ data: T | null; error: string | null }> {
   const { data, error } = await supabase.functions.invoke(fn, { body });
   if (!error) return { data: data as T, error: null };
-  let message = "Something went wrong. Please try again.";
+  let message = "That did not work, and nothing has changed. Try again.";
   try {
     const context = (error as { context?: Response }).context;
     const reply = context ? await context.json() : null;

@@ -37,7 +37,7 @@ export default function ScriptQueue({ rows, search, loading }: { rows: ScriptQue
       {visible.length > 0 && (
         <ul className="al-report-queue">
           {visible.map((r) => {
-            const status = memberStatus(r.state, r.fixed_in_version);
+            const status = memberStatus(r.state, r.released_version);
             return (
               <li key={r.request_id}>
                 <Link to={`/admin/requests/${r.request_id}`} className="al-report-row">
@@ -45,14 +45,17 @@ export default function ScriptQueue({ rows, search, loading }: { rows: ScriptQue
                     <span className="tabular-nums">#{r.request_id}</span> {r.title}
                   </span>
                   <span className="al-report-row__facts">
-                    <span>{r.page_count} {r.page_count === 1 ? "page" : "pages"}</span>
-                    <span>{r.flag_count} {r.flag_count === 1 ? "flag" : "flags"}</span>
+                    <span>{r.page_count} {r.page_count === 1 ? "page" : "pages"}, {r.flag_count} flagged</span>
                     {r.problems.length > 0 && <span>{r.problems.join(", ")}</span>}
                     <span>delete by {formatShortDate(r.delete_by)}</span>
                   </span>
                   <span className="al-report-row__badges">
                     <Badge tone={status.tone}>{status.label}</Badge>
-                    {r.pending_outcome === "fixed" && <Badge tone="lilac">Fix held: {r.fixed_in_version}</Badge>}
+                    {r.pending_outcome === "fixed" && <Badge tone="lilac">Fixed in {r.fixed_in_version}, not sent yet</Badge>}
+                    {queueTab(r) === "closed" && r.email_outcome === "held" && r.state !== "withdrawn" && (
+                      <Badge tone="warn">{r.purge_requested_at ? "Waiting for deletion" : "Email waiting: pages not deleted"}</Badge>
+                    )}
+                    {r.nas_refusal && queueTab(r) === "look" && <Badge tone="danger">Sent back by our server</Badge>}
                     {r.email_outcome === "failed" && <Badge tone="danger">Email not sent</Badge>}
                   </span>
                 </Link>

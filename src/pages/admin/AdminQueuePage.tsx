@@ -17,7 +17,10 @@ import { Container } from "../../components/ui/Layout";
 import { Badge, StatusBadge as UiStatusBadge } from "../../components/ui/Badge";
 import { LoadingState, EmptyState } from "../../components/ui/States";
 import ScriptQueue, { type ScriptQueueRow } from "../../components/script/ScriptQueue";
-import { memberStatus, queueTab, reportProblems, type PageChecks, type ScriptReportRow } from "../../lib/scriptReview";
+import {
+  ADMIN_COLUMNS, memberStatus, queueTab, reportProblems, type HeldRow, type PageChecks, type ScriptReportRow,
+} from "../../lib/scriptReview";
+import { invokeScript } from "../../lib/scriptReviewApi";
 
 const FILTERS: (RequestStatus | "all")[] = [
   "all", "submitted", "reported", "published", "ready_for_dev", "planned", "implemented",
@@ -109,16 +112,19 @@ export default function AdminQueuePage() {
   useEffect(() => {
     let cancelled = false;
     Promise.all([
-      supabase.from("script_reports").select("*, enhancement_requests(title)").order("request_id"),
+      supabase.from("script_reports").select(`${ADMIN_COLUMNS}, enhancement_requests(title)`).order("request_id"),
       supabase.from("script_report_pages").select("request_id, page_checks"),
-    ]).then(([reports, pages]) => {
+      invokeScript<{ held: HeldRow[] }>("script-admin", { action: "held" }),
+    ]).then(([reports, pages, held]) => {
       if (cancelled) return;
       const byReport = new Map<number, { page_checks: PageChecks }[]>();
       for (const p of (pages.data ?? []) as { request_id: number; page_checks: PageChecks }[]) {
         byReport.set(p.request_id, [...(byReport.get(p.request_id) ?? []), p]);
       }
-      setScripts(((reports.data ?? []) as (ScriptReportRow & { enhancement_requests?: { title: string } })[]).map((r) => ({
-        ...r, title: r.enhancement_requests?.title ?? "", problems: reportProblems(byReport.get(r.request_id) ?? []),
+      const heldById = new Map((held.data?.held ?? []).map((h) => [h.request_id, h]));
+      const rows = (reports.data ?? []) as unknown as (ScriptReportRow & { enhancement_requests?: { title: string } })[];
+      setScripts(rows.map((r) => ({
+        ...r, ...heldById.get(r.request_id), title: r.enhancement_requests?.title ?? "", problems: reportProblems(byReport.get(r.request_id) ?? []),
       })));
       setScriptsLoading(false);
     });
@@ -131,7 +137,7 @@ export default function AdminQueuePage() {
   const statusBadge = (r: EnhancementRequest) => {
     const s = r.kind === "script" ? scripts.find((x) => x.request_id === r.id) : null;
     if (!s) return <UiStatusBadge status={r.status} />;
-    const status = memberStatus(s.state, s.fixed_in_version);
+    const status = memberStatus(s.state, s.released_version);
     return <Badge tone={status.tone}>{status.label}</Badge>;
   };
 

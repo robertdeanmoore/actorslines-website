@@ -4,7 +4,8 @@ import { supabase } from "../../lib/supabase";
 import { invokeScript } from "../../lib/scriptReviewApi";
 import type { EnhancementRequest, RequestMessage } from "../../lib/types";
 import {
-  isOpen, keyAction, memberStatus, nextZoom, pageFlags, pageProblems, queueTab, type PageChecks, type ScriptReportRow,
+  ADMIN_COLUMNS, NAS_REFUSAL_LINES, isOpen, keyAction, memberStatus, nextZoom, pageFlags, pageProblems, queueTab, type HeldRow, type PageChecks,
+  type ScriptReportRow,
 } from "../../lib/scriptReview";
 import {
   deleteByAfterClose, outcomeEmail, VERSION_RE, type ReasonCode,
@@ -71,15 +72,16 @@ export default function AdminScriptReportPage({ requestId }: { requestId: number
   const [shortcuts, setShortcuts] = useState(() => localStorage.getItem(SHORTCUTS_KEY) !== "off");
 
   const load = useCallback(async () => {
-    const [request, report, pages, files, messages, queue] = await Promise.all([
+    const [request, report, pages, files, messages, queue, held] = await Promise.all([
       supabase.from("enhancement_requests").select("*").eq("id", requestId).maybeSingle(),
-      supabase.from("script_reports").select("*").eq("request_id", requestId).maybeSingle(),
+      supabase.from("script_reports").select(ADMIN_COLUMNS).eq("request_id", requestId).maybeSingle(),
       supabase.from("script_report_pages").select("page_no, printed_page, page_checks").eq("request_id", requestId).order("page_no"),
       supabase.from("script_report_files").select("id", { count: "exact", head: true }).eq("request_id", requestId),
       supabase.from("request_messages").select("*").eq("request_id", requestId).order("created_at"),
       supabase.from("script_reports").select("request_id, state, handoff_at, nas_received_at").order("request_id"),
+      invokeScript<{ held: HeldRow[] }>("script-admin", { action: "held" }),
     ]);
-    if (request.error || report.error || pages.error || files.error || !request.data || !report.data) {
+    if (request.error || report.error || pages.error || files.error || held.error || !request.data || !report.data) {
       setLoadError(true);
       return;
     }
@@ -88,7 +90,10 @@ export default function AdminScriptReportPage({ requestId }: { requestId: number
     setLoadError(false);
     setData({
       request: req,
-      report: report.data as ScriptReportRow,
+      report: {
+        ...(report.data as unknown as ScriptReportRow),
+        ...held.data?.held.find((h) => h.request_id === requestId),
+      },
       pages: (pages.data ?? []) as PageRow[],
       fileCount: files.count ?? 0,
       messages: (messages.data ?? []) as RequestMessage[],
@@ -109,7 +114,7 @@ export default function AdminScriptReportPage({ requestId }: { requestId: number
   // Links last five minutes: fetch new ones once without fuss, then ask.
   const onImageError = () => {
     if (refetched.current) {
-      setLinkError("The page links have expired.");
+      setLinkError("These pages need reloading.");
       return;
     }
     refetched.current = true;
@@ -174,18 +179,22 @@ export default function AdminScriptReportPage({ requestId }: { requestId: number
   }
   if (!data || !report) return <Container size="page" className="al-members"><LoadingState label="Loading…" /></Container>;
 
-  const status = memberStatus(report.state, report.fixed_in_version);
+  const status = memberStatus(report.state, report.released_version);
   const open = isOpen(report.state);
   const page = data.pages[index] ?? data.pages[0];
   const flagged = new Set(data.pages.filter((p) => pageFlags(p.page_checks).length).map((p) => p.page_no));
   const allFlags = [...new Set(data.pages.flatMap((p) => pageFlags(p.page_checks)))];
-  const filesLeftBehind = hasFiles && (!open || !!report.nas_received_at);
+  const emailWaits = report.email_outcome === "held" && !open && report.state !== "withdrawn";
+  // The "email waiting" notice has its own button.
+  const filesLeftBehind = hasFiles && (!open || !!report.nas_received_at) && !(emailWaits && !report.purge_requested_at);
   const emailContext = {
     name: data.memberName, id: requestId, title: data.request.title, onOurServer: !!report.nas_received_at,
     deleteByMs: deleteByAfterClose(report.received_at, Date.now()),
   };
   const outcomeSent = (r: Record<string, unknown>) =>
-    r.email === "sent" ? "Done. The member has been emailed." : "Done, but the email did not send. Use Resend below.";
+    r.purge ? "Our server has been asked to delete the pages. The email goes once it has."
+      : r.email === "held" ? "Saved. Nothing is sent until the pages are deleted."
+      : r.email === "sent" ? "Done. The member has been emailed." : "Saved, but the email did not send.";
 
   return (
     <Container size="page" className="al-members al-report-page">
@@ -210,13 +219,13 @@ export default function AdminScriptReportPage({ requestId }: { requestId: number
       {notice && <Callout tone="success">{notice}</Callout>}
       {actionError && !dialog && <Callout tone="error">{actionError}</Callout>}
       {report.state === "uploading" && (
-        <Callout tone="warning">The upload is not complete. You can reject it, but not send it to the labeller.</Callout>
+        <Callout tone="warning">Some files have not arrived. You can reject this report, but not send it to the labeller yet.</Callout>
       )}
-      {report.state === "withdrawn" && <Callout tone="note">Withdrawn by the member. Pages deleted.</Callout>}
+      {report.state === "withdrawn" && <Callout tone="note">Withdrawn. Pages and description deleted.</Callout>}
       {report.email_received === "failed" && <Callout tone="warning">The "we have your report" email did not send.</Callout>}
       {report.email_outcome === "failed" && (
         <Callout tone="error">
-          The email did not send. The message is in the conversation.{" "}
+          Saved, but the email did not send.{" "}
           <Button variant="secondary" busy={busy} disabled={!online}
             onClick={() => void act({ action: "resend" }, (r) => (r.email === "sent" ? "Email sent." : "The email failed again."))}>
             Resend
@@ -225,18 +234,45 @@ export default function AdminScriptReportPage({ requestId }: { requestId: number
       )}
       {filesLeftBehind && (
         <Callout tone="error">
-          The page files are still on the website.{" "}
+          The pages have not been deleted.{" "}
           <Button variant="secondary" busy={busy} disabled={!online}
             onClick={() => void act({ action: "delete-files" }, () => "Page files deleted.")}>
-            Retry deletion
+            Try again
           </Button>
         </Callout>
       )}
       {report.handoff_at && open && (
         <Callout tone="note">
           {report.nas_received_at
-            ? `On NAS (${formatShortDate(report.nas_received_at)}). Open it from the User reports tab of the labeller (works on Tailscale only).`
-            : "Waiting for NAS. Outcomes can be set once the pages are on your server."}
+            ? `The pages are on our own server. The website copy is deleted. (${formatShortDate(report.nas_received_at)}) ` +
+              "Open it from the User reports tab of the labeller. Works on Tailscale only, and asks for your passphrase."
+            : "Waiting for our server. Outcomes can be set once the pages are there."}
+        </Callout>
+      )}
+
+      {emailWaits && report.purge_requested_at && (
+        <Callout tone="warning">
+          Waiting for our server to delete the pages. The email goes to the member once it has.
+        </Callout>
+      )}
+      {emailWaits && !report.purge_requested_at && (
+        <Callout tone="error">
+          The email has not been sent, because the pages are not deleted yet.{" "}
+          <Button variant="secondary" busy={busy} disabled={!online}
+            onClick={() => void act({ action: "delete-files" },
+              (r) => (r.email === "failed" ? "Pages deleted. The email did not send." : "Pages deleted and email sent."))}>
+            Delete the pages and send
+          </Button>
+        </Callout>
+      )}
+      {report.nas_refusal && canLook && (
+        <Callout tone="error">
+          <p>Our server could not take this report, so it is back here. The pages are still on the website.</p>
+          <p>{NAS_REFUSAL_LINES[report.nas_refusal] ?? report.nas_refusal}</p>
+          <p>
+            Try sending it once more. If it comes back again, tell the team the report number and the reason, not what
+            is on the pages.
+          </p>
         </Callout>
       )}
 
@@ -253,7 +289,9 @@ export default function AdminScriptReportPage({ requestId }: { requestId: number
               <Button variant="secondary" onClick={() => { refetched.current = false; setLinkError(null); void loadLinks(); }}>Reload pages</Button>
             </Callout>
           )}
-          {!hasFiles && <Card><p>{report.nas_received_at && open ? "Pages are on your server." : "Pages deleted."}</p></Card>}
+          {!hasFiles && (
+            <Card><p>{report.nas_received_at && open ? "The pages are on our own server. The website copy is deleted." : "Pages deleted."}</p></Card>
+          )}
         </div>
         <aside className="al-report-facts">
           {page && (
@@ -266,7 +304,7 @@ export default function AdminScriptReportPage({ requestId }: { requestId: number
               {pageProblems(page.page_checks).length > 0 && <p>Says: {pageProblems(page.page_checks).join(", ")}</p>}
               {typeof page.page_checks.lines_read === "number" && (
                 <p className="tabular-nums">
-                  {Number(page.page_checks.unknown_speaker_lines ?? 0)} unknown names / {page.page_checks.lines_read} lines
+                  Unknown speaker: {Number(page.page_checks.unknown_speaker_lines ?? 0)} of {page.page_checks.lines_read} lines
                 </p>
               )}
               {!hasFiles && data.pages.length > 1 && (
@@ -294,8 +332,8 @@ export default function AdminScriptReportPage({ requestId }: { requestId: number
         <Card>
           <h2>Outcome</h2>
           {report.pending_outcome === "fixed" && (
-            <Callout tone="note" title={`Held: fixed in version ${report.fixed_in_version}`}>
-              Nothing has been sent. Press the button only once this version is live on the member's track.{" "}
+            <Callout tone="note">
+              Fixed in {report.fixed_in_version}, not sent yet.{" "}
               <Button disabled={!online || busy} onClick={() => { setActionError(null); setDialog("send-fixed"); }}>Version is live, send</Button>
             </Callout>
           )}
@@ -303,7 +341,7 @@ export default function AdminScriptReportPage({ requestId }: { requestId: number
             e.preventDefault();
             void act({ action: "outcome", outcome: "fixed", version: version.trim() }, () => "Held. Nothing is sent until you say the version is live.");
           }}>
-            <Field label="Fixed in version" help="Send only once this version is live on the user's track.">
+            <Field label="Fixed in version" help='The user is not told yet. Press "Version is live, send" when they can install this version.'>
               {(control) => <Input {...control} value={version} onChange={(e) => setVersion(e.target.value)} placeholder="4.13.0" inputMode="decimal" />}
             </Field>
             <Button type="submit" disabled={!online || busy || !VERSION_RE.test(version.trim())}>Hold as fixed</Button>
@@ -351,7 +389,7 @@ export default function AdminScriptReportPage({ requestId }: { requestId: number
           confirmLabel={dialog === "reject" ? "Reject and send" : "Send outcome"}
           only={dialog === "reject" ? undefined : dialog}
           flags={allFlags}
-          warning={dialog === "reject" ? `This deletes the ${report.page_count} page files. It cannot be undone.` : "This closes the report."}
+          warning={dialog === "reject" ? `This deletes all ${report.page_count} pages and the text read from them. It cannot be undone.` : undefined}
           email={emailContext} busy={busy} offline={!online} error={actionError}
           onClose={() => setDialog(null)}
           onSubmit={(reasons: ReasonCode[], message: string, outcome) => void act(
@@ -361,7 +399,7 @@ export default function AdminScriptReportPage({ requestId }: { requestId: number
       )}
       <ConfirmDialog open={dialog === "approve"} onClose={() => setDialog(null)} busy={busy}
         title={`Send ${report.page_count} ${report.page_count === 1 ? "page" : "pages"} to the labeller?`}
-        description={<>Your server collects them, then the website copy is deleted.{actionError && <span className="al-report-email text-danger" role="alert">{actionError}</span>}</>}
+        description={actionError && <span className="al-report-email text-danger" role="alert">{actionError}</span>}
         confirmLabel="Send to labeller"
         onConfirm={() => void act({ action: "approve" }, () => "Sent to the labeller. Waiting for NAS.")} />
       {dialog === "send-fixed" && report.fixed_in_version && (() => {

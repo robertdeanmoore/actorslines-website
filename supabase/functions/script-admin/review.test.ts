@@ -2,7 +2,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { ACTIONS, LINK_SECONDS, runReview, type Caller, type Deps, type ReviewReport, type ReviewStore } from "./review.ts";
-import { defaultMessage, deleteByAfterClose, longDate, outcomeFor, REASONS } from "./review_rules.ts";
+import { defaultMessage, deleteByAfterClose, longDate, OUTCOME_MARKER, outcomeEmail, outcomeFor, REASONS } from "./review_rules.ts";
 
 const NOW = Date.parse("2027-01-10T12:00:00Z");
 const ADMIN: Caller = { signedIn: true, adminAal2: true };
@@ -12,7 +12,7 @@ function fake(over: Partial<ReviewReport> = {}, opts: { mailFails?: boolean; del
   const report: ReviewReport = {
     request_id: 41, author_id: "alice", state: "received", title: TITLE, received_at: "2027-01-08T12:00:00Z",
     handoff_at: null, nas_received_at: null, pending_outcome: null, fixed_in_version: null, email_outcome: "none",
-    reject_reasons: [], ...over,
+    reject_reasons: [], purge_requested_at: null, purged_at: null, held_email: null, ...over,
   };
   let files = [
     { page_no: 3, role: "page", storage_path: "script/41/a.jpg" },
@@ -27,6 +27,8 @@ function fake(over: Partial<ReviewReport> = {}, opts: { mailFails?: boolean; del
   let signedFor = 0;
   let handoffs = 0;
   const store: ReviewStore = {
+    held: async () => report.pending_outcome
+      ? [{ request_id: 41, pending_outcome: report.pending_outcome, fixed_in_version: report.fixed_in_version, nas_refusal: null }] : [],
     find: async (id) => { calls.push("find"); return id === 41 ? { ...report } : null; },
     change: async (_id, g, patch) => {
       calls.push("change");
@@ -35,6 +37,8 @@ function fake(over: Partial<ReviewReport> = {}, opts: { mailFails?: boolean; del
       if (g.handoff === "set" && !report.handoff_at) return false;
       if (g.nas === "set" && !report.nas_received_at) return false;
       if (g.pending && report.pending_outcome !== g.pending) return false;
+      if (g.purge === "none" && report.purge_requested_at) return false;
+      if (g.email === "held" && report.email_outcome !== "held") return false;
       if (patch.handoff_at) handoffs++;
       Object.assign(report, patch);
       return true;
@@ -146,6 +150,8 @@ test("a failed file deletion is reported and can be retried", async () => {
   const f = fake({}, { deleteFails: true });
   const r = await f.run({ action: "reject", reasons: ["blur"] });
   assert.equal(r.body.files_deleted, false);
+  assert.equal(r.body.email, "held");
+  assert.equal(f.mails.length, 0);
   assert.equal(f.files().length, 3);
   assert.equal((await f.run({ action: "delete-files" })).status, 502);
   f.flags.deleteFails = false;
@@ -232,9 +238,114 @@ test("unknown action, missing number and unknown report", async () => {
 test("no subject line carries the title, and every reason but 'other' has wording", async () => {
   for (const reason of REASONS) {
     const f = fake();
+
     await f.run({ action: "reject", reasons: [reason.code], message: reason.paragraph || "Typed by the admin." });
     assert.ok(!f.mails[0].subject.includes(TITLE), reason.code);
     assert.equal(outcomeFor([reason.code]), reason.outcome);
     assert.equal(defaultMessage([reason.code]) !== "", reason.code !== "other");
   }
+});
+
+const ON_NAS = { state: "looking", handoff_at: "2027-01-09T00:00:00Z", nas_received_at: "2027-01-09T01:00:00Z" };
+
+test("personal details before hand-off: website delete, then its own email with no delete-by line", async () => {
+  const f = fake();
+  await f.run({ action: "reject", reasons: ["personal_details"] });
+  assert.equal(f.files().length, 0);
+  assert.equal(f.report.purge_requested_at, null);
+  assert.equal(f.mails[0].subject, "Your script report, number 41: please send it again");
+  assert.ok(f.mails[0].text.includes("Import the script again first"));
+  for (const no of ["We will delete the pages", "System snapshots", "because of the scan"]) {
+    assert.ok(!f.mails[0].text.includes(no), no);
+  }
+});
+
+test("personal details after the NAS has the pages: deletion is asked for and nothing is sent from here", async () => {
+  const f = fake(ON_NAS);
+  const asked = await f.run({ action: "outcome", outcome: "scan_redo", reasons: ["personal_details"] });
+  assert.equal(asked.body.purge, true);
+  // What the NAS route (P8.5) looks for before it sends email 2.2a. purged_at is its to set, never ours.
+  assert.equal(f.report.purge_requested_at, "2027-01-10T12:00:00.000Z");
+  assert.equal(f.report.purged_at, null);
+  assert.equal(f.report.state, "scan_redo");
+  assert.equal(f.report.email_outcome, "held");
+  assert.deepEqual(f.report.reject_reasons, ["personal_details"]);
+  assert.equal(f.closed(), true);
+  // Nothing more can be sent from here while it waits, including by the deletion button.
+  assert.equal((await f.run({ action: "outcome", outcome: "scan_redo", reasons: ["personal_details"] })).status, 409);
+  assert.equal((await f.run({ action: "outcome", outcome: "fixed", version: "4.13.0" })).status, 409);
+  assert.equal((await f.run({ action: "resend" })).status, 409);
+  assert.equal((await f.run({ action: "delete-files" })).status, 200);
+  assert.equal(f.mails.length + f.thread.length, 0);
+  assert.equal(f.report.email_outcome, "held");
+});
+
+test("a failed 2.2a send from the NAS route can be resent here, but not without purged_at", async () => {
+  const failed = { ...ON_NAS, state: "scan_redo", reject_reasons: ["personal_details"], email_outcome: "failed",
+    purge_requested_at: "2027-01-10T11:00:00Z" };
+  const early = fake(failed);
+  assert.equal((await early.run({ action: "resend" })).status, 409);
+  assert.equal(early.mails.length, 0);
+  const f = fake({ ...failed, purged_at: "2027-01-10T11:30:00Z" });
+  assert.equal((await f.run({ action: "resend" })).status, 200);
+  assert.equal(f.mails[0].subject, "Your script report, number 41: please send it again");
+  assert.ok(f.mails[0].text.includes("System snapshots may hold a copy for up to 7 days more."));
+});
+
+test("an email that says the pages are deleted waits for the deletion, then goes once", async () => {
+  for (const reasons of [["personal_details"], ["files_damaged"], ["dark"], ["handwritten"]]) {
+    const f = fake({}, { deleteFails: true });
+    const r = await f.run({ action: "reject", reasons, message: "Edited paragraph." });
+    assert.equal(r.body.email, "held", reasons[0]);
+    assert.equal(f.report.email_outcome, "held");
+    assert.equal(f.mails.length + f.thread.length, 0);
+    assert.equal((await f.run({ action: "resend" })).status, 409);
+    // Retry while it still fails: nothing changes.
+    assert.equal((await f.run({ action: "delete-files" })).status, 502);
+    assert.equal(f.mails.length, 0);
+    f.flags.deleteFails = false;
+    const [a, b] = await Promise.all([f.run({ action: "delete-files" }), f.run({ action: "delete-files" })]);
+    await f.run({ action: "delete-files" });
+    assert.deepEqual([a.status, b.status], [200, 200]);
+    assert.equal(f.mails.length, 1, reasons[0]);
+    assert.equal(f.thread.length, 1);
+    assert.equal(f.report.email_outcome, "sent");
+    assert.equal(f.report.held_email, null);
+    if (reasons[0] === "dark") assert.ok(f.mails[0].text.includes("Edited paragraph."));
+  }
+});
+
+test("damaged files cannot be chosen once the server has the pages", async () => {
+  const f = fake(ON_NAS);
+  assert.equal((await f.run({ action: "outcome", outcome: "scan_redo", reasons: ["files_damaged"] })).status, 400);
+  assert.equal(f.mails.length, 0);
+});
+
+test("files damaged has its own email, alone, and resend finds it by its own marker", async () => {
+  const f = fake({}, { mailFails: true });
+  await f.run({ action: "reject", reasons: ["dark", "files_damaged"], message: "My own words" });
+  assert.deepEqual(f.report.reject_reasons, ["files_damaged"]);
+  assert.equal(f.report.state, "scan_redo");
+  assert.ok(f.thread[0].includes("This is not your fault"));
+  assert.ok(f.thread[0].includes("We have deleted the pages you sent."));
+  assert.ok(!f.thread[0].includes("My own words"));
+  f.flags.mailFails = false;
+  f.thread.unshift("Hello Alice, The app cannot read them well because of the scan itself.");
+  assert.equal((await f.run({ action: "resend" })).status, 200);
+  assert.ok(f.mails[0].text.includes("This is not your fault"));
+});
+
+test("each email marker is found only in its own email", () => {
+  const input = { name: "Alice", id: 41, title: TITLE, message: "Words.", version: "4.13.0", onOurServer: true, deleteByMs: NOW };
+  const kinds = ["scan_redo", "cannot_support", "fixed", "personal_details", "files_damaged"] as const;
+  for (const kind of kinds) {
+    const { text } = outcomeEmail(kind, input);
+    assert.deepEqual(kinds.filter((k) => text.includes(OUTCOME_MARKER[k])), [kind]);
+  }
+});
+
+test("held outcomes are readable by the admin only", async () => {
+  const f = fake({ ...ON_NAS, pending_outcome: "fixed", fixed_in_version: "4.13.0" });
+  const r = await runReview(f.deps, ADMIN, { action: "held" });
+  assert.deepEqual(r.body.held, [{ request_id: 41, pending_outcome: "fixed", fixed_in_version: "4.13.0", nas_refusal: null }]);
 });

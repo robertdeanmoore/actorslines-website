@@ -58,6 +58,6 @@ Deno.serve(async (req) => {
     return json(r.status, r.body);
   } catch (e) {
     console.error(`[script-admin] failed: ${e instanceof Error ? e.message : "unknown"}`);
-    return json(500, { error: "Something went wrong. Please try again." });
+    return json(500, { error: "That did not work, and nothing has changed. Try again." });
   }
 });
