@@ -121,6 +121,14 @@ export const faqDefaults: FaqCategory[] = [
           'Signed-in members can use the "Suggest an enhancement" form or vote on the enhancement board. See Support.',
         sortOrder: 6,
       },
+      {
+        id: "faq-script-will-not-import",
+        categoryId: "faq-using-it",
+        question: "My script will not import properly. Can you look at it?",
+        answer:
+          'Yes. In newer versions of the app, sign in and tap "Report this import" straight after the import. Pick the problem pages, 10 at most, and tell us what went wrong. A person looks at them. We do not give your pages to any online AI service or AI assistant, and we use them only to fix the problem you reported.\n\nWe delete the pages from our server 90 days after we close your report, and never later than 180 days after we receive it. System snapshots may hold a copy for up to 7 days more. You can withdraw a report at any time. Our [privacy policy](/privacy) has the details.\n\nWe cannot fix every script. Handwritten scripts, screenplays, scripts with two speakers side by side and scripts in non-Latin alphabets are not supported.',
+        sortOrder: 7,
+      },
     ],
   },
   {
@@ -133,7 +141,7 @@ export const faqDefaults: FaqCategory[] = [
         categoryId: "faq-your-data",
         question: "Where are my scripts kept?",
         answer:
-          "In the app, on your phone: they are not uploaded to us. On the website, scripts you put into Learn Lines are stored on our server so you can use them there, and you can share them with other members. Our [privacy policy](/privacy) has the details.",
+          "In the app, on your phone. They are not uploaded to us, unless you choose to send us pages of a script that will not import properly. On the website, scripts you put into Learn Lines are stored on our server so you can use them there, and you can share them with other members. Our [privacy policy](/privacy) has the details.",
         sortOrder: 0,
       },
       {
@@ -173,7 +181,7 @@ export const faqDefaults: FaqCategory[] = [
         categoryId: "faq-your-data",
         question: "Can I delete my account?",
         answer:
-          "Yes. Use Delete account on your Profile page. It removes your details, scripts, votes and requests, including any request on the public board. Comments you wrote on other people's requests stay without your name. To stop the free trial being repeated, we keep a coded version of your email address (not the address itself) and your trial start date for 24 months, then delete them. Accounts unused for 6 months are deleted the same way, after we email you a warning.",
+          "Yes. Use Delete account on your Profile page. It removes your details, scripts, votes and requests, including any request on the public board and any script pages you sent us in a report. Comments you wrote on other people's requests stay without your name. To stop the free trial being repeated, we keep a coded version of your email address (not the address itself) and your trial start date for 24 months, then delete them. Accounts unused for 6 months are deleted the same way, after we email you a warning.",
         sortOrder: 5,
       },
       {
@@ -204,6 +212,14 @@ export const faqDefaults: FaqCategory[] = [
         question: "Who makes Actors Lines?",
         answer: "Robert Dean Moore, trading as You Never Know Productions, Hadleigh, Essex.",
         sortOrder: 1,
+      },
+      {
+        id: "faq-script-rights-holder",
+        categoryId: "faq-help",
+        question: "I own the rights to a script. How do I ask you to delete pages from it?",
+        answer:
+          "Email [hello@actorslines.app](mailto:hello@actorslines.app) with the title and how the rights are yours. You do not need an account. We will look for pages from that script in the reports people have sent us, delete any we find and tell you when we have done so. We cannot see or delete scripts on people's own phones.",
+        sortOrder: 2,
       },
     ],
   },
