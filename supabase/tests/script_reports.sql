@@ -67,23 +67,75 @@ select id, 'page', 3, 'image/jpeg', 100, 'script/' || id || '/22222222-2222-4222
 select pg_temp.refused(format('insert into public.script_report_files (request_id, role, page_no, mime, declared_size, storage_path)
   values (%s, ''page'', 4, ''image/jpeg'', 6000000, ''script/%s/33333333-3333-4333-8333-333333333333.jpg'')', id, id)) from r;
 
-select pg_temp.check_is(public.script_waiting_bytes() = 100, 'waiting bytes');
+-- the cap counts what is stored, not what was declared, and objects with no row
+select pg_temp.check_is(total_bytes = 100 and user_bytes = 100, 'declared bytes')
+  from public.script_load('00000000-0000-4000-8000-000000000001');
+insert into storage.objects (bucket_id, name, metadata)
+  select 'script-reports', storage_path, '{"size": 5000000}' from public.script_report_files;
+insert into storage.objects (bucket_id, name, metadata)
+  select 'script-reports', 'script/' || id || '/44444444-4444-4444-8444-444444444444.jpg', '{"size": 7}' from r;
+select pg_temp.check_is(total_bytes = 5000007 and user_bytes = 5000007, 'actual bytes')
+  from public.script_load('00000000-0000-4000-8000-000000000001');
+select pg_temp.check_is(total_bytes = 5000007 and user_bytes = 0, 'other member bytes')
+  from public.script_load('00000000-0000-4000-8000-000000000002');
+
+-- a held outcome is not readable; the version shows only once the report is 'fixed'
+update public.script_reports set pending_outcome = 'fixed', fixed_in_version = '4.12.0';
+select pg_temp.check_is(released_version is null, 'version held') from public.script_reports;
+set role authenticated;
+set request.jwt.claims = '{"sub":"00000000-0000-4000-8000-000000000001"}';
+select pg_temp.refused('select pending_outcome from public.script_reports');
+select pg_temp.refused('select fixed_in_version from public.script_reports');
+select pg_temp.refused('select * from public.script_reports');
+select pg_temp.check_is(state = 'uploading', 'named columns readable') from public.script_reports;
+reset role;
+update public.script_reports set state = 'fixed', pending_outcome = null;
+select pg_temp.check_is(released_version = '4.12.0', 'version released') from public.script_reports;
+update public.script_reports set state = 'uploading', fixed_in_version = null;
 
 -- clients: author sees own report row only, never files; nobody but the service role writes
 set role authenticated;
 set request.jwt.claims = '{"sub":"00000000-0000-4000-8000-000000000001"}';
-select pg_temp.check_is(count(*) = 1, 'author reads own report') from public.script_reports;
+select pg_temp.check_is(count(request_id) = 1, 'author reads own report') from public.script_reports;
 select pg_temp.check_is(count(*) = 0, 'author cannot read file rows') from public.script_report_files;
 select pg_temp.refused('update public.script_reports set state = ''fixed''');
 select pg_temp.refused('delete from public.script_reports');
 select pg_temp.refused('select * from public.script_report_deletions');
 set request.jwt.claims = '{"sub":"00000000-0000-4000-8000-000000000002"}';
-select pg_temp.check_is(count(*) = 0, 'other member sees nothing') from public.script_reports;
+select pg_temp.check_is(count(request_id) = 0, 'other member sees nothing') from public.script_reports;
 set request.jwt.claims = '{"sub":"00000000-0000-4000-8000-000000000003","aal":"aal1"}';
 select pg_temp.check_is(count(*) = 0, 'admin without second factor sees no files') from public.script_report_files;
 set request.jwt.claims = '{"sub":"00000000-0000-4000-8000-000000000003","aal":"aal2"}';
 select pg_temp.check_is(count(*) = 1, 'admin with second factor reads files') from public.script_report_files;
 reset role;
+
+-- at most 2 unfinished and 3 waiting reports per member
+create function pg_temp.add_report(p_n int) returns void language plpgsql as $$
+declare rid bigint;
+begin
+  insert into public.enhancement_requests (author_id, kind, title, goal, where_in_app, how_it_works, source)
+  values ('00000000-0000-4000-8000-000000000001', 'script', 'It', 'Speaker names read as speech.', 'Android app',
+          'Sent from the in-app report form (no further steps given).', 'app') returning id into rid;
+  insert into public.script_reports (request_id, author_id, client_report_id, contract_version, consent_version,
+    consent_use, consent_share, consent_at, page_count)
+  values (rid, '00000000-0000-4000-8000-000000000001', ('55555555-5555-4555-8555-55555555555' || p_n)::uuid, 1,
+    'script-report-1', true, true, now(), 1);
+end $$;
+select pg_temp.add_report(1);
+do $$ begin
+  begin perform pg_temp.add_report(2); exception when sqlstate 'SR001' then return; end;
+  raise exception 'a third unfinished report was accepted';
+end $$;
+update public.script_reports set state = 'received';
+select pg_temp.add_report(3);
+update public.script_reports set state = 'received';
+do $$ begin
+  begin perform pg_temp.add_report(4); exception when sqlstate 'SR001' then return; end;
+  raise exception 'a fourth waiting report was accepted';
+end $$;
+delete from public.enhancement_requests where id in
+  (select request_id from public.script_reports where client_report_id::text like '5555%');
+delete from public.script_report_deletions;
 
 -- account deletion leaves a deletion record and queues the files
 delete from auth.users where id = '00000000-0000-4000-8000-000000000001';

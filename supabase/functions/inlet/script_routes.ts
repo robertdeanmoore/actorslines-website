@@ -17,7 +17,8 @@ const fromBase64 = (s: string): Uint8Array<ArrayBuffer> => Uint8Array.from(atob(
 export async function signedText(method: string, route: string, timestamp: string, body: string): Promise<Uint8Array<ArrayBuffer>> {
   const hash = new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(body)));
   const hex = Array.from(hash, (b) => b.toString(16).padStart(2, "0")).join("");
-  return new TextEncoder().encode(`${method}\n${route}\n${timestamp}\n${hex}`);
+  // Copied so the type is ArrayBuffer-backed under Node's typings too.
+  return new Uint8Array(new TextEncoder().encode(`${method}\n${route}\n${timestamp}\n${hex}`));
 }
 
 export async function handleScriptRoute(req: Request, route: string, publicKey: string | undefined, now: Date): Promise<Response> {

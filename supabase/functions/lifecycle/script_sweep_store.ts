@@ -4,8 +4,6 @@ import { closedNoFixEmail, type SweepRow, type SweepStore } from "./script_sweep
 
 const BUCKET = "script-reports";
 const PAGE = 1000;
-// Longer than a signed upload link lives (two hours), so a late upload is removed too.
-const QUEUE_SETTLE_MS = 3 * 3_600_000;
 
 // deno-lint-ignore no-explicit-any
 export function supabaseSweepStore(admin: any, sendEmail: (to: string, subject: string, text: string) => Promise<boolean>): SweepStore {
@@ -57,11 +55,15 @@ export function supabaseSweepStore(admin: any, sendEmail: (to: string, subject: 
       await admin.from("script_reports").update({ email_outcome: sent ? "sent" : "failed" }).eq("request_id", requestId);
       return sent;
     },
-    async queuedPaths(limit) {
-      const rows = must(await admin.from("script_file_deletions").select("storage_path")
-        .lt("queued_at", new Date(Date.now() - QUEUE_SETTLE_MS).toISOString()).order("queued_at").limit(limit)) as
+    async removeUploads(requestId) {
+      const rows = must(await admin.from("script_report_files").select("storage_path").eq("request_id", requestId)) as
         { storage_path: string }[];
-      return rows.map((r) => r.storage_path);
+      return rows.length === 0 || !(await admin.storage.from(BUCKET).remove(rows.map((r) => r.storage_path))).error;
+    },
+    async queuedPaths(limit) {
+      const rows = must(await admin.from("script_file_deletions").select("storage_path, queued_at").order("queued_at")
+        .limit(limit)) as { storage_path: string; queued_at: string }[];
+      return rows.map((r) => ({ path: r.storage_path, queuedAt: r.queued_at }));
     },
     async removeObjects(paths) {
       return !(await admin.storage.from(BUCKET).remove(paths)).error;

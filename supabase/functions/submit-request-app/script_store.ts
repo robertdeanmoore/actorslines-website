@@ -1,6 +1,6 @@
 // Supabase side of `ScriptStore`. Service-role client only; callers check ownership first (script_intake.ts).
 
-import type { ScriptStore, StoredFile, StoredReport } from "./script_intake.ts";
+import type { OwnReport, ScriptStore, StoredFile, StoredReport } from "./script_intake.ts";
 import { WITHDRAWN_DESCRIPTION } from "./script_policy.ts";
 
 const BUCKET = "script-reports";
@@ -20,12 +20,23 @@ export function supabaseScriptStore(admin: any, supabaseUrl: string, serviceKey:
     .select("request_id, author_id, state, page_count, email_received, enhancement_requests(title)");
 
   return {
+    async listOwn(userId) {
+      // Service role: the author filter here is what keeps other members' reports out.
+      const rows = must(await admin.from("script_reports")
+        .select("request_id, client_report_id, received_at, state, released_version, enhancement_requests(title)")
+        .eq("author_id", userId).order("received_at", { ascending: false }).limit(100)) as
+        (Record<string, unknown> & { enhancement_requests: { title: string } | null })[];
+      return rows.map(({ enhancement_requests: r, ...row }) => ({ ...row, title: r?.title ?? "" })) as OwnReport[];
+    },
     async intakeOpen() {
       const row = must(await admin.from("script_report_settings").select("intake_open").maybeSingle()) as { intake_open: boolean } | null;
       return row?.intake_open === true;
     },
-    async waitingBytes() {
-      return Number(must(await admin.rpc("script_waiting_bytes")));
+    async waitingLoad(userId) {
+      const rows = must(await admin.rpc("script_load", { p_author: userId })) as { total_bytes: number; user_bytes: number }[];
+      // No row would mean the function changed; refuse rather than count zero.
+      if (!rows?.[0]) throw new Error("db no_load_row");
+      return { totalBytes: Number(rows[0].total_bytes), userBytes: Number(rows[0].user_bytes) };
     },
     async rateLimit(bucket, max, window) {
       const { data, error } = await admin.rpc("rate_limit_hit", { p_bucket: bucket, p_max: max, p_window: window });
@@ -54,7 +65,10 @@ export function supabaseScriptStore(admin: any, supabaseUrl: string, serviceKey:
         consent_at: report.consentAt, page_count: report.pages.length, flag_count: summary.flagCount,
         worst_page: summary.worstPage,
       });
-      if (head.error) { await undo(); return head.error.code === "23505" ? "duplicate" : null; }
+      if (head.error) {
+        await undo();
+        return head.error.code === "23505" ? "duplicate" : head.error.code === "SR001" ? "limit" : null;
+      }
       const pages = await admin.from("script_report_pages").insert(report.pages.map((p) => ({
         request_id: id, page_no: p.pageNo, printed_page: p.printedPage, page_checks: p.checks,
       })));
@@ -78,6 +92,12 @@ export function supabaseScriptStore(admin: any, supabaseUrl: string, serviceKey:
     async signedUpload(path, upsert) {
       const { data, error } = await admin.storage.from(BUCKET).createSignedUploadUrl(path, { upsert });
       return error || !data ? null : { signedUrl: data.signedUrl, token: data.token };
+    },
+    async objectSizes(requestId) {
+      const { data, error } = await admin.storage.from(BUCKET).list(`script/${requestId}`, { limit: 100 });
+      if (error) throw new Error("storage list");
+      return new Map((data as { name: string; metadata: { size?: number } | null }[])
+        .map((o) => [`script/${requestId}/${o.name}`, Number(o.metadata?.size ?? 0)]));
     },
     async download(path, max) {
       const resp = await fetch(`${supabaseUrl}/storage/v1/object/authenticated/${BUCKET}/${path}`, {
