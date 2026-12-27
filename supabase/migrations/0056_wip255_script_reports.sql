@@ -254,6 +254,20 @@ grant select (request_id, author_id, client_report_id, contract_version, edition
 drop policy if exists script_reports_read on public.script_reports;
 create policy script_reports_read on public.script_reports for select to authenticated
   using (author_id = auth.uid() or public.is_admin_aal2());
+
+drop policy if exists requests_script_aal2 on public.enhancement_requests;
+create policy requests_script_aal2 on public.enhancement_requests
+  as restrictive for all to authenticated
+  using (kind <> 'script' or author_id = auth.uid() or public.is_admin_aal2());
+drop policy if exists messages_script_aal2 on public.request_messages;
+create policy messages_script_aal2 on public.request_messages
+  as restrictive for all to authenticated
+  using (exists (select 1 from public.enhancement_requests r where r.id = request_id));
+drop policy if exists dev_notes_script_aal2 on public.dev_notes;
+create policy dev_notes_script_aal2 on public.dev_notes
+  as restrictive for all to authenticated
+  using (exists (select 1 from public.enhancement_requests r where r.id = request_id));
+
 drop policy if exists script_report_pages_admin_read on public.script_report_pages;
 create policy script_report_pages_admin_read on public.script_report_pages for select to authenticated
   using (public.is_admin_aal2());

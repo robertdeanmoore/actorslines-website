@@ -26,13 +26,14 @@ test("an unfinished upload loses its files after a day and is closed after 7 day
   assert.deepEqual(sweepAction(row(7, "uploading"), NOW), { requestId: 1, close: true, notify: false });
 });
 
-function fake(rows: SweepRow[], opts: { removeFails?: boolean; deleteFails?: boolean } = {}) {
+function fake(rows: SweepRow[], opts: { removeFails?: boolean; deleteFails?: boolean; stateNow?: string } = {}) {
   const calls: string[] = [];
   let queue = [{ path: "script/1/a.jpg", queuedAt: ago(1) }];
   const store: SweepStore = {
     candidates: async () => rows,
     deleteFiles: async (id) => { calls.push(`delete ${id}`); return !opts.deleteFails; },
     removeUploads: async (id) => { calls.push(`uploads ${id}`); return true; },
+    currentState: async (id) => opts.stateNow ?? rows.find((r) => r.request_id === id)?.state ?? null,
     closeNoFix: async (id) => { calls.push(`close ${id}`); return true; },
     notifyClosed: async (id) => { calls.push(`email ${id}`); return true; },
     queuedPaths: async () => queue,
@@ -62,3 +63,14 @@ test("no script title in the subject line", () => {
   assert.ok(!m.subject.includes("Secret"));
   assert.ok(m.text.includes("A Secret Play"));
 });
+
+test("one-day clean-up re-reads the state: a report completed during the run keeps its files", async () => {
+  const stale = fake([row(2, "uploading", true, 4)]);
+  await runScriptSweep(stale.store, NOW);
+  assert.ok(stale.calls.includes("uploads 4"));
+  const finished = fake([row(2, "uploading", true, 4)], { stateNow: "received" });
+  const out = await runScriptSweep(finished.store, NOW);
+  assert.ok(!finished.calls.includes("uploads 4"));
+  assert.equal(out.errors, 0);
+});
+
