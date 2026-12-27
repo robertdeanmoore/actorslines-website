@@ -1,6 +1,7 @@
 // Synthetic data only. No network, no database, no email: the store and the mail are fakes.
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { brevoMail } from "./mail.ts";
 import { ACTIONS, LINK_SECONDS, runReview, type Caller, type Deps, type ReviewReport, type ReviewStore } from "./review.ts";
 import { defaultMessage, deleteByAfterClose, longDate, OUTCOME_MARKER, outcomeEmail, outcomeFor, REASONS } from "./review_rules.ts";
 
@@ -348,4 +349,58 @@ test("held outcomes are readable by the admin only", async () => {
   const f = fake({ ...ON_NAS, pending_outcome: "fixed", fixed_in_version: "4.13.0" });
   const r = await runReview(f.deps, ADMIN, { action: "held" });
   assert.deepEqual(r.body.held, [{ request_id: 41, pending_outcome: "fixed", fixed_in_version: "4.13.0", nas_refusal: null }]);
+});
+
+// ---- An interrupted request must not lose the email (the function can be killed at any await).
+
+const EDITED = "Edited: only page 3 is too dark.";
+const PENDING_FIXED = { ...ON_NAS, pending_outcome: "fixed", fixed_in_version: "4.13.0", email_outcome: "held" };
+const SENDS: [string, Partial<ReviewReport>, Record<string, unknown>][] = [
+  ["reject", {}, { action: "reject", reasons: ["dark"], message: EDITED }],
+  ["outcome", ON_NAS, { action: "outcome", outcome: "scan_redo", reasons: ["dark"], message: EDITED }],
+  ["send-fixed", PENDING_FIXED, { action: "send-fixed", version: "4.13.0" }],
+  ["held fixed, then scan redo", PENDING_FIXED, { action: "outcome", outcome: "scan_redo", reasons: ["dark"], message: EDITED }],
+];
+
+test("a request killed during deletion or sending leaves an email that can still be sent, truthfully", async () => {
+  for (const [name, over, body] of SENDS) {
+    for (const hangAt of ["deleteFiles", "mail"] as const) {
+      const f = fake(over);
+      const real = { deleteFiles: f.deps.store.deleteFiles, mail: f.deps.mail };
+      if (hangAt === "mail") f.deps.mail = () => new Promise<boolean>(() => {});
+      else f.deps.store.deleteFiles = () => new Promise<boolean>(() => {});
+      void f.run(body);
+      await new Promise((r) => setTimeout(r, 20));
+      f.deps.mail = real.mail;
+      f.deps.store.deleteFiles = real.deleteFiles;
+      const label = `${name} killed at ${hangAt}`;
+      assert.ok(["held", "failed"].includes(f.report.email_outcome), `${label}: ${f.report.email_outcome}`);
+      await f.run({ action: f.report.email_outcome === "failed" ? "resend" : "delete-files" });
+      assert.equal(f.mails.length, 1, label);
+      assert.equal(f.report.email_outcome, "sent", label);
+      if (body.message) assert.ok(f.mails[0].text.includes(EDITED), label);
+      if (over.nas_received_at) assert.doesNotMatch(f.mails[0].text, /We have deleted/, label);
+    }
+  }
+});
+
+test("resend sends the edited text even when the thread copy was never saved, including 'Other'", async () => {
+  const f = fake(ON_NAS, { mailFails: true, threadFails: true });
+  await f.run({ action: "outcome", outcome: "scan_redo", reasons: ["other"], message: EDITED });
+  f.flags.mailFails = false;
+  f.flags.threadFails = false;
+  assert.equal((await f.run({ action: "resend" })).body.email, "sent");
+  assert.ok(f.mails[0].text.includes(EDITED));
+  assert.equal(f.thread.length, 1);
+  assert.equal(f.report.held_email, null);
+});
+
+test("a mail request that never answers is given up on", async () => {
+  const hanging = ((_: string, init: RequestInit) => new Promise((_ok, fail) => {
+    init.signal?.addEventListener("abort", () => fail(new Error("aborted")));
+  })) as unknown as typeof fetch;
+  const send = brevoMail(hanging, "key", "Actors Lines <hello@example.invalid>", 20);
+  const result = await Promise.race([
+    send("a@example.invalid", "s", "t"), new Promise((r) => setTimeout(() => r("still waiting"), 200))]);
+  assert.equal(result, false);
 });

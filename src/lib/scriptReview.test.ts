@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { keyAction, memberStatus, NAS_REFUSAL_LINES, nextZoom, pageFlags, pageProblems, queueTab, reportProblems, type KeyContext } from "./scriptReview.ts";
+import { canResend, loadScriptQueue, messageIsStale, needsYou, outcomeNotice, pagesGoneNote, keyAction, memberStatus, NAS_REFUSAL_LINES, nextZoom, pageFlags, pageProblems, queueTab, reportProblems, type KeyContext } from "./scriptReview.ts";
 
 const ctx: KeyContext = { inField: false, dialogOpen: false, enabled: true, zoomed: false, modifier: false };
 
@@ -44,4 +44,44 @@ test("each NAS refusal code has its line", () => {
 test("member status names the version once fixed", () => {
   assert.equal(memberStatus("fixed", "4.13.0").label, "Fixed in version 4.13.0");
   assert.match(memberStatus("received", null).line, /waiting for a first look/);
+});
+
+test("the screen says emailed only when the email was sent", () => {
+  for (const email of [undefined, null, "failed", "held"]) assert.doesNotMatch(outcomeNotice({ email }), /emailed|email sent/i);
+  assert.match(outcomeNotice({ email: "sent" }), /emailed/);
+});
+
+test("an edited message is stale once the reasons change", () => {
+  assert.equal(messageIsStale(null, ["dark"]), false);
+  assert.equal(messageIsStale(["dark"], ["dark"]), false);
+  assert.equal(messageIsStale(["dark"], ["dark", "blur"]), true);
+  assert.equal(messageIsStale(["dark"], ["blur"]), true);
+});
+
+test("'Pages deleted.' is claimed only when no copy is left", () => {
+  const base = { nas_received_at: null, purge_requested_at: null, purged_at: null, delete_by: "2027-04-01T00:00:00Z" };
+  assert.equal(pagesGoneNote(base), "Pages deleted.");
+  const onNas = { ...base, nas_received_at: "2027-01-01T00:00:00Z" };
+  assert.doesNotMatch(pagesGoneNote(onNas), /^Pages deleted/);
+  assert.match(pagesGoneNote({ ...onNas, purge_requested_at: "x" }), /Waiting for our server/);
+  assert.equal(pagesGoneNote({ ...onNas, purge_requested_at: "x", purged_at: "y" }), "Pages deleted.");
+});
+
+test("needs you: failed or unsent emails and fixes not sent; never withdrawn or waiting for our server", () => {
+  const r = { state: "scan_redo" as const, email_outcome: "sent", purge_requested_at: null, pending_outcome: null };
+  assert.equal(needsYou(r), false);
+  assert.equal(needsYou({ ...r, email_outcome: "failed" }), true);
+  assert.equal(needsYou({ ...r, email_outcome: "held" }), true);
+  assert.equal(needsYou({ ...r, email_outcome: "held", purge_requested_at: "x" }), false);
+  assert.equal(needsYou({ ...r, state: "looking", email_outcome: "held", pending_outcome: "fixed" }), true);
+  assert.equal(needsYou({ ...r, state: "withdrawn", email_outcome: "failed" }), false);
+  assert.equal(canResend({ state: "withdrawn", email_outcome: "failed" }), false);
+  assert.equal(canResend({ state: "scan_redo", email_outcome: "failed" }), true);
+});
+
+test("before the migrations are applied the queue load reports a failure and never throws", async () => {
+  const missing = { data: null, error: { code: "42P01" } };
+  const client = { from: () => ({ select: () => Object.assign(Promise.resolve(missing), { order: async () => missing }) }) };
+  const got = await loadScriptQueue(client, async () => ({ data: null, error: "not found" }));
+  assert.deepEqual(got, { rows: [], failed: true });
 });
