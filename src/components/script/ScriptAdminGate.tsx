@@ -3,7 +3,8 @@ import { supabase } from "../../lib/supabase";
 import MfaStepUp from "../MfaStepUp";
 import { Container } from "../ui/Layout";
 import Callout from "../ui/Callout";
-import { LoadingState } from "../ui/States";
+import { LoadingState, ErrorState } from "../ui/States";
+import { gateState, type GateState } from "../../lib/scriptReview";
 
 /**
  * Script reports are readable only with the second factor. A password-only (or trusted-device) admin session
@@ -11,10 +12,14 @@ import { LoadingState } from "../ui/States";
  * is separate, and when it has run this passes straight through.
  */
 export default function ScriptAdminGate({ children, onStepUp }: { children: ReactNode; onStepUp?: () => void }) {
-  const [state, setState] = useState<"checking" | "ok" | "code" | "enrol">("checking");
+  const [state, setState] = useState<"checking" | GateState>("checking");
   const check = useCallback(async () => {
-    const { data } = await supabase.auth.mfa.getAuthenticatorAssuranceLevel();
-    setState(data?.currentLevel === "aal2" ? "ok" : data?.nextLevel === "aal2" ? "code" : "enrol");
+    setState("checking");
+    try {
+      setState(gateState(await supabase.auth.mfa.getAuthenticatorAssuranceLevel()));
+    } catch {
+      setState("failed");
+    }
   }, []);
   useEffect(() => { void check(); }, [check]);
 
@@ -22,6 +27,7 @@ export default function ScriptAdminGate({ children, onStepUp }: { children: Reac
   return (
     <Container size="detail">
       {state === "checking" && <LoadingState label="Loading…" />}
+      {state === "failed" && <ErrorState message="Could not check your sign-in." onRetry={() => void check()} />}
       {state === "code" && (
         <MfaStepUp intro="Enter the 6-digit code from your authenticator app to see script reports."
           onDone={() => { void check().then(onStepUp); }} />
