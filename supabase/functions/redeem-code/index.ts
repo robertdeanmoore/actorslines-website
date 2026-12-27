@@ -7,14 +7,15 @@
 // POST { "code": "AL-XXXX-XXXX" }
 // Response 200: { ok, product_code, label, ends_at }
 // Errors: 400 bad_request · 401 not_authenticated · 404 code_invalid · 410 code_expired ·
-//         409 code_exhausted · 429 rate_limited · 500 server_error
+//         409 code_exhausted · 429 rate_limited · 500 server_error (detail is logged, never returned)
 //
 // Every refused code leaves one licence_audit row (migration 0053, DEF183). The submitted code and its
 // hash are never stored or logged.
 
 import { createClient } from "jsr:@supabase/supabase-js@2";
 import { canonicalCode } from "./code.ts";
-import { auditReason, REDEEM_LIMIT, redeemBucket } from "./refusal.ts";
+import { RATE_LIMIT_MESSAGE, redeemAllowed, SERVER_ERROR_MESSAGE } from "./limit.ts";
+import { auditReason } from "./refusal.ts";
 
 const ALLOWED_ORIGINS = new Set(["https://actorslines.app", "https://www.actorslines.app"]);
 
@@ -51,6 +52,11 @@ Deno.serve(async (req) => {
     });
   };
 
+  const serverError = (detail: unknown) => {
+    console.error("[redeem-code] server error detail", detail);
+    return fail(500, "server_error", SERVER_ERROR_MESSAGE);
+  };
+
   try {
     const body = await req.json().catch(() => ({}));
     const rawCode = typeof body.code === "string" ? body.code : "";
@@ -69,12 +75,9 @@ Deno.serve(async (req) => {
       Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!,
     );
 
-    // Per-user attempt limit: slows code guessing and caps audit growth. Fails closed if the limiter errors.
-    const { data: allowed, error: limitErr } = await admin.rpc("rate_limit_hit", {
-      p_bucket: redeemBucket(user.id), p_max: REDEEM_LIMIT.max, p_window: REDEEM_LIMIT.window,
-    });
-    if (limitErr) return fail(500, "server_error", "Something went wrong. Please try again shortly.");
-    if (allowed !== true) return fail(429, "rate_limited", "Too many attempts. Please wait an hour, then try again.");
+    if (!(await redeemAllowed((args) => admin.rpc("rate_limit_hit", args), user.id))) {
+      return fail(429, "rate_limited", RATE_LIMIT_MESSAGE);
+    }
 
     // Best effort: a failed audit write is logged by code and never changes the answer to the user.
     const auditRefusal = async (code: string) => {
@@ -98,9 +101,9 @@ Deno.serve(async (req) => {
         await auditRefusal(mapped.code);
         return fail(mapped.status, mapped.code, "This code isn't valid, has expired, or has already been fully used.");
       }
-      return fail(500, "server_error", error.message);
+      return serverError(error.message);
     }
-    if (!rows || rows.length === 0) return fail(500, "server_error", "redeem_code_tx returned nothing");
+    if (!rows || rows.length === 0) return serverError("redeem_code_tx returned nothing");
 
     const result = rows[0] as { product_code: string; label: string; ends_at: string };
     console.log(`[redeem-code] redeemed user=${user.id} product=${result.product_code}`);
@@ -109,7 +112,6 @@ Deno.serve(async (req) => {
       { headers: { ...cors, "Content-Type": "application/json" } },
     );
   } catch (e) {
-    console.error("[redeem-code] unhandled error", e);
-    return fail(500, "server_error", e instanceof Error ? e.message : "Unexpected error");
+    return serverError(e);
   }
 });

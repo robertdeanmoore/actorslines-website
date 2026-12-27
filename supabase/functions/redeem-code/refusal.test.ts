@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { auditReason, REDEEM_LIMIT, redeemBucket } from "./refusal.ts";
+import { auditReason } from "./refusal.ts";
 
 const read = (p: string) => readFileSync(new URL(p, import.meta.url), "utf8");
 const fn = read("./index.ts");
@@ -12,11 +12,9 @@ test("each refusal maps to a reason the migration accepts", () => {
   assert.deepEqual(allowed, ["malformed", "invalid", "expired", "exhausted"]);
   assert.deepEqual(["malformed", "code_invalid", "code_expired", "code_exhausted"].map(auditReason), allowed);
 });
-test("limit is per user and checked before the code is redeemed", () => {
-  assert.equal(REDEEM_LIMIT.max, 10);
-  assert.notEqual(redeemBucket("a"), redeemBucket("b"));
-  assert.ok(fn.indexOf('rpc("rate_limit_hit"') > 0);
-  assert.ok(fn.indexOf('rpc("rate_limit_hit"') < fn.indexOf('rpc("redeem_code_tx"'));
+test("the attempt limit is checked before the code is redeemed", () => {
+  assert.ok(fn.indexOf("redeemAllowed((args)") > 0);
+  assert.ok(fn.indexOf("redeemAllowed((args)") < fn.indexOf('rpc("redeem_code_tx"'));
 });
 test("both refusal paths are audited", () => {
   assert.ok(fn.includes('await auditRefusal("malformed")'));
