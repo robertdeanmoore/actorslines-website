@@ -168,6 +168,31 @@ async function removeFiles(d: NasDeps, requestId: number): Promise<void> {
   if (!res.ok) console.error(`[inlet] script-confirm object removal queued request_id=${requestId}`);
 }
 
+/**
+ * For a purge the member is told the pages are deleted, so it must be true of the website too: list the report's
+ * folder, remove what is there and look again. Any doubt throws, so purged_at stays empty, no email goes and the
+ * NAS asks again. The folder itself is the truth: rows may already be gone after an earlier failed removal.
+ */
+async function removeAllOfReport(d: NasDeps, requestId: number): Promise<void> {
+  await removeFiles(d, requestId);
+  const list = async () => {
+    const res = await d.fetchFn(`${d.supabaseUrl}/storage/v1/object/list/${BUCKET}`, {
+      method: "POST", headers: headers(d), body: JSON.stringify({ prefix: `script/${requestId}`, limit: 1000 }),
+    });
+    if (!res.ok) throw new Error(`list ${res.status}`);
+    const out = await res.json();
+    if (!Array.isArray(out)) throw new Error("list shape");
+    return (out as { name: string }[]).map((o) => `script/${requestId}/${o.name}`);
+  };
+  const left = await list();
+  if (left.length === 0) return;
+  const res = await d.fetchFn(`${d.supabaseUrl}/storage/v1/object/${BUCKET}`, {
+    method: "DELETE", headers: headers(d), body: JSON.stringify({ prefixes: left }),
+  });
+  if (!res.ok) throw new Error(`remove ${res.status}`);
+  if ((await list()).length > 0) throw new Error("objects remain");
+}
+
 async function confirm(d: NasDeps, body: Record<string, unknown>, now: Date): Promise<NasReply> {
   const { request_id: id, result, code, handoff_at: handoff } = body;
   if (!isId(id) || (result !== "received" && result !== "refused" && result !== "purged")) return badRequest();
@@ -243,7 +268,7 @@ export function personalDetailsEmail(
 async function purged(d: NasDeps, report: StateRow, now: Date): Promise<NasReply> {
   const id = report.request_id;
   if (!report.purge_requested_at) return reply({ error: "conflict" }, 409);
-  await removeFiles(d, id);
+  await removeAllOfReport(d, id);
   await rows(d, `script_reports?request_id=eq.${id}&purge_requested_at=not.is.null&purged_at=is.null`,
     { method: "PATCH", body: JSON.stringify({ purged_at: now.toISOString() }) });
   // Claim the held email before sending, as "failed": a repeat cannot send twice, and a crash between here

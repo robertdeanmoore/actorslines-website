@@ -43,7 +43,7 @@ NAS review route are later slices. Not open to members until `script_report_sett
   `nas_refusal` set) and applies only to the hand-off it names.
 - SCR-16: `script-status` answers `live`, `withdrawn`, `expired` (closed without a fix), `deleted` or
   `unknown`. The NAS deletes its copy only on `withdrawn`, `expired` or `deleted`, or at its own dates.
-- SCR-19: Purge. When `purge_requested_at` is set, `script-status` answers `purge` and `script-pending` lists
+- SCR-19: Purge. When `purge_requested_at` is set, `script-status` answers `purge` and `script-pending` lists The website's own copy is checked too (the report's storage folder is listed and must be empty); until then nothing is marked purged and nothing is sent.
   the number under `purge` until the NAS sends `script-confirm` "purged". That sets `purged_at` and, if the
   outcome is personal details, sends email 2.2a once (held until then; a failed send shows as failed).
 - SCR-17: The script routes accept no query parameters, and repeating any call changes nothing further.

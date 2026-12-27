@@ -212,6 +212,8 @@ function purgeWorld(row: Record<string, unknown>, mailOk = true) {
   const sent: { to: string; subject: string; text: string }[] = [];
   const messages: unknown[] = [];
   const fail = { once: "" };
+  // What is really in storage, apart from the file rows; "stuck" refuses removal.
+  const storage = { objects: ["p1.jpg"], stuck: false, listDown: false };
   const fetchFn = (async (input: string, init: RequestInit = {}) => {
     const url = decodeURIComponent(String(input));
     const method = init.method ?? "GET";
@@ -220,7 +222,13 @@ function purgeWorld(row: Record<string, unknown>, mailOk = true) {
       return new Response("no", { status: 500 });
     }
     let out: unknown = [];
-    if (url.includes("/auth/v1/admin/users/")) out = { email: "m@example.invalid" };
+    if (url.includes("/object/list/")) {
+      if (storage.listDown) return new Response("no", { status: 500 });
+      out = storage.objects.map((name) => ({ name }));
+    } else if (url.endsWith("/object/script-reports") && method === "DELETE") {
+      if (storage.stuck) return new Response("no", { status: 500 });
+      storage.objects = [];
+    } else if (url.includes("/auth/v1/admin/users/")) out = { email: "m@example.invalid" };
     else if (url.includes("/profiles?")) out = [{ display_name: "Ada" }];
     else if (url.includes("/request_messages")) messages.push(JSON.parse(String(init.body)));
     else if (url.includes("/script_report_files?")) out = [];
@@ -244,7 +252,7 @@ function purgeWorld(row: Record<string, unknown>, mailOk = true) {
       return mailOk;
     },
   };
-  return { d, state, sent, messages, fail };
+  return { d, state, sent, messages, fail, storage };
 }
 
 const PURGED = { request_id: 7, result: "purged" };
@@ -293,4 +301,18 @@ test("purge: refused unless asked for; no email for other reasons", async () => 
   const other = purgeWorld({ reject_reasons: ["other"] });
   assert.equal((await call(other.d, "script-confirm", PURGED)).status, 200);
   assert.equal(other.sent.length, 0);
+});
+
+test("purge: no purged_at and no email until the website copy is really gone, then one email on retry", async () => {
+  const w = purgeWorld({});
+  for (const broken of [{ stuck: true, listDown: false }, { stuck: false, listDown: true }]) {
+    Object.assign(w.storage, broken);
+    assert.equal((await call(w.d, "script-confirm", PURGED)).status, 502);
+    assert.equal(w.state.purged_at, null);
+    assert.equal(w.sent.length, 0);
+  }
+  Object.assign(w.storage, { stuck: false, listDown: false });
+  assert.equal((await call(w.d, "script-confirm", PURGED)).body.status, "purged");
+  assert.deepEqual(w.storage.objects, []);
+  assert.equal(w.sent.length, 1);
 });
