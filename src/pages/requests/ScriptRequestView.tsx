@@ -23,6 +23,7 @@ export default function ScriptRequestView({ request, onChange }: { request: Enha
   const [reply, setReply] = useState("");
   const [confirming, setConfirming] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [sending, setSending] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const load = useCallback(async () => {
@@ -89,18 +90,20 @@ export default function ScriptRequestView({ request, onChange }: { request: Enha
         )}
         <form className="mt-4 flex items-end gap-2" onSubmit={async (e) => {
           e.preventDefault();
-          if (!reply.trim()) return;
+          if (!reply.trim() || sending) return;
+          setSending(true);
           const sent = await supabase.from("request_messages").insert({
             request_id: request.id, author_kind: "user", author_id: session!.user.id, body: reply.trim(),
           });
           if (sent.error) setError("Could not send your message.");
           else setReply("");
           await load();
+          setSending(false);
         }}>
           <Field label="Message" className="flex-1">
             {(control) => <Input {...control} value={reply} onChange={(e) => setReply(e.target.value)} placeholder="Add a message…" maxLength={4000} />}
           </Field>
-          <Button type="submit">Send</Button>
+          <Button type="submit" busy={sending} disabled={sending}>Send</Button>
         </form>
       </Card>
 

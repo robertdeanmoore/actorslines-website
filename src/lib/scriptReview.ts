@@ -148,3 +148,70 @@ export function keyAction(key: string, c: KeyContext): KeyAction | null {
 
 export const ZOOM_STEPS = [1, 1.5, 2.5, 4];
 export const nextZoom = (z: number): number => ZOOM_STEPS[(ZOOM_STEPS.indexOf(z) + 1) % ZOOM_STEPS.length];
+
+/** The notice after an action that can send email. "Emailed" only when it was. */
+export function outcomeNotice(r: Record<string, unknown>): string {
+  if (r.purge) return "Our server has been asked to delete the pages. The email goes once it has.";
+  if (r.email === "sent") return "Done. The member has been emailed.";
+  if (r.email === "held") return "Saved. Nothing is sent until the pages are deleted.";
+  if (r.email === "failed") return "Saved, but the email did not send.";
+  return "Saved. No email has been sent.";
+}
+
+/** True when the message was edited for a different set of reasons. */
+export function messageIsStale(editedFor: readonly string[] | null, reasons: readonly string[]): boolean {
+  return editedFor !== null && editedFor.join() !== reasons.join();
+}
+
+/** Said where the pages were, once the website has no copy. */
+export function pagesGoneNote(
+  r: Pick<ScriptReportRow, "nas_received_at" | "purge_requested_at" | "delete_by"> & { purged_at?: string | null },
+): string {
+  if (!r.nas_received_at || r.purged_at) return "Pages deleted.";
+  if (r.purge_requested_at) return "The website copy is deleted. Waiting for our server to delete its copy.";
+  return "The website copy is deleted. The pages may still be on our own server.";
+}
+
+type EmailState = Pick<ScriptReportRow, "state" | "email_outcome">;
+export const canResend = (r: EmailState): boolean => r.state !== "withdrawn" && r.email_outcome === "failed";
+
+/** Waiting on Robert: an email not sent, or a fix not yet announced. */
+export function needsYou(r: EmailState & Pick<ScriptReportRow, "purge_requested_at" | "pending_outcome">): boolean {
+  if (r.state === "withdrawn") return false;
+  if (r.pending_outcome === "fixed" || r.email_outcome === "failed") return true;
+  return r.email_outcome === "held" && !r.purge_requested_at && !isOpen(r.state);
+}
+
+type Result = { data: unknown; error: unknown };
+type Table = { select(columns: string): PromiseLike<Result> & { order(column: string): PromiseLike<Result> } };
+
+/** The script queue's three reads. Fails quietly (for example before the migrations are applied). */
+export async function loadScriptQueue(
+  client: { from(table: string): unknown },
+  held: () => Promise<{ data: { held: HeldRow[] } | null; error: string | null }>,
+): Promise<{ rows: (ScriptReportRow & { title: string; problems: string[] })[]; failed: boolean }> {
+  const table = (name: string) => client.from(name) as Table;
+  try {
+    const [reports, pages, kept] = await Promise.all([
+      table("script_reports").select(`${ADMIN_COLUMNS}, enhancement_requests(title)`).order("request_id"),
+      table("script_report_pages").select("request_id, page_checks"),
+      held(),
+    ]);
+    if (reports.error || pages.error || kept.error) return { rows: [], failed: true };
+    const byReport = new Map<number, { page_checks: PageChecks }[]>();
+    for (const p of (pages.data ?? []) as { request_id: number; page_checks: PageChecks }[]) {
+      byReport.set(p.request_id, [...(byReport.get(p.request_id) ?? []), p]);
+    }
+    const heldById = new Map((kept.data?.held ?? []).map((h) => [h.request_id, h]));
+    const found = (reports.data ?? []) as (ScriptReportRow & { enhancement_requests?: { title: string } })[];
+    return {
+      failed: false,
+      rows: found.map((r) => ({
+        ...r, ...heldById.get(r.request_id), title: r.enhancement_requests?.title ?? "",
+        problems: reportProblems(byReport.get(r.request_id) ?? []),
+      })),
+    };
+  } catch {
+    return { rows: [], failed: true };
+  }
+}

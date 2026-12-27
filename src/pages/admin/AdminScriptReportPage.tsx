@@ -4,7 +4,7 @@ import { supabase } from "../../lib/supabase";
 import { invokeScript } from "../../lib/scriptReviewApi";
 import type { EnhancementRequest, RequestMessage } from "../../lib/types";
 import {
-  ADMIN_COLUMNS, NAS_REFUSAL_LINES, isOpen, keyAction, memberStatus, nextZoom, pageFlags, pageProblems, queueTab, type HeldRow, type PageChecks,
+  ADMIN_COLUMNS, NAS_REFUSAL_LINES, canResend, outcomeNotice, pagesGoneNote, isOpen, keyAction, memberStatus, nextZoom, pageFlags, pageProblems, queueTab, type HeldRow, type PageChecks,
   type ScriptReportRow,
 } from "../../lib/scriptReview";
 import {
@@ -59,7 +59,9 @@ export default function AdminScriptReportPage({ requestId }: { requestId: number
   const [loadError, setLoadError] = useState(false);
   const [links, setLinks] = useState<PageLink[] | null>(null);
   const [linkError, setLinkError] = useState<string | null>(null);
-  const refetched = useRef(false);
+  const refetchedAt = useRef(0);
+  const [decided, setDecided] = useState(false);
+  const [sending, setSending] = useState(false);
   const [index, setIndex] = useState(0);
   const [zoom, setZoom] = useState(1);
   const [dialog, setDialog] = useState<Dialog>(null);
@@ -111,13 +113,13 @@ export default function AdminScriptReportPage({ requestId }: { requestId: number
   const hasFiles = (data?.fileCount ?? 0) > 0;
   useEffect(() => { if (hasFiles) void loadLinks(); else setLinks(null); }, [hasFiles, loadLinks]);
 
-  // Links last five minutes: fetch new ones once without fuss, then ask.
+  // Links last five minutes: fetch new ones without fuss, but not twice within a minute.
   const onImageError = () => {
-    if (refetched.current) {
+    if (Date.now() - refetchedAt.current < 60_000) {
       setLinkError("These pages need reloading.");
       return;
     }
-    refetched.current = true;
+    refetchedAt.current = Date.now();
     void loadLinks();
   };
 
@@ -126,10 +128,13 @@ export default function AdminScriptReportPage({ requestId }: { requestId: number
     busyRef.current = true;
     setBusy(true);
     setActionError(null);
+    setNotice(null);
+    setDecided(false);
     const { data: result, error } = await invokeScript("script-admin", { ...body, request_id: requestId });
     if (error) setActionError(error);
     else {
       setNotice(done(result ?? {}));
+      setDecided(body.action === "reject" || body.action === "approve");
       setDialog(null);
     }
     await load();
@@ -145,6 +150,8 @@ export default function AdminScriptReportPage({ requestId }: { requestId: number
   const position = data ? data.queue.indexOf(requestId) : -1;
   const prevId = data ? [...data.queue].reverse().find((n) => n < requestId) : undefined;
   const nextId = data?.queue.find((n) => n > requestId);
+  // After a decision, go on to the next waiting report, wrapping round to the oldest.
+  const onwardId = nextId ?? data?.queue.find((n) => n !== requestId);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -191,11 +198,6 @@ export default function AdminScriptReportPage({ requestId }: { requestId: number
     name: data.memberName, id: requestId, title: data.request.title, onOurServer: !!report.nas_received_at,
     deleteByMs: deleteByAfterClose(report.received_at, Date.now()),
   };
-  const outcomeSent = (r: Record<string, unknown>) =>
-    r.purge ? "Our server has been asked to delete the pages. The email goes once it has."
-      : r.email === "held" ? "Saved. Nothing is sent until the pages are deleted."
-      : r.email === "sent" ? "Done. The member has been emailed." : "Saved, but the email did not send.";
-
   return (
     <Container size="page" className="al-members al-report-page">
       <div className="al-report-nav">
@@ -216,14 +218,21 @@ export default function AdminScriptReportPage({ requestId }: { requestId: number
       </p>
 
       {!online && <Callout tone="warning">You are offline.</Callout>}
-      {notice && <Callout tone="success">{notice}</Callout>}
+      {notice && (
+        <Callout tone="success">
+          {notice}{" "}
+          {decided && onwardId && (
+            <Button variant="secondary" onClick={() => navigate(`/admin/requests/${onwardId}`)}>Next report</Button>
+          )}
+        </Callout>
+      )}
       {actionError && !dialog && <Callout tone="error">{actionError}</Callout>}
       {report.state === "uploading" && (
         <Callout tone="warning">Some files have not arrived. You can reject this report, but not send it to the labeller yet.</Callout>
       )}
       {report.state === "withdrawn" && <Callout tone="note">Withdrawn. Pages and description deleted.</Callout>}
       {report.email_received === "failed" && <Callout tone="warning">The "we have your report" email did not send.</Callout>}
-      {report.email_outcome === "failed" && (
+      {canResend(report) && (
         <Callout tone="error">
           Saved, but the email did not send.{" "}
           <Button variant="secondary" busy={busy} disabled={!online}
@@ -236,7 +245,7 @@ export default function AdminScriptReportPage({ requestId }: { requestId: number
         <Callout tone="error">
           The pages have not been deleted.{" "}
           <Button variant="secondary" busy={busy} disabled={!online}
-            onClick={() => void act({ action: "delete-files" }, () => "Page files deleted.")}>
+            onClick={() => void act({ action: "delete-files" }, (r) => (r.email === "sent" ? "Website copy deleted and email sent." : "Website copy deleted."))}>
             Try again
           </Button>
         </Callout>
@@ -260,7 +269,8 @@ export default function AdminScriptReportPage({ requestId }: { requestId: number
           The email has not been sent, because the pages are not deleted yet.{" "}
           <Button variant="secondary" busy={busy} disabled={!online}
             onClick={() => void act({ action: "delete-files" },
-              (r) => (r.email === "failed" ? "Pages deleted. The email did not send." : "Pages deleted and email sent."))}>
+              (r) => (r.email === "sent" ? "Pages deleted and email sent."
+              : r.email === "failed" ? "Pages deleted. The email did not send." : "Pages deleted. No email was sent."))}>
             Delete the pages and send
           </Button>
         </Callout>
@@ -286,11 +296,11 @@ export default function AdminScriptReportPage({ requestId }: { requestId: number
           {linkError && (
             <Callout tone="error">
               {linkError}{" "}
-              <Button variant="secondary" onClick={() => { refetched.current = false; setLinkError(null); void loadLinks(); }}>Reload pages</Button>
+              <Button variant="secondary" onClick={() => { refetchedAt.current = 0; setLinkError(null); void loadLinks(); }}>Reload pages</Button>
             </Callout>
           )}
           {!hasFiles && (
-            <Card><p>{report.nas_received_at && open ? "The pages are on our own server. The website copy is deleted." : "Pages deleted."}</p></Card>
+            <Card><p>{report.nas_received_at && open ? "The pages are on our own server. The website copy is deleted." : pagesGoneNote(report)}</p></Card>
           )}
         </div>
         <aside className="al-report-facts">
@@ -368,17 +378,19 @@ export default function AdminScriptReportPage({ requestId }: { requestId: number
         </ul>
         <form className="al-report-outcome" onSubmit={async (e) => {
           e.preventDefault();
-          if (!reply.trim()) return;
+          if (!reply.trim() || sending) return;
+          setSending(true);
           const { error } = await supabase.from("request_messages")
             .insert({ request_id: requestId, author_kind: "admin", body: reply.trim() });
           if (error) setActionError("Could not send your message.");
           else setReply("");
           await load();
+          setSending(false);
         }}>
           <Field label="Reply">
             {(control) => <Input {...control} value={reply} onChange={(e) => setReply(e.target.value)} maxLength={4000} />}
           </Field>
-          <Button type="submit" disabled={!online}>Send</Button>
+          <Button type="submit" busy={sending} disabled={!online || sending}>Send</Button>
         </form>
       </details>
       <p><Button variant="ghost" onClick={() => setDialog("help")}>Keyboard shortcuts (?)</Button></p>
@@ -394,14 +406,14 @@ export default function AdminScriptReportPage({ requestId }: { requestId: number
           onClose={() => setDialog(null)}
           onSubmit={(reasons: ReasonCode[], message: string, outcome) => void act(
             dialog === "reject" ? { action: "reject", reasons, message } : { action: "outcome", outcome, reasons, message },
-            outcomeSent)}
+            outcomeNotice)}
         />
       )}
       <ConfirmDialog open={dialog === "approve"} onClose={() => setDialog(null)} busy={busy}
         title={`Send ${report.page_count} ${report.page_count === 1 ? "page" : "pages"} to the labeller?`}
         description={actionError && <span className="al-report-email text-danger" role="alert">{actionError}</span>}
         confirmLabel="Send to labeller"
-        onConfirm={() => void act({ action: "approve" }, () => "Sent to the labeller. Waiting for NAS.")} />
+        onConfirm={() => void act({ action: "approve" }, () => "Sent to the labeller. Waiting for our server.")} />
       {dialog === "send-fixed" && report.fixed_in_version && (() => {
         const preview = outcomeEmail("fixed", { ...emailContext, version: report.fixed_in_version });
         return (
@@ -412,7 +424,7 @@ export default function AdminScriptReportPage({ requestId }: { requestId: number
               {actionError && <span className="al-report-email text-danger" role="alert">{actionError}</span>}
             </>}
             confirmLabel="Version is live, send"
-            onConfirm={() => void act({ action: "send-fixed", version: report.fixed_in_version }, outcomeSent)} />
+            onConfirm={() => void act({ action: "send-fixed", version: report.fixed_in_version }, outcomeNotice)} />
         );
       })()}
       <Modal open={dialog === "help"} onClose={() => setDialog(null)} title="Keyboard shortcuts">

@@ -5,6 +5,7 @@ import { LoadingState, ErrorState } from "../../components/ui/States";
 import { Container } from "../../components/ui/Layout";
 import AdminRequestPage from "./AdminRequestPage";
 import AdminScriptReportPage from "./AdminScriptReportPage";
+import ScriptAdminGate from "../../components/script/ScriptAdminGate";
 
 /** A script report has its own screen: none of the support or enhancement controls may appear on it. */
 export default function AdminRequestRoute() {
@@ -29,5 +30,5 @@ export default function AdminRequestRoute() {
     return <Container size="detail"><ErrorState message="Could not load this request." onRetry={() => setAttempt((n) => n + 1)} /></Container>;
   }
   if (!found || found.id !== id) return <Container size="detail"><LoadingState label="Loading…" /></Container>;
-  return found.kind === "script" ? <AdminScriptReportPage key={id} requestId={Number(id)} /> : <AdminRequestPage />;
+  return found.kind === "script" ? <ScriptAdminGate key={id}><AdminScriptReportPage requestId={Number(id)} /></ScriptAdminGate> : <AdminRequestPage />;
 }

@@ -61,6 +61,11 @@ NAS review route are later slices. Not open to members until `script_report_sett
   website deletion fails, the email is held and the admin screen offers "Delete the pages and send"; it is
   sent once.
 - SCR-39: A report the NAS turns back shows why, in "To look at", and can be sent again or rejected.
+- SCR-40: The outcome email is stored with the state change and cleared once sent, so a killed request leaves
+  "held" or "failed", never a lost email. Resend uses the stored wording. Mail requests give up after 10 s.
+- SCR-41: Changing reasons after editing the message asks: new wording, or keep the edited text.
+- SCR-42: Script screens ask a password-only admin for the authenticator code.
+- SCR-43: "Needs you" lists unsent emails and fixes not yet announced. A decision offers "Next report".
 
 ## Operate
 

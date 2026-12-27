@@ -8,6 +8,7 @@
 // Secrets (names only): SUPABASE_URL, SUPABASE_ANON_KEY, SUPABASE_SERVICE_ROLE_KEY, BREVO_API_KEY, MAIL_FROM.
 
 import { createClient } from "jsr:@supabase/supabase-js@2";
+import { brevoMail } from "./mail.ts";
 import { runReview, type Caller } from "./review.ts";
 import { supabaseReviewStore } from "./review_store.ts";
 
@@ -22,18 +23,8 @@ function corsHeadersFor(req: Request): Record<string, string> {
   };
 }
 
-async function sendEmail(to: string, subject: string, text: string): Promise<boolean> {
-  const [fromName, fromEmail] =
-    (Deno.env.get("MAIL_FROM") ?? "Actors Lines <hello@actorslines.app>")
-      .match(/^(.*) <(.*)>$/)?.slice(1) ?? ["Actors Lines", "hello@actorslines.app"];
-  const resp = await fetch("https://api.brevo.com/v3/smtp/email", {
-    method: "POST",
-    headers: { "api-key": Deno.env.get("BREVO_API_KEY") ?? "", "Content-Type": "application/json" },
-    body: JSON.stringify({ sender: { name: fromName, email: fromEmail }, to: [{ email: to }], subject, textContent: text }),
-  });
-  if (!resp.ok) console.error(`[script-admin] brevo send failed status=${resp.status}`);
-  return resp.ok;
-}
+const sendEmail = brevoMail(fetch, Deno.env.get("BREVO_API_KEY") ?? "",
+  Deno.env.get("MAIL_FROM") ?? "Actors Lines <hello@actorslines.app>");
 
 Deno.serve(async (req) => {
   const cors = corsHeadersFor(req);

@@ -7,6 +7,7 @@ import {
   aloneReason, defaultMessage, emailKind, HANDWRITTEN_NOTES_PARAGRAPH, MAX_MESSAGE, normaliseReasons, outcomeEmail,
   outcomeFor, REASONS, type ReasonCode,
 } from "../../../supabase/functions/script-admin/review_rules.ts";
+import { messageIsStale } from "../../lib/scriptReview";
 
 export type EmailContext = { name: string; id: number; title: string; onOurServer: boolean; deleteByMs: number };
 
@@ -30,16 +31,18 @@ type Props = {
 /** Reasons, an editable message and the exact email, for Reject and for the two "no fix" outcomes. */
 export default function OutcomeDialog(p: Props) {
   const [chosen, setChosen] = useState<ReasonCode[]>([]);
-  const [edited, setEdited] = useState<string | null>(null);
+  const [edited, setEdited] = useState<{ text: string; for: ReasonCode[] } | null>(null);
   const reasons = normaliseReasons(chosen);
   const alone = aloneReason(reasons);
   const locked = alone !== null;
   // Once the pages are on the server, this one waits for its deletion before anything is sent.
   const waits = alone === "personal_details" && p.email.onOurServer;
-  const message = locked || edited === null ? defaultMessage(reasons) : edited;
+  const message = locked || edited === null ? defaultMessage(reasons) : edited.text;
+  // Reasons changed since the edit: Robert chooses, the two are never sent mismatched without saying.
+  const stale = !locked && messageIsStale(edited?.for ?? null, reasons);
   const outcome = reasons.length ? outcomeFor(reasons) : p.only ?? "scan_redo";
   const offered = REASONS.filter((r) => !p.only || (r.outcome === p.only && r.code !== "files_damaged"));
-  const ready = reasons.length > 0 && message.trim().length > 0 && message.length <= MAX_MESSAGE && !p.offline;
+  const ready = reasons.length > 0 && message.trim().length > 0 && message.length <= MAX_MESSAGE && !p.offline && !stale;
   const preview = outcomeEmail(emailKind(outcome, reasons), { ...p.email, message: message.trim() });
 
   const toggle = (code: ReasonCode, on: boolean) =>
@@ -64,17 +67,24 @@ export default function OutcomeDialog(p: Props) {
         ))}
       </fieldset>
       {reasons.includes("other") && !locked && (
-        <Button variant="ghost" onClick={() => setEdited([message.trim(), HANDWRITTEN_NOTES_PARAGRAPH].filter(Boolean).join("\n\n"))}>
+        <Button variant="ghost" onClick={() => setEdited({ text: [message.trim(), HANDWRITTEN_NOTES_PARAGRAPH].filter(Boolean).join("\n\n"), for: reasons })}>
           Add the "handwritten notes on top of print" paragraph
         </Button>
       )}
       <Field label="Message to the member" help={locked ? "This reason always uses its own wording." : "Blame the scan, never the person."}
         error={message.length > MAX_MESSAGE ? `At most ${MAX_MESSAGE} characters.` : undefined}>
         {(control) => (
-          <Textarea {...control} rows={6} value={message} readOnly={locked} onChange={(e) => setEdited(e.target.value)} />
+          <Textarea {...control} rows={6} value={message} readOnly={locked} onChange={(e) => setEdited({ text: e.target.value, for: reasons })} />
         )}
       </Field>
-      <details>
+      {stale && (
+        <Callout tone="warning">
+          You changed the reasons after editing the message.{" "}
+          <Button variant="secondary" onClick={() => setEdited(null)}>Use the new wording</Button>{" "}
+          <Button variant="ghost" onClick={() => setEdited({ text: message, for: reasons })}>Keep my text</Button>
+        </Callout>
+      )}
+      <details open>
         <summary>Email preview</summary>
         <p className="text-sm"><strong>Subject:</strong> {preview.subject}</p>
         <p className="al-report-email">{preview.text}</p>

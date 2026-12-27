@@ -15,10 +15,11 @@ import {
 } from "../../lib/adminQueueSort";
 import { Container } from "../../components/ui/Layout";
 import { Badge, StatusBadge as UiStatusBadge } from "../../components/ui/Badge";
-import { LoadingState, EmptyState } from "../../components/ui/States";
+import { LoadingState, EmptyState, ErrorState } from "../../components/ui/States";
+import ScriptAdminGate from "../../components/script/ScriptAdminGate";
 import ScriptQueue, { type ScriptQueueRow } from "../../components/script/ScriptQueue";
 import {
-  ADMIN_COLUMNS, memberStatus, queueTab, reportProblems, type HeldRow, type PageChecks, type ScriptReportRow,
+  loadScriptQueue, memberStatus, queueTab, type HeldRow,
 } from "../../lib/scriptReview";
 import { invokeScript } from "../../lib/scriptReviewApi";
 
@@ -109,29 +110,23 @@ export default function AdminQueuePage() {
     };
   }, [filter, kindFilter]);
 
+  const [scriptsFailed, setScriptsFailed] = useState(false);
+  const [scriptsAttempt, setScriptsAttempt] = useState(0);
+  const reloadScripts = () => { setScriptsLoading(true); setScriptsAttempt((n) => n + 1); };
+
   useEffect(() => {
     let cancelled = false;
-    Promise.all([
-      supabase.from("script_reports").select(`${ADMIN_COLUMNS}, enhancement_requests(title)`).order("request_id"),
-      supabase.from("script_report_pages").select("request_id, page_checks"),
-      invokeScript<{ held: HeldRow[] }>("script-admin", { action: "held" }),
-    ]).then(([reports, pages, held]) => {
-      if (cancelled) return;
-      const byReport = new Map<number, { page_checks: PageChecks }[]>();
-      for (const p of (pages.data ?? []) as { request_id: number; page_checks: PageChecks }[]) {
-        byReport.set(p.request_id, [...(byReport.get(p.request_id) ?? []), p]);
-      }
-      const heldById = new Map((held.data?.held ?? []).map((h) => [h.request_id, h]));
-      const rows = (reports.data ?? []) as unknown as (ScriptReportRow & { enhancement_requests?: { title: string } })[];
-      setScripts(rows.map((r) => ({
-        ...r, ...heldById.get(r.request_id), title: r.enhancement_requests?.title ?? "", problems: reportProblems(byReport.get(r.request_id) ?? []),
-      })));
-      setScriptsLoading(false);
-    });
+    void loadScriptQueue(supabase, () => invokeScript<{ held: HeldRow[] }>("script-admin", { action: "held" }))
+      .then((got) => {
+        if (cancelled) return;
+        setScripts(got.rows);
+        setScriptsFailed(got.failed);
+        setScriptsLoading(false);
+      });
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [scriptsAttempt]);
 
   const toLookAt = scripts.filter((r) => queueTab(r) === "look").length;
   const statusBadge = (r: EnhancementRequest) => {
@@ -178,7 +173,13 @@ export default function AdminQueuePage() {
           </div>
         </div>
 
-        {kindFilter === "script" ? <ScriptQueue rows={scripts} search={search} loading={scriptsLoading} /> : <>
+        {kindFilter === "script" ? (
+          <ScriptAdminGate onStepUp={reloadScripts}>
+            {scriptsFailed && !scriptsLoading
+              ? <div className="mt-6"><ErrorState message="Could not load script reports." onRetry={reloadScripts} /></div>
+              : <ScriptQueue rows={scripts} search={search} loading={scriptsLoading} />}
+          </ScriptAdminGate>
+        ) : <>
         <div className="mt-3 flex flex-wrap items-center gap-1.5" role="group" aria-label="Filter by status">
           {FILTERS.map((f) => (
             <button key={f} type="button" className={`al-queue-chip${filter === f ? " al-queue-chip--active" : ""}`}

@@ -18,7 +18,7 @@ export type ReviewReport = {
   /** Set here when pages already on the NAS must go. The NAS route (P8.5) then deletes, sets purged_at (only
    *  its signed confirm ever does) and sends email 2.2a itself. */
   purge_requested_at: string | null; purged_at: string | null;
-  /** An email that says the pages are deleted, waiting until they are. Not readable by clients. */
+  /** The outcome email as worded, kept from the state change until it has been sent. Not readable by clients. */
   held_email: string | null;
 };
 /** What the admin screens cannot read directly: an unsent outcome, and why the NAS turned a report back. */
@@ -77,31 +77,41 @@ async function deliver(deps: Deps, report: ReviewReport, subject: string, text: 
     sent = false;
   }
   const status = sent ? "sent" : "failed";
-  await deps.store.change(report.request_id, { states: [report.state] }, { email_outcome: status }).catch(() => false);
+  await deps.store.change(report.request_id, { states: [report.state] },
+    sent ? { email_outcome: status, held_email: null } : { email_outcome: status }).catch(() => false);
   return status;
 }
 
-/** Final outcome, already written to the report: close the request, delete website files, tell the member. */
+type Detail = { message?: string; version?: string; reasons?: readonly string[] };
+type Composed = { kind: EmailKind; subject: string; text: string };
+
+/** The email for a final outcome. It is written with the state change, so a killed request cannot lose it. */
+async function compose(deps: Deps, report: ReviewReport, state: OutcomeState, detail: Detail): Promise<Composed> {
+  const { name } = await deps.store.member(report.author_id).catch(() => ({ name: "there" }));
+  const kind = emailKind(state, detail.reasons ?? []);
+  return {
+    kind,
+    ...outcomeEmail(kind, {
+      name, id: report.request_id, title: report.title, message: detail.message, version: detail.version,
+      onOurServer: report.nas_received_at !== null,
+      deleteByMs: deleteByAfterClose(report.received_at, deps.now()),
+    }),
+  };
+}
+
+/** Final outcome, already written to the report with its email: close the request, delete website files, tell
+ *  the member. "written" is what that change set: "held" until the website copy is gone, else "failed". */
 async function finish(
-  deps: Deps, report: ReviewReport, state: OutcomeState,
-  detail: { message?: string; version?: string; reasons?: readonly string[] },
+  deps: Deps, report: ReviewReport, state: OutcomeState, mail: Composed, written: "held" | "failed",
 ): Promise<Reply> {
   const id = report.request_id;
   const closed = await deps.store.closeRequest(id).catch(() => false);
   const filesDeleted = await deps.store.deleteFiles(id).catch(() => false);
-  const { name } = await deps.store.member(report.author_id).catch(() => ({ name: "there" }));
-  const kind = emailKind(state, detail.reasons ?? []);
-  const mail = outcomeEmail(kind, {
-    name, id, title: report.title, message: detail.message, version: detail.version,
-    onOurServer: report.nas_received_at !== null,
-    deleteByMs: deleteByAfterClose(report.received_at, deps.now()),
-  });
-  if (!filesDeleted && saysDeleted(kind, report.nas_received_at !== null)) {
-    // Neither emailed nor posted in the thread: "delete-files" sends it once the deletion has worked.
-    const held = await deps.store.change(id, { states: [state] }, { email_outcome: "held", held_email: mail.text })
-      .catch(() => false);
-    console.log(`[script-admin] outcome request_id=${id} state=${state} files_deleted=false email=held saved=${held}`);
-    return ok({ request_id: id, state, files_deleted: false, email: "held", request_closed: closed });
+  const waits = ok({ request_id: id, state, files_deleted: filesDeleted, email: "held", request_closed: closed });
+  if (written === "held") {
+    // Neither emailed nor posted while the email would be untrue: "delete-files" sends it after the deletion.
+    if (!filesDeleted && saysDeleted(mail.kind, report.nas_received_at !== null)) return waits;
+    if (!(await deps.store.change(id, { states: [state], email: "held" }, { email_outcome: "failed" }))) return waits;
   }
   const thread = await deps.store.addSystemMessage(id, mail.text).catch(() => false);
   const email = await deliver(deps, { ...report, state }, mail.subject, mail.text);
@@ -120,11 +130,11 @@ async function sendHeld(deps: Deps, report: ReviewReport): Promise<"sent" | "fai
   const { name } = await deps.store.member(report.author_id).catch(() => ({ name: "there" }));
   const text = report.held_email ?? outcomeEmail(kind, {
     name, id: report.request_id, title: report.title, message: defaultMessage(report.reject_reasons as ReasonCode[]),
-    onOurServer: false, deleteByMs: deleteByAfterClose(report.received_at, deps.now()),
+    onOurServer: report.nas_received_at !== null, deleteByMs: deleteByAfterClose(report.received_at, deps.now()),
   }).text;
   // Claimed as "failed": a second press cannot send again, and a crash leaves it where Resend finds it.
   if (!(await deps.store.change(report.request_id, { states: [state], email: "held" },
-    { email_outcome: "failed", held_email: null }))) return null;
+    { email_outcome: "failed" }))) return null;
   await deps.store.addSystemMessage(report.request_id, text).catch(() => false);
   return deliver(deps, report, outcomeSubject(kind, report.request_id), text);
 }
@@ -183,11 +193,13 @@ export async function runReview(deps: Deps, caller: Caller, body: unknown): Prom
     const read = readReasons(b);
     if (typeof read === "string") return err(400, read);
     const state = outcomeFor(read.codes);
+    const mail = await compose(deps, report, state, { message: read.message, reasons: read.codes });
     const done = await deps.store.change(id, { states: ["uploading", "received"], handoff: "none" }, {
       state, closed_at: nowIso, reject_reasons: read.codes, pending_outcome: null,
+      email_outcome: "held", held_email: mail.text,
     });
     if (!done) return err(409, CHANGED);
-    return finish(deps, report, state, { message: read.message, reasons: read.codes });
+    return finish(deps, report, state, mail, "held");
   }
 
   if (action === "outcome") {
@@ -210,7 +222,7 @@ export async function runReview(deps: Deps, caller: Caller, body: unknown): Prom
       // The email says the pages are deleted, so nothing is sent here: the NAS route deletes, then sends it.
       const asked = await deps.store.change(id, guard, {
         state, closed_at: nowIso, reject_reasons: read.codes, pending_outcome: null,
-        purge_requested_at: nowIso, email_outcome: "held",
+        purge_requested_at: nowIso, email_outcome: "held", held_email: null,
       });
       if (!asked) return err(409, CHANGED);
       await deps.store.closeRequest(id).catch(() => false);
@@ -218,10 +230,13 @@ export async function runReview(deps: Deps, caller: Caller, body: unknown): Prom
       console.log(`[script-admin] purge requested request_id=${id}`);
       return ok({ request_id: id, state, purge: true });
     }
-    const done = await deps.store.change(id, guard,
-      { state, closed_at: nowIso, reject_reasons: read.codes, pending_outcome: null });
+    const mail = await compose(deps, report, state, { message: read.message, reasons: read.codes });
+    const done = await deps.store.change(id, guard, {
+      state, closed_at: nowIso, reject_reasons: read.codes, pending_outcome: null,
+      email_outcome: "failed", held_email: mail.text,
+    });
     if (!done) return err(409, CHANGED);
-    return finish(deps, report, state, { message: read.message, reasons: read.codes });
+    return finish(deps, report, state, mail, "failed");
   }
 
   if (action === "send-fixed") {
@@ -229,10 +244,11 @@ export async function runReview(deps: Deps, caller: Caller, body: unknown): Prom
     if (report.pending_outcome !== "fixed" || !version) return err(409, CHANGED);
     // The version the admin saw must still be the one held.
     if (b.version !== version) return err(409, CHANGED);
+    const mail = await compose(deps, report, "fixed", { version });
     const done = await deps.store.change(id, { states: OPEN, pending: "fixed", purge: "none" },
-      { state: "fixed", closed_at: nowIso, pending_outcome: null });
+      { state: "fixed", closed_at: nowIso, pending_outcome: null, email_outcome: "failed", held_email: mail.text });
     if (!done) return err(409, CHANGED);
-    return finish(deps, report, "fixed", { version });
+    return finish(deps, report, "fixed", mail, "failed");
   }
 
   if (action === "resend") {
@@ -241,18 +257,24 @@ export async function runReview(deps: Deps, caller: Caller, body: unknown): Prom
       : emailKind(report.state as OutcomeState, report.reject_reasons);
     const marker = OUTCOME_MARKER[state];
     if (!marker || report.email_outcome !== "failed") return err(409, "There is no failed email to send again");
-    let text = (await deps.store.systemMessages(id)).find((m) => m.includes(marker));
+    const thread = await deps.store.systemMessages(id);
+    // The stored wording first (it has Robert's edits), then the thread copy.
+    const kept = state === "closed_no_fix" ? null : report.held_email;
+    let text = kept ?? thread.find((m) => m.includes(marker));
     if (!text) {
-      // The thread copy was not saved: rebuild from what is stored, with the standard paragraphs.
+      // Neither was saved: rebuild from what is stored, with the standard paragraphs.
       if (state === "closed_no_fix") return err(409, "The message was not saved, so it cannot be sent again");
+      const message = defaultMessage(report.reject_reasons as ReasonCode[]);
+      if (!message && (state === "scan_redo" || state === "cannot_support")) {
+        return err(409, "The message was not saved, so it cannot be sent again");
+      }
       const { name } = await deps.store.member(report.author_id);
       text = outcomeEmail(state, {
-        name, id, title: report.title, message: defaultMessage(report.reject_reasons as ReasonCode[]),
-        version: report.fixed_in_version ?? "", onOurServer: report.nas_received_at !== null,
-        deleteByMs: deleteByAfterClose(report.received_at, deps.now()),
+        name, id, title: report.title, message, version: report.fixed_in_version ?? "",
+        onOurServer: report.nas_received_at !== null, deleteByMs: deleteByAfterClose(report.received_at, deps.now()),
       }).text;
-      await deps.store.addSystemMessage(id, text).catch(() => false);
     }
+    if (!thread.includes(text)) await deps.store.addSystemMessage(id, text).catch(() => false);
     const email = await deliver(deps, report, outcomeSubject(state, id, report.fixed_in_version ?? ""), text);
     return ok({ request_id: id, email });
   }
