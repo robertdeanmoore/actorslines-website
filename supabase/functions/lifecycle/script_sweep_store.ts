@@ -55,6 +55,11 @@ export function supabaseSweepStore(admin: any, sendEmail: (to: string, subject: 
       await admin.from("script_reports").update({ email_outcome: sent ? "sent" : "failed" }).eq("request_id", requestId);
       return sent;
     },
+    async currentState(requestId) {
+      const row = must(await admin.from("script_reports").select("state").eq("request_id", requestId).maybeSingle()) as
+        { state: string } | null;
+      return row?.state ?? null;
+    },
     async removeUploads(requestId) {
       const rows = must(await admin.from("script_report_files").select("storage_path").eq("request_id", requestId)) as
         { storage_path: string }[];

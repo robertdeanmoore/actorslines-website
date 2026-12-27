@@ -45,3 +45,12 @@ test("a failed removal is an error everywhere; stale uploads keep their rows", a
   assert.equal(await good.store.removeUploads(5), true);
   assert.deepEqual(good.trail(), ["select script_report_files", "remove script-reports"]);
 });
+
+test("currentState reads one report by number and reports a missing one as null", async () => {
+  const f = make(() => ({ data: { state: "received" } }));
+  assert.equal(await f.store.currentState(5), "received");
+  assert.ok(has(f.calls[0], "eq", "request_id", 5));
+  assert.equal(await make(() => ({ data: null })).store.currentState(5), null);
+  await assert.rejects(() => make(() => ({ error: {} })).store.currentState(5));
+});
+
