@@ -18,6 +18,8 @@ export interface NasDeps {
 }
 
 export const MAX_SCRIPT_PENDING = 3;
+/** Read past reports that cannot be served, so they never hide the ones behind them. */
+export const SCRIPT_PENDING_SCAN = 25;
 export const MAX_STATUS_IDS = 200;
 export const MAX_PURGE = 50;
 export const SCRIPT_URL_TTL_SECONDS = 300;
@@ -76,22 +78,33 @@ async function signedUrls(d: NasDeps, paths: string[]): Promise<Map<string, stri
   return out;
 }
 
+/** A handed-off report that can never be served goes back to Robert's queue, where he sees why. */
+async function sendBack(d: NasDeps, r: PendingRow): Promise<void> {
+  console.error(`[inlet] script-pending files missing request_id=${r.request_id}`);
+  await rows(
+    d,
+    `script_reports?request_id=eq.${r.request_id}&nas_received_at=is.null&handoff_at=eq.${encodeURIComponent(r.handoff_at)}`,
+    { method: "PATCH", body: JSON.stringify({ handoff_at: null, nas_refusal: "files" }) },
+  );
+}
+
 async function pending(d: NasDeps): Promise<NasReply> {
   const found = await rows<PendingRow>(
     d,
     `script_reports?select=${PENDING_SELECT}&handoff_at=not.is.null&nas_received_at=is.null` +
-      `&state=in.(received,looking)&purge_requested_at=is.null&order=handoff_at.asc&limit=${MAX_SCRIPT_PENDING}`,
+      `&state=in.(received,looking)&purge_requested_at=is.null&order=handoff_at.asc&limit=${SCRIPT_PENDING_SCAN}`,
   );
   const items: Record<string, unknown>[] = [];
   for (const r of found) {
+    if (items.length >= MAX_SCRIPT_PENDING) break;
     const files = r.script_report_files.filter((f) => f.status === "confirmed");
     if (!r.enhancement_requests || files.length !== r.page_count * 2 + 1) {
-      console.error(`[inlet] script-pending incomplete request_id=${r.request_id}`);
+      await sendBack(d, r);
       continue;
     }
     const urls = await signedUrls(d, files.map((f) => f.storage_path));
     if (files.some((f) => !urls.has(f.storage_path))) {
-      console.error(`[inlet] script-pending unsigned file request_id=${r.request_id}`);
+      await sendBack(d, r);
       continue;
     }
     const req = r.enhancement_requests;

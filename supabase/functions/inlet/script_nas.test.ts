@@ -100,9 +100,21 @@ test("pending returns handed-off reports with hashes and short links, and no ide
   assert.equal(writes(calls).length, 0);
 });
 
-test("pending leaves out a report whose files are not all confirmed", async () => {
-  const { d } = world({ reports: [report({ script_report_files: files(1, { status: "pending" }) })] });
-  assert.deepEqual((await call(d, "script-pending")).body.items, []);
+test("reports that can never be served go back to the queue and do not block the ones behind them", async () => {
+  const broken = (request_id: number) => report({ request_id, script_report_files: files(1, { status: "pending" }) });
+  const { d, calls } = world({ reports: [broken(1), broken(2), broken(3), report({ request_id: 4 })] });
+  const { body } = await call(d, "script-pending");
+  assert.deepEqual(body.items.map((i: { request_id: number }) => i.request_id), [4]);
+  const patches = writes(calls);
+  assert.equal(patches.length, 3);
+  assert.deepEqual(patches[0].body, { handoff_at: null, nas_refusal: "files" });
+  assert.ok(patches[0].url.includes(`request_id=eq.1&nas_received_at=is.null&handoff_at=eq.${HANDOFF}`));
+  assert.ok(calls[0].url.includes("limit=25"));
+});
+
+test("pending still serves three at most", async () => {
+  const { d } = world({ reports: [1, 2, 3, 4, 5].map((request_id) => report({ request_id })) });
+  assert.equal((await call(d, "script-pending")).body.items.length, 3);
 });
 
 test("query strings and wrong methods are refused before any database call", async () => {
