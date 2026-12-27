@@ -148,6 +148,9 @@ begin
   if not has_column_privilege('authenticated', 'public.script_reports', 'purge_requested_at', 'select') then
     raise exception 'check failed: purge_requested_at not readable';
   end if;
+  if has_column_privilege('authenticated', 'public.script_reports', 'nas_refusal', 'select') then
+    raise exception 'check failed: nas_refusal must not be readable by clients';
+  end if;
   if not exists (select 1 from pg_constraint where conname = 'script_reports_purged_was_asked') then
     raise exception 'check failed: purge constraint missing';
   end if;
@@ -158,6 +161,9 @@ do $$
 begin
   if not has_column_privilege('authenticated', 'public.script_reports', 'purge_requested_at', 'select') then
     raise exception 'check failed: purge_requested_at not readable';
+  end if;
+  if has_column_privilege('authenticated', 'public.script_reports', 'nas_refusal', 'select') then
+    raise exception 'check failed: nas_refusal must not be readable by clients';
   end if;
   if not exists (select 1 from pg_constraint where conname = 'script_reports_purged_was_asked') then
     raise exception 'check failed: purge constraint missing';

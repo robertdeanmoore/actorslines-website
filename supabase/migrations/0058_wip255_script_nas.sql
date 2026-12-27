@@ -13,5 +13,7 @@ alter table public.script_reports add column if not exists purged_at timestamptz
 alter table public.script_reports drop constraint if exists script_reports_purged_was_asked;
 alter table public.script_reports add constraint script_reports_purged_was_asked
   check (purged_at is null or purge_requested_at is not null);
--- 0056 grants clients named columns only: these three are fixed codes and times, safe for the admin screen.
-grant select (nas_refusal, purge_requested_at, purged_at) on public.script_reports to authenticated;
+-- 0056 grants clients named columns only: these two are times, safe for the admin screen. nas_refusal gets no
+-- client grant: the admin screen reads it through the script-admin "held" action (0057 declares it too).
+revoke select (nas_refusal) on public.script_reports from authenticated;
+grant select (purge_requested_at, purged_at) on public.script_reports to authenticated;
