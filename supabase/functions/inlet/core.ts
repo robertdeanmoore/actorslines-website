@@ -6,6 +6,17 @@
 // and prior private admin prompts cannot leak even if the database returned them, logs hold counts,
 // submission_id, and status codes only.
 
+import { handleScriptRoute, SCRIPT_ROUTES } from "./script_routes.ts";
+
+// Script problem reports (kind 'script', WIP #255 P8) never leave through these routes: they would be filed
+// as a defect or enhancement and read by an AI step. Filtered inside each query, so waiting rows cannot fill a
+// limit and hide normal work, and dropped again in code. An inner join tests the request's own kind, not the
+// dispatch's.
+export const NOT_SCRIPT_EMBED = "enhancement_requests!inner(kind)";
+export const NOT_SCRIPT_EMBED_FILTER = "&enhancement_requests.kind=neq.script";
+export const NOT_SCRIPT_FILTER = "&kind=neq.script";
+const isScript = (r: { kind?: string | null }) => r.kind === "script";
+
 export const DISPATCH_COLUMNS =
   "submission_id,request_id,kind,admin_prompt,status,linked_refs,created_at";
 export const REQUEST_COLUMNS =
@@ -40,6 +51,10 @@ export interface InletDeps {
   serviceKey: string;
   fetchFn: typeof fetch;
   now?: () => Date;
+  /** Public half of the NAS container's key for the script routes; unset = those routes are closed. */
+  scriptPublicKey?: string | undefined;
+  /** Member email from the script routes (purge notice). */
+  mail?: (to: string, subject: string, text: string) => Promise<boolean>;
 }
 
 let unauthorizedCount = 0;
@@ -196,6 +211,10 @@ type AckSpec =
   | { mode: "legacy"; id: number; ready_at: string };
 
 export async function handleInlet(req: Request, deps: InletDeps): Promise<Response> {
+  const route = new URL(req.url).pathname.split("/").filter(Boolean).pop() ?? "";
+  if (SCRIPT_ROUTES.includes(route)) {
+    return handleScriptRoute(req, route, deps.scriptPublicKey, (deps.now ?? (() => new Date()))(), deps);
+  }
   if (!deps.token || deps.token.length < 16) {
     console.error("[inlet] INLET_TOKEN unset or too short: failing closed");
     return json({ error: "unavailable" }, 503);
@@ -221,7 +240,8 @@ export async function handleInlet(req: Request, deps: InletDeps): Promise<Respon
 
   if (req.method === "GET" && last === "audio-pending") {
     const attQuery =
-      `${attachmentsRest}?select=id,request_id,declared_mime,declared_size,storage_path,created_at` +
+      `${attachmentsRest}?select=id,request_id,declared_mime,declared_size,storage_path,created_at,${NOT_SCRIPT_EMBED}` +
+      NOT_SCRIPT_EMBED_FILTER +
       `&kind=eq.audio&status=eq.confirmed&transcribed_at=is.null&expunged_at=is.null` +
       `&order=created_at.asc&limit=${MAX_AUDIO_PENDING}`;
     const aRes = await deps.fetchFn(attQuery, { headers });
@@ -244,7 +264,7 @@ export async function handleInlet(req: Request, deps: InletDeps): Promise<Respon
     }
 
     const reqIds = [...new Set(attRows.map((a) => a.request_id))];
-    const reqQuery = `${requestsRest}?id=in.(${reqIds.join(",")})&select=${REQUEST_COLUMNS}`;
+    const reqQuery = `${requestsRest}?id=in.(${reqIds.join(",")})&select=${REQUEST_COLUMNS}${NOT_SCRIPT_FILTER}`;
     const rRes = await deps.fetchFn(reqQuery, { headers });
     if (!rRes.ok) {
       console.error(`[inlet] audio-pending requests failed status=${rRes.status}`);
@@ -257,7 +277,7 @@ export async function handleInlet(req: Request, deps: InletDeps): Promise<Respon
     const items: unknown[] = [];
     for (const a of attRows) {
       const r = reqMap.get(a.request_id);
-      if (!r) continue;
+      if (!r || isScript(r)) continue;
       const signUrl = `${deps.supabaseUrl}/storage/v1/object/sign/request-attachments/${a.storage_path}`;
       const sRes = await deps.fetchFn(signUrl, {
         method: "POST",
@@ -411,7 +431,8 @@ export async function handleInlet(req: Request, deps: InletDeps): Promise<Respon
 
   if (req.method === "GET" && last === "inlet") {
     const dispatchQuery =
-      `${dispatchesRest}?select=${DISPATCH_COLUMNS}` +
+      `${dispatchesRest}?select=${DISPATCH_COLUMNS},${NOT_SCRIPT_EMBED}` +
+      NOT_SCRIPT_EMBED_FILTER +
       `&status=eq.pending&order=created_at.asc&limit=${MAX_PENDING}`;
     const dRes = await deps.fetchFn(dispatchQuery, { headers });
     if (!dRes.ok) {
@@ -428,7 +449,7 @@ export async function handleInlet(req: Request, deps: InletDeps): Promise<Respon
       for (const id of reqIds) seenDispatchRequestIds.add(id);
 
       const reqQuery =
-        `${requestsRest}?id=in.(${reqIds.join(",")})&select=${REQUEST_EMBED_SELECT}` +
+        `${requestsRest}?id=in.(${reqIds.join(",")})&select=${REQUEST_EMBED_SELECT}${NOT_SCRIPT_FILTER}` +
         `&ai_reports.order=created_at.desc&ai_reports.limit=1` +
         `&dev_notes.order=created_at.asc&request_messages.order=created_at.asc`;
       const rRes = await deps.fetchFn(reqQuery, { headers });
@@ -442,7 +463,7 @@ export async function handleInlet(req: Request, deps: InletDeps): Promise<Respon
 
       for (const d of dispatches) {
         const reqRow = reqMap.get(d.request_id);
-        if (reqRow) items.push(toDispatchItem(d, reqRow));
+        if (reqRow && !isScript(reqRow)) items.push(toDispatchItem(d, reqRow));
       }
     }
 
@@ -450,7 +471,7 @@ export async function handleInlet(req: Request, deps: InletDeps): Promise<Respon
     if (items.length < MAX_PENDING) {
       const legacyQuery =
         `${requestsRest}?select=${REQUEST_EMBED_SELECT}` +
-        `&status=eq.ready_for_dev&order=ready_at.asc&limit=${SCAN_LIMIT}` +
+        `&status=eq.ready_for_dev${NOT_SCRIPT_FILTER}&order=ready_at.asc&limit=${SCAN_LIMIT}` +
         `&ai_reports.order=created_at.desc&ai_reports.limit=1` +
         `&dev_notes.order=created_at.asc&request_messages.order=created_at.asc`;
       const lRes = await deps.fetchFn(legacyQuery, { headers });
@@ -460,7 +481,7 @@ export async function handleInlet(req: Request, deps: InletDeps): Promise<Respon
       }
       const legacyRows = (await lRes.json()) as RequestRow[];
       legacyScanned = legacyRows.length;
-      const pendingLegacy = legacyRows.filter((r) => isPending(r) && !seenDispatchRequestIds.has(r.id));
+      const pendingLegacy = legacyRows.filter((r) => !isScript(r) && isPending(r) && !seenDispatchRequestIds.has(r.id));
 
       if (pendingLegacy.length > 0) {
         const candidateIds = [...new Set(pendingLegacy.map((r) => r.id))];

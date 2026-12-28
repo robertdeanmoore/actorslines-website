@@ -1,0 +1,60 @@
+/* Script problem reports (WIP #255 P8.3): admin queue rows and the review page. */
+@layer components {
+  :where(.al-report-queue) { margin-top: 1rem; padding: 0; list-style: none; display: grid; gap: 0.5rem; }
+  :where(.al-report-row) {
+    display: grid; gap: 0.25rem; padding: 0.75rem 1rem; min-height: var(--target-min);
+    background: var(--surface); border: 1px solid var(--line); border-radius: 0.75rem;
+  }
+  :where(.al-report-row__title) { font-weight: 600; overflow-wrap: anywhere; }
+  :where(.al-report-row__facts, .al-report-row__badges) { display: flex; flex-wrap: wrap; gap: 0.25rem 0.75rem; font-size: var(--text-small); }
+  :where(.al-report-row__facts) { color: var(--fg-muted); }
+
+  :where(.al-report-page) { display: grid; gap: 1rem; grid-template-columns: minmax(0, 1fr); }
+  :where(.al-report-nav) { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 0.5rem; }
+  :where(.al-report-nav > span) { display: flex; align-items: center; gap: 0.5rem; }
+  :where(.al-report-layout) { display: grid; gap: 1rem; grid-template-columns: minmax(0, 1fr); }
+  :where(.al-report-facts) { display: grid; gap: 1rem; align-content: start; overflow-wrap: anywhere; }
+  :where(.al-report-actions) { display: flex; flex-wrap: wrap; gap: 0.75rem; justify-content: space-between; padding: 0.75rem 0; }
+  :where(.al-report-outcome) { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 0.75rem; margin-top: 0.75rem; }
+  :where(.al-report-reasons) { display: grid; gap: 0.25rem; border: 0; padding: 0; margin: 0.5rem 0; }
+  :where(.al-report-email) { display: block; white-space: pre-wrap; font-size: var(--text-small); overflow-wrap: anywhere; }
+
+  :where(.al-viewer) { display: grid; gap: 0.75rem; grid-template-columns: minmax(0, 1fr); }
+  :where(.al-viewer__list) { display: flex; gap: 0.5rem; overflow-x: auto; padding: 0.25rem; margin: 0; list-style: none; }
+  :where(.al-viewer__thumb) {
+    display: grid; justify-items: center; gap: 0.25rem; width: 6rem; min-height: var(--target-min); padding: 0.25rem;
+    font-size: var(--text-caption); background: var(--surface); color: var(--fg); border: 2px solid var(--line);
+    border-radius: 0.5rem; cursor: pointer;
+  }
+  :where(.al-viewer__thumb img) { width: 100%; height: 6rem; object-fit: contain; }
+  :where(.al-viewer__thumb--active) { border-color: var(--accent); }
+  :where(.al-viewer__frame) {
+    height: 65vh; overflow: auto; background: var(--surface); border: 1px solid var(--line); border-radius: 0.5rem;
+    touch-action: pan-x pan-y pinch-zoom;
+  }
+  :where(.al-viewer__frame img) { display: block; width: 100%; height: 100%; object-fit: contain; }
+  /* Zoomed: width is set inline and the height follows, so the page keeps its shape. */
+  :where(.al-viewer__frame--zoomed) { cursor: grab; }
+  :where(.al-viewer__frame--zoomed img) { max-width: none; height: auto; }
+  :where(.al-viewer__controls) { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 0.5rem; margin-top: 0.5rem; }
+  :where(.al-viewer__placeholder) { height: 65vh; }
+}
+
+@media (max-width: 39.99rem) {
+  /* The dialog scrolls; keep its buttons on screen. Flush with the bottom edge of the panel. */
+  :where(.al-report-page .al-modal__footer) {
+    position: sticky; bottom: 0; background: var(--surface); border-top: 1px solid var(--line);
+    margin-bottom: -1.5rem; padding: 0.75rem 0 calc(1rem + env(safe-area-inset-bottom));
+  }
+}
+@media (max-width: 47.99rem) {
+  :where(.al-report-page > .al-report-actions) {
+    position: sticky; bottom: 0; z-index: 5; background: var(--page); border-top: 1px solid var(--line);
+    padding-bottom: calc(0.75rem + env(safe-area-inset-bottom));
+  }
+}
+@media (min-width: 48rem) {
+  :where(.al-viewer) { grid-template-columns: 7rem minmax(0, 1fr); }
+  :where(.al-viewer__list) { flex-direction: column; overflow: auto; max-height: 65vh; }
+  :where(.al-report-layout) { grid-template-columns: minmax(0, 1fr) 18rem; }
+}

@@ -5,14 +5,20 @@
 // deleted, unless they hold an active non-trial licence (DEF190 b; inactivity.ts). Warning email at 5 months, second warning 2 weeks later, deletion
 // 2 weeks after that. Any sign-in resets the clock (touch_last_seen()).
 //
+// DRY BY DEFAULT: only a request whose query is exactly `?run=live` sends, changes or deletes anything. Every
+// other call (none, misspelt, the old `?dry_run=1`) counts what a live run would do and returns counts only.
+//
 // Secrets: LIFECYCLE_SECRET (shared with the workflow), BREVO_API_KEY,
 //          MAIL_FROM (e.g. "Actors Lines <hello@actorslines.app>")
 
 import { createClient } from "jsr:@supabase/supabase-js@2";
 import { deleteInactiveUser } from "./delete_user.ts";
+import { DRY_MODE, isLiveRun, LIVE_MODE, NOT_RUN, readOnlyClient } from "./dry_run.ts";
 import { drainAttachmentDeletions, runBetaPurge, runUsagePurge } from "./purge.ts";
 import { runTrialMaintenance } from "./trial_maintenance.ts";
 import { runInactivity } from "./inactivity.ts";
+import { DELETION_RECORD_DAYS, runScriptSweep } from "./script_sweep.ts";
+import { supabaseSweepStore } from "./script_sweep_store.ts";
 import { secretMatches } from "./secret_compare.ts";
 import { licenceDisplayName } from "./licence_text.ts";
 import { shouldSuppressExpiryWarning, type WarnLicenceLike } from "./licence_warn.ts";
@@ -21,7 +27,7 @@ import { messageFields } from "./email_brand.ts";
 const DAY_MS = 24 * 60 * 60 * 1000;
 
 // "admin" mail is text only (Holly C1); everything sent to a member is branded.
-async function sendEmail(
+async function sendRealEmail(
   to: string, subject: string, text: string, audience: "applicant" | "admin" = "applicant",
 ): Promise<boolean> {
   const [fromName, fromEmail] =
@@ -53,30 +59,26 @@ Deno.serve(async (req) => {
     return new Response("forbidden", { status: 403 });
   }
 
-  const admin = createClient(
+  const live = isLiveRun(req.url);
+  const client = createClient(
     Deno.env.get("SUPABASE_URL")!,
     Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!,
   );
+  const admin: typeof client = live ? client : readOnlyClient(client);
+  const sendEmail: typeof sendRealEmail = live ? sendRealEmail : () => Promise.resolve(true);
+  // Row ids go to the function log on a live run only.
+  const idText = (id: unknown) => live ? ` id=${id}` : "";
   const now = Date.now();
 
-  // Retention dry run (WIP #269 AC5.4): `?dry_run=1` counts what the beta/attachment purge WOULD
-  // delete and returns at once. Nothing is deleted, no email is sent, no other step runs.
-  if (new URL(req.url).searchParams.get("dry_run") === "1") {
-    const dry = await runBetaPurge((name, args) => admin.rpc(name, args), new Date(now), true);
-    if (dry.errorCode) console.error(`[lifecycle] beta purge dry run failed code=${dry.errorCode}`);
-    return new Response(JSON.stringify({ dryRun: true, wouldDelete: dry.totals, errorCode: dry.errorCode }), {
-      status: dry.errorCode ? 500 : 200,
-      headers: { "Content-Type": "application/json" },
-    });
-  }
-
   const summary = {
+    mode: live ? LIVE_MODE : DRY_MODE,
     warned1: 0, warned2: 0, deleted: 0, errors: 0, inactivityExempt: 0,
     compExtended: 0, compErrors: 0,
     licence1moWarned: 0, licence1wkWarned: 0, licenceWarnErrors: 0,
-    notifyPurged: 0, notifyPurgeErrors: 0,
+    notifyPurged: 0 as number | string, notifyPurgeErrors: 0,
     trialMaintenance: null as unknown,
-    usagePurged: { telemetry_events: 0, recognition_reports: 0, request_messages: 0, trusted_devices: 0, invites: 0 }, usagePurgeErrors: 0,
+    usagePurged: { telemetry_events: 0, recognition_reports: 0, request_messages: 0, trusted_devices: 0, invites: 0 } as unknown, usagePurgeErrors: 0,
+    scriptSweep: null as unknown,
     betaPurged: { rejected_applications: 0, pending_applications: 0, withdrawn_applications: 0, approved_no_account_applications: 0, attachments: 0 }, attachmentFilesRemoved: 0, betaPurgeErrors: 0,
   };
 
@@ -100,7 +102,7 @@ Deno.serve(async (req) => {
       .update({ ends_at: new Date(now + 365 * 24 * 60 * 60 * 1000).toISOString() })
       .eq("id", licence.id);
     if (extendErr) {
-      console.error(`[lifecycle] failed to extend comp_rolling licence id=${licence.id}`, extendErr);
+      console.error(`[lifecycle] failed to extend comp_rolling licence${idText(licence.id)}`, extendErr);
       summary.compErrors++;
     } else {
       summary.compExtended++;
@@ -139,6 +141,8 @@ Deno.serve(async (req) => {
     activeByUser.set(l.user_id, list);
   }
   for (const l of expiringLicences ?? []) {
+    // A live run has just extended these by a year, so it would not warn them.
+    if (!live && l.product_code === "comp_rolling") continue;
     if (shouldSuppressExpiryWarning(l, activeByUser.get(l.user_id) ?? [])) continue;
     const { data: { user } } = await admin.auth.admin.getUserById(l.user_id);
     const email = user?.email;
@@ -170,7 +174,7 @@ Deno.serve(async (req) => {
         } else summary.licenceWarnErrors++;
       }
     } catch (e) {
-      console.error(`[lifecycle] failed processing expiring licence id=${l.id}`, e);
+      console.error(`[lifecycle] failed processing expiring licence${idText(l.id)}`, e);
       summary.licenceWarnErrors++;
     }
   }
@@ -186,12 +190,17 @@ Deno.serve(async (req) => {
     sendEmail,
     updateProfile: async (id, patch) => !(await admin.from("profiles").update(patch).eq("id", id)).error,
     deleteUser: (id) => deleteInactiveUser(admin.auth.admin, id),
+    dryRun: !live,
   }, summary);
 
   // iPhone notify list (WIP #257): delete signups past their retention window
   // (12 months, or 30 days if never confirmed). public.purge_notify_signups() is service_role only.
-  const { data: purged, error: purgeErr } = await admin.rpc("purge_notify_signups");
-  if (purgeErr) {
+  // No count-only form exists in SQL, so a dry run says "not run".
+  const { data: purged, error: purgeErr } = live
+    ? await admin.rpc("purge_notify_signups") : { data: null, error: null };
+  if (!live) {
+    summary.notifyPurged = NOT_RUN;
+  } else if (purgeErr) {
     console.error(`[lifecycle] notify purge failed code=${purgeErr.code ?? "unknown"}`);
     summary.notifyPurgeErrors++;
   } else {
@@ -202,9 +211,9 @@ Deno.serve(async (req) => {
   // collection; support messages 12 months after the case closes; expired trusted-device and
   // invitation records removed well inside the 90 days the Privacy page states. public.purge_usage_data() is
   // service_role only and returns counts, never content.
-  const usage = await runUsagePurge((name, args) => admin.rpc(name, args));
-  summary.usagePurged = usage.totals;
-  if (usage.errorCode) {
+  const usage = live ? await runUsagePurge((name, args) => admin.rpc(name, args)) : null;
+  summary.usagePurged = usage ? usage.totals : NOT_RUN;
+  if (usage?.errorCode) {
     console.error(`[lifecycle] usage purge failed code=${usage.errorCode}`);
     summary.usagePurgeErrors++;
   }
@@ -212,7 +221,7 @@ Deno.serve(async (req) => {
   // Beta programme retention (WIP #269 P5.2, migration 0042): rejected applications 6 months after
   // the decision, pending, withdrawn and approved-without-account applications 12 months after the last status change (migration 0046), attachments 90 days after the request closes. Their database rows go first (a trigger
   // queues each storage path), then the queued files are removed through the Storage API. Counts only.
-  const beta = await runBetaPurge((name, args) => admin.rpc(name, args), new Date(now), false);
+  const beta = await runBetaPurge((name, args) => admin.rpc(name, args), new Date(now), !live);
   summary.betaPurged = beta.totals;
   if (beta.errorCode) {
     console.error(`[lifecycle] beta purge failed code=${beta.errorCode}`);
@@ -221,6 +230,7 @@ Deno.serve(async (req) => {
   const drained = await drainAttachmentDeletions(
     (name, args) => admin.rpc(name, args),
     (paths) => admin.storage.from("request-attachments").remove(paths),
+    ...(live ? [] : [1000, 1]), // a dry run leaves the queue as it is, so one read only (1000 = 1000 or more)
   );
   summary.attachmentFilesRemoved = drained.removed;
   if (drained.errorCode) {
@@ -228,9 +238,19 @@ Deno.serve(async (req) => {
     summary.betaPurgeErrors++;
   }
 
+  // Script problem reports (WIP #255 P8): 178-day website timer, unfinished uploads, queued page files and
+  // 12-month deletion records. After the inactivity step, so an account removed above is cleared today.
+  const sweep = await runScriptSweep(supabaseSweepStore(admin, sendEmail), now);
+  summary.scriptSweep = sweep;
+  if (!live) {
+    const { count, error } = await admin.from("script_report_deletions").select("*", { count: "exact", head: true })
+      .lt("deleted_at", new Date(now - DELETION_RECORD_DAYS * DAY_MS).toISOString());
+    summary.scriptSweep = { ...sweep, deletionRecords: error ? "count failed" : count ?? 0 };
+  }
+
   // Trial-check upkeep (WIP #262, DEF555): retry fail-closed trial checks, count-only alert to the
   // existing notify address, 90-day purge of trial_check_failed, 24-month purge of trial_used.
-  summary.trialMaintenance = await runTrialMaintenance({
+  summary.trialMaintenance = !live ? NOT_RUN : await runTrialMaintenance({
     rpc: (name, args) => admin.rpc(name, args),
     countUnresolved: () => admin.from("trial_check_failed").select("user_id", { count: "exact", head: true }),
     sendAlert: async (subject, body) => {
@@ -244,7 +264,7 @@ Deno.serve(async (req) => {
     now: () => new Date(),
   });
 
-  console.log("[lifecycle] run complete", summary);
+  console.log(`[lifecycle] run complete ${summary.mode}`, summary);
   return new Response(JSON.stringify(summary), {
     headers: { "Content-Type": "application/json" },
   });

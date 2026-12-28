@@ -1,4 +1,5 @@
 import { test } from "node:test";
+import { otherRequestsQuery } from "./others.ts";
 import assert from "node:assert/strict";
 import {
   buildBody, FAILURE_PREFIX, MAX_FAILURE_ROWS, OPENROUTER_URL, redact, ROUTING, runTriage,
@@ -303,4 +304,26 @@ test("buildBody: usage accounting on, bounded output", () => {
   const b = buildBody(REQ, OTHERS);
   assert.deepEqual(b.usage, { include: true });
   assert.ok(b.max_tokens <= 2500);
+});
+
+test("a script report is never sent to a model, for a member or an admin, and leaves no report row", async () => {
+  for (const isAdmin of [false, true]) {
+    let calls = 0;
+    const { deps, saved } = mkDeps({
+      loadRequest: async () => ({ ...REQ, kind: "script" }),
+      fetch: (async () => { calls++; return new Response("{}"); }) as unknown as typeof fetch,
+    });
+    const r = await runTriage(deps, 7, { isAdmin });
+    assert.deepEqual(r, { ok: false, code: "script_no_ai", marked: false });
+    assert.equal(calls, 0);
+    assert.equal(saved.length, 0);
+  }
+});
+
+test("the duplicate check leaves script reports out in the query", () => {
+  const seen: unknown[][] = [];
+  const q: Record<string, (...a: unknown[]) => unknown> = {};
+  for (const m of ["from", "select", "neq", "order", "limit"]) q[m] = (...a) => { seen.push([m, ...a]); return q; };
+  otherRequestsQuery(q, 7);
+  assert.ok(seen.some(([m, col, v]) => m === "neq" && col === "kind" && v === "script"));
 });

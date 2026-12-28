@@ -2,11 +2,12 @@ export type RequestStatus =
   | "submitted" | "reported" | "published" | "planned" | "ready_for_dev"
   | "implemented" | "closed" | "rejected" | "abandoned";
 
-export type RequestKind = "enhancement" | "support";
+export type RequestKind = "enhancement" | "support" | "script";
 
 export const KIND_LABELS: Record<RequestKind, string> = {
   enhancement: "Enhancement",
   support: "Support",
+  script: "Script problem",
 };
 
 export interface Profile {

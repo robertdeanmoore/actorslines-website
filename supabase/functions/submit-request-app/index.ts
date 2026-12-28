@@ -16,6 +16,7 @@
 // After the insert, `submit` asks dispatch to triage the report (`triage-app`, service-role key, id only).
 // Nothing from an attachment is sent to AI triage (decision D8). An expired or withdrawn licence does
 // not stop a report (decision D3): only a signed-in, existing account is required.
+// `kind: "script"` (WIP #255 P8), `withdraw` and `list` (the caller's own script reports) are handled in script_intake.ts; no AI triage for that kind.
 // Secrets: BREVO_API_KEY, MAIL_FROM, REQUEST_NOTIFY_EMAIL (as in dispatch). Self-contained: imports
 // nothing from outside this directory.
 
@@ -27,10 +28,12 @@ import {
   type AttachmentKind, type DuplicateCandidate, type RequestKind, type StoredAttachment,
 } from "./policy.ts";
 import { messageFields } from "./email_brand.ts";
+import { confirmScript, listScript, submitScript, uploadUrlsScript, withdrawScript, type Deps, type ScriptUser } from "./script_intake.ts";
+import { supabaseScriptStore } from "./script_store.ts";
 
 const BUCKET = "request-attachments";
 const SITE_URL = "https://actorslines.app";
-const ALLOWED_ACTIONS = ["submit", "confirm", "upload-urls"];
+const ALLOWED_ACTIONS = ["submit", "confirm", "upload-urls", "withdraw", "list"];
 const ALLOWED_ORIGINS = new Set(["https://actorslines.app", "https://www.actorslines.app"]);
 
 function corsHeadersFor(req: Request): Record<string, string> {
@@ -138,18 +141,20 @@ async function rateLimitOk(admin: Admin, bucket: string, max: number, windowSql:
   return data === true;
 }
 
-async function sendEmail(to: string, subject: string, text: string): Promise<boolean> {
+// "admin" mail (member free text) is text only (Holly C1); mail to a member is branded.
+async function sendEmail(
+  to: string, subject: string, text: string, audience: "applicant" | "admin",
+): Promise<boolean> {
   const [fromName, fromEmail] =
     (Deno.env.get("MAIL_FROM") ?? "Actors Lines <hello@actorslines.app>")
       .match(/^(.*) <(.*)>$/)?.slice(1) ?? ["Actors Lines", "hello@actorslines.app"];
   const resp = await fetch("https://api.brevo.com/v3/smtp/email", {
     method: "POST",
     headers: { "api-key": Deno.env.get("BREVO_API_KEY") ?? "", "Content-Type": "application/json" },
-    // The only mail from here is the admin notice (member free text): text only (Holly C1).
     body: JSON.stringify({
       sender: { name: fromName, email: fromEmail },
       to: [{ email: to }],
-      ...messageFields({ subject, text }, "admin"),
+      ...messageFields({ subject, text }, audience),
     }),
   });
   if (!resp.ok) console.error(`[submit-request-app] brevo send failed status=${resp.status}`);
@@ -210,6 +215,27 @@ Deno.serve(async (req) => {
 
     const admin = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
 
+    // Script problem reports (WIP #255 P8) have their own rules, tables and bucket, and never reach AI triage.
+    const scriptDeps = (): Deps => ({
+      store: supabaseScriptStore(admin, Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!),
+      mail: sendEmail,
+      adminEmail: Deno.env.get("REQUEST_NOTIFY_EMAIL") ?? null,
+      now: () => Date.now(),
+      uuid: () => crypto.randomUUID(),
+    });
+    const scriptUser = async (): Promise<ScriptUser> => {
+      const { data } = await admin.from("profiles").select("display_name").eq("id", userId).maybeSingle();
+      return { id: userId, email: user!.email, name: (data as { display_name?: string } | null)?.display_name };
+    };
+    if (action === "list") {
+      const r = await listScript(scriptDeps(), await scriptUser());
+      return json(r.status, r.body);
+    }
+    if (action === "submit" && body.kind === "script") {
+      const r = await submitScript(scriptDeps(), await scriptUser(), body);
+      return json(r.status, r.body);
+    }
+
     if (action === "submit") {
       const v = validateSubmit(body);
       if (!v.ok) return fail(400, v.error);
@@ -219,7 +245,7 @@ Deno.serve(async (req) => {
       // request; a voice-note-only report must also declare the same files (findDuplicate).
       // Checked before the rate limit so a double tap does not use up a slot.
       const { data: candidates } = await admin.from("enhancement_requests").select("id, created_at, voice_note_only")
-        .eq("author_id", userId).eq("source", "app").eq("title", report.subject).eq("goal", report.description)
+        .eq("author_id", userId).eq("source", "app").neq("kind", "script").eq("title", report.subject).eq("goal", report.description)
         .gte("created_at", duplicateSinceIso(Date.now())).order("created_at", { ascending: false })
         .limit(duplicateCandidateLimit(report.voiceNoteOnly));
       const candidateList = (candidates ?? []) as DuplicateCandidate[];
@@ -285,6 +311,7 @@ Deno.serve(async (req) => {
           (report.voiceNoteOnly ? "Voice note only: the audio file is the report.\n" : "") +
           `\n${report.description.slice(0, 600)}\n\n` +
           `Review it: ${SITE_URL}/admin/requests/${created.id}\n`,
+          "admin",
         ).catch(() => console.error("[submit-request-app] notify email threw"));
       } else {
         console.error("[submit-request-app] REQUEST_NOTIFY_EMAIL not configured; skipping notify email");
@@ -300,21 +327,37 @@ Deno.serve(async (req) => {
     // confirm and upload-urls act on the caller's own request only; anything else looks like "not found".
     const requestId = body.request_id;
     if (!Number.isInteger(requestId) || requestId <= 0) return fail(400, "request_id required");
-    const { data: own } = await admin.from("enhancement_requests").select("id")
+    const { data: own } = await admin.from("enhancement_requests").select("id, kind")
       .eq("id", requestId).eq("author_id", userId).in("source", ["app", "web"]).maybeSingle();
     if (!own) return fail(404, "Request not found");
+    const isScript = (own as { kind?: string }).kind === "script";
+    if (action === "withdraw" && !isScript) return fail(400, "Only a script report can be withdrawn here");
 
     if (action === "upload-urls") {
       if (!(await rateLimitOk(admin, uploadUrlsBucket(userId), UPLOAD_URLS_PER_HOUR, "1 hour"))) {
         return fail(429, "Too many attempts. Please try again later.");
       }
+      if (isScript) {
+        const r = await uploadUrlsScript(scriptDeps(), await scriptUser(), requestId);
+        return json(r.status, r.body);
+      }
       const { uploads, failed } = await uploadsFor(admin, requestId, upsertForAction("upload-urls"));
       return json(200, { ok: true, request_id: requestId, uploads, upload_problems: failed });
+    }
+
+    // Withdrawing is never rate limited.
+    if (action === "withdraw") {
+      const r = await withdrawScript(scriptDeps(), await scriptUser(), requestId);
+      return json(r.status, r.body);
     }
 
     // confirm
     if (!(await rateLimitOk(admin, confirmBucket(userId), CONFIRM_PER_HOUR, "1 hour"))) {
       return fail(429, "Too many attempts. Please try again later.");
+    }
+    if (isScript) {
+      const r = await confirmScript(scriptDeps(), await scriptUser(), requestId);
+      return json(r.status, r.body);
     }
     const { data: rows } = await admin.from("request_attachments")
       .select("id, kind, declared_mime, declared_size, storage_path, status").eq("request_id", requestId).order("id");
