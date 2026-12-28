@@ -193,4 +193,30 @@ delete from auth.users where id = '00000000-0000-4000-8000-000000000001';
 select pg_temp.check_is(count(*) = 0, 'report rows gone') from public.script_reports;
 select pg_temp.check_is(count(*) = 1, 'deletion record written') from public.script_report_deletions;
 select pg_temp.check_is(count(*) = 1, 'file path queued') from public.script_file_deletions;
+-- 0058: a purge can only be answered if it was asked for.
+do $$
+begin
+  if not has_column_privilege('authenticated', 'public.script_reports', 'purge_requested_at', 'select') then
+    raise exception 'check failed: purge_requested_at not readable';
+  end if;
+  if has_column_privilege('authenticated', 'public.script_reports', 'nas_refusal', 'select') then
+    raise exception 'check failed: nas_refusal must not be readable by clients';
+  end if;
+  if not exists (select 1 from pg_constraint where conname = 'script_reports_purged_was_asked') then
+    raise exception 'check failed: purge constraint missing';
+  end if;
+end $$;
 \echo script_reports.sql: all checks passed
+-- 0058: a purge can only be answered if it was asked for.
+do $$
+begin
+  if not has_column_privilege('authenticated', 'public.script_reports', 'purge_requested_at', 'select') then
+    raise exception 'check failed: purge_requested_at not readable';
+  end if;
+  if has_column_privilege('authenticated', 'public.script_reports', 'nas_refusal', 'select') then
+    raise exception 'check failed: nas_refusal must not be readable by clients';
+  end if;
+  if not exists (select 1 from pg_constraint where conname = 'script_reports_purged_was_asked') then
+    raise exception 'check failed: purge constraint missing';
+  end if;
+end $$;
