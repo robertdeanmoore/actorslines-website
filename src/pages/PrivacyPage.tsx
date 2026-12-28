@@ -182,8 +182,8 @@ export default function PrivacyPage() {
         <a href="mailto:hello@actorslines.app">hello@actorslines.app</a>.
       </p>
       <p className={P}>
-        <strong>Licence record.</strong> If you delete your account we also keep a record of the licence itself (type,
-        dates and status). We keep it, with your name and email removed, for as long as we need it for our licence and
+        <strong>Licence record.</strong> If you delete your account we also keep a record of the licence itself (such as type,
+        dates, status and order reference). We keep it, with your name and email removed, for as long as we need it for our licence and
         payment accounts.
       </p>
       <p className={P}>
@@ -294,18 +294,17 @@ export default function PrivacyPage() {
         we keep it&rdquo;.
       </p>
       <p className={P}>
-        The app uses Google&apos;s ML Kit libraries for document scanning, text recognition and the on-device AI. Your
+        The app uses Google&apos;s ML Kit libraries for document scanning, text recognition, handwriting recognition and the on-device AI. Your
         scans and text are processed on the phone, but ML Kit sends Google information such as device details, app
         version, performance and error data and installation identifiers (see Google&apos;s ML Kit data disclosure).
       </p>
       <p className={P}>
-        <strong>Android backup.</strong> If Android&apos;s backup is on, Android copies the app&apos;s data (your plays,
-        scripts and notes) to your own Google account. We cannot see it. Your sign-in details and access record, your
-        anonymous usage ID, your OpenRouter API key (<code>openrouter.preferences_pb</code>, stored encrypted on your
-        device), and your voice recordings are left out of Google cloud backup and device-to-device transfer, so after
-        a restore or transfer you sign in and reconnect OpenRouter again, and your recordings are not restored from
-        Google backup. If you move to a new phone using Android&apos;s phone-to-phone transfer, recordings may be
-        copied across.
+        <strong>Android backup.</strong> If Android&apos;s backup is on, Android copies some of the app&apos;s data,
+        such as your settings, to your own Google account. We cannot see it. Your plays, scripts, notes and marks are
+        not included, either in Google backup or in Android&apos;s phone-to-phone transfer, so use the app&apos;s own
+        backup to keep them. Your sign-in details and access record, your anonymous usage ID and your OpenRouter API
+        key are left out of both, so you sign in and reconnect OpenRouter again. Your voice recordings are left out of
+        Google backup, but may be copied by phone-to-phone transfer.
       </p>
 
       <h2 id="beta" className="mt-6 font-semibold">The Actors Lines beta programme</h2>

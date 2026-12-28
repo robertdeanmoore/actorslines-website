@@ -49,7 +49,7 @@ Both are kept for each play, so different plays can be set up differently.
 
 - **Practice** and **Edit** come first. Each opens that screen at the line in the middle of the page,
   with a **Read** button to bring you back. See
-  [Switching between Practice, Edit and Read](practice-edit-switch.md).
+  [Switching between Practice and Edit](practice-edit-switch.md).
 - **Highlight my lines** is a tick-box that turns the highlighter on your own lines on or off.
 - **My Comments** is a tick-box that shows only the lines you have commented on. The number beside
   it counts those lines.
@@ -89,5 +89,6 @@ app stay as they were.
 
 ## Privacy and backups
 
-Your marks, comments, photos and voice notes stay on your phone. Your own backups include them.
-Export for Cast always leaves them out.
+Your marks, comments, photos and voice notes stay on your phone. Your own backups include them,
+but you can switch photos and voice notes off for `.zip` backups in Settings (they are on by
+default). Export for Cast always leaves all of them out.

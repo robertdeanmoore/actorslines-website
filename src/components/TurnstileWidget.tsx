@@ -38,6 +38,8 @@ type Props = {
   theme?: "light" | "dark" | "auto";
   /** Replaces the default wrapper classes (night-look callers only). */
   className?: string;
+  /** One short line, shown only if the widget never loaded: for the app's 160dp WebView. */
+  brief?: boolean;
 };
 
 /**
@@ -47,7 +49,7 @@ type Props = {
  * "requires a token" behind `turnstileConfigured` so forms keep working without one.
  */
 const TurnstileWidget = forwardRef<TurnstileInstance, Props>(function TurnstileWidget(
-  { onToken, size, theme, className },
+  { onToken, size, theme, className, brief },
   ref,
 ) {
   const renderedSize = size ?? "normal";
@@ -75,7 +77,8 @@ const TurnstileWidget = forwardRef<TurnstileInstance, Props>(function TurnstileW
   };
   return (
     <>
-      <div className={className ?? "mt-4 min-h-[65px]"}>
+      {/* A widget that never loaded leaves only an empty box, so hide it until it does. */}
+      <div className={className ?? "mt-4 min-h-[65px]"} style={failed && !loaded ? { display: "none" } : undefined}>
         <Turnstile
           key={renderedSize}
           ref={ref}
@@ -95,11 +98,17 @@ const TurnstileWidget = forwardRef<TurnstileInstance, Props>(function TurnstileW
           onUnsupported={fail}
         />
       </div>
-      {failed && (
-        <p role="alert" className={isNightTheme() ? "al-hint" : "mt-2 text-sm text-red-600"}>
-          The security check could not load or finish. A content filter, parental-control app or VPN may be blocking
-          challenges.cloudflare.com. Reload the page, or try another device or network. Still stuck? Email
-          hello@actorslines.app.
+      {failed && !(brief && loaded) && (
+        <p role="alert" className={isNightTheme() ? "al-hint" : "mt-2 text-sm text-red-600"} style={{ marginBottom: brief ? 0 : "0.75rem" }}>
+          {brief ? (
+            "Security check blocked. Try another network."
+          ) : (
+            <>
+              The security check could not load or finish. A content filter, parental-control app or VPN may be
+              blocking challenges.cloudflare.com. Reload the page, or try another device or network. Still stuck? Email
+              hello@actorslines.app.
+            </>
+          )}
         </p>
       )}
     </>

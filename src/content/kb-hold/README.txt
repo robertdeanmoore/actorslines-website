@@ -23,6 +23,9 @@ archived-plays.md was written from Robert's decision of 2026-12-22, before the a
 (4.11.6 still says an archived play can be opened). Publish it only with the release that blocks
 opening archived plays and restores them on upgrade, and check its wording against that build first.
 
+When practice-edit-switch.md is published, restore the link text in kb/reading-view.md to
+"Switching between Practice, Edit and Read".
+
 To publish:
 1. For each replacement, first compare it with the live file
    ("git diff --no-index src/content/kb/<name>.md src/content/kb-hold/<name>.md"). If the live
