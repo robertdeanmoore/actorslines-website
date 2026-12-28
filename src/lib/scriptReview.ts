@@ -15,6 +15,8 @@ export type ScriptReportRow = {
   released_version: string | null;
   reject_reasons: string[];
   purge_requested_at?: string | null;
+  /** Set only by the NAS confirm. */
+  purged_at?: string | null;
   /** Held values: clients cannot read these columns; admin screens get them from script-admin "held". */
   pending_outcome?: string | null;
   fixed_in_version?: string | null;
@@ -29,7 +31,7 @@ export type ScriptReportRow = {
 /** Clients must name their columns: `select *` is refused (migration 0056). */
 export const MEMBER_COLUMNS = "request_id, state, released_version, edition";
 export const ADMIN_COLUMNS = `${MEMBER_COLUMNS}, reject_reasons, page_count, flag_count, received_at, handoff_at, ` +
-  "nas_received_at, email_received, email_outcome, delete_by, purge_requested_at";
+  "nas_received_at, email_received, email_outcome, delete_by, purge_requested_at, purged_at";
 export type HeldRow = {
   request_id: number; pending_outcome: string | null; fixed_in_version: string | null; nas_refusal: string | null;
 };
@@ -165,7 +167,7 @@ export function messageIsStale(editedFor: readonly string[] | null, reasons: rea
 
 /** Said where the pages were, once the website has no copy. */
 export function pagesGoneNote(
-  r: Pick<ScriptReportRow, "nas_received_at" | "purge_requested_at" | "delete_by"> & { purged_at?: string | null },
+  r: Pick<ScriptReportRow, "nas_received_at" | "purge_requested_at" | "purged_at" | "delete_by">,
 ): string {
   if (!r.nas_received_at || r.purged_at) return "Pages deleted.";
   if (r.purge_requested_at) return "The website copy is deleted. Waiting for our server to delete its copy.";
@@ -214,4 +216,11 @@ export async function loadScriptQueue(
   } catch {
     return { rows: [], failed: true };
   }
+}
+
+/** Which admin screen a request gets. No row and no error: hidden from this session (migration 0056), or gone. */
+export function adminRoute(r: { data: unknown; error: unknown }): "failed" | "hidden" | "script" | "ordinary" {
+  if (r.error) return "failed";
+  if (!r.data) return "hidden";
+  return (r.data as { kind?: string | null }).kind === "script" ? "script" : "ordinary";
 }

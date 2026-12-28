@@ -64,7 +64,8 @@ NAS review route are later slices. Not open to members until `script_report_sett
 - SCR-40: The outcome email is stored with the state change and cleared once sent, so a killed request leaves
   "held" or "failed", never a lost email. Resend uses the stored wording. Mail requests give up after 10 s.
 - SCR-41: Changing reasons after editing the message asks: new wording, or keep the edited text.
-- SCR-42: The site-wide admin code step (`RequireAdmin`) covers the script screens; they have no second prompt.
+- SCR-42: The site-wide admin code step (`RequireAdmin`) covers the script screens, including a direct link to a
+  report: a password-only admin gives the code first, so there is no second prompt. "Not found" shows only after it.
 - SCR-43: "Needs you" lists unsent emails and fixes not yet announced. A decision offers "Next report".
 
 ## Operate
