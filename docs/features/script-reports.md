@@ -1,8 +1,8 @@
 # Script problem reports
 
 A member sends chosen script pages from the Android app when import goes wrong. A third request type,
-`script`. This file covers what the website does (WIP #255 P8.2 intake, P8.3 review); the app screen and the
-NAS review route are later slices. Not open to members until `script_report_settings.intake_open` is true.
+`script`. This file covers what the website does (WIP #255 P8.2 intake, P8.3 review, P8.5 NAS routes); the app screen and the
+NAS container (ActorsVoice `tools/reports_nas/`) are separate. Not open to members until `script_report_settings.intake_open` is true.
 
 ## Rules
 
@@ -31,12 +31,28 @@ NAS review route are later slices. Not open to members until `script_report_sett
 - SCR-11: Website copies are deleted by the daily job at day 178 from receipt whatever the state; unfinished
   uploads lose their stored files after 1 day and are closed after 7. Files of a deleted account go at the
   next run. A deletion record (number and date) outlives the account and is purged after 12 months.
-- SCR-14: A script report's request, thread and notes are readable and writable only by its author or an admin
+- SCR-20: A script report's request, thread and notes are readable and writable only by its author or an admin
   who has given the authenticator code, whether or not the site-wide admin rule (0055) is applied.
 - SCR-12: A member cannot read an outcome before it is sent. Clients name their columns on `script_reports`
   (`select *` is refused); `released_version` is filled only when the state is `fixed`.
 - SCR-13: `list` returns the caller's own reports only: number, `client_report_id`, title, date, state and
   released version.
+
+- SCR-14: `script-pending` (GET) lists at most 3 handed-off reports not yet received by the NAS, with file
+  links that last 5 minutes and each file's SHA-256 from `confirm`. No name, email or account id.
+- SCR-15: `script-confirm` "received" marks the report "Being looked at" and deletes the website files.
+  "refused" (a fixed code) returns the report to the admin queue with its files (`handoff_at` cleared,
+  `nas_refusal` set) and applies only to the hand-off it names.
+- SCR-16: `script-status` answers `live`, `withdrawn`, `expired` (closed without a fix), `deleted` or
+  `unknown`. The NAS deletes its copy only on `withdrawn`, `expired` or `deleted`, or at its own dates.
+- SCR-17: The script routes accept no query parameters, and repeating any call changes nothing further.
+- SCR-18: The NAS container checks every file again and keeps its own deletion timer (ActorsVoice
+  `tools/reports_nas/`).
+- SCR-19: Purge. When `purge_requested_at` is set, `script-status` answers `purge` and `script-pending` lists
+  the number under `purge` until the NAS sends `script-confirm` "purged". The website's own copy is checked
+  too (the report's storage folder is listed and must be empty); until then nothing is marked purged and
+  nothing is sent. Then `purged_at` is set and, if the outcome is personal details, email 2.2a goes once
+  (held until then; a failed send shows as failed).
 
 ## Review (admin) and member view
 
@@ -70,6 +86,6 @@ NAS review route are later slices. Not open to members until `script_report_sett
 
 ## Operate
 
-- Migration: `0056_wip255_script_reports.sql`, then `0057_wip255_script_review.sql` (and `0058` from P8.5). Local test: `supabase/tests/run_local.sh`.
+- Migrations: `0056_wip255_script_reports.sql`, then `0057_wip255_script_review.sql`, then `0058_wip255_script_nas.sql`, all before the functions. Local test: `supabase/tests/run_local.sh`.
 - Functions changed: `inlet`, `dispatch`, `submit-request-app`, `lifecycle`; new: `script-admin`.
 - Open intake: `update public.script_report_settings set intake_open = true;` (close again the same way).

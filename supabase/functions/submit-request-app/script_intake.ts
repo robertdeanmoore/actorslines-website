@@ -42,7 +42,8 @@ export interface ScriptStore {
   /** null = not uploaded. Reads at most `max` + 1 bytes. */
   download(path: string, max: number): Promise<Uint8Array | null>;
   removeObject(path: string): Promise<boolean>;
-  markConfirmed(fileId: number): Promise<void>;
+  /** `sha256` is of the bytes just checked; the NAS compares it (P8.5). */
+  markConfirmed(fileId: number, sha256: string): Promise<void>;
   /** uploading -> received, once. true only for the call that made the change. */
   markReceived(requestId: number): Promise<boolean>;
   setReceivedEmail(requestId: number, status: "sent" | "failed"): Promise<void>;
@@ -130,6 +131,11 @@ export async function uploadUrlsScript(deps: Deps, user: ScriptUser, requestId: 
   return ok({ request_id: requestId, ...await uploadsFor(deps, requestId, true) });
 }
 
+async function sha256Hex(bytes: Uint8Array): Promise<string> {
+  const hash = new Uint8Array(await crypto.subtle.digest("SHA-256", new Uint8Array(bytes)));
+  return Array.from(hash, (b) => b.toString(16).padStart(2, "0")).join("");
+}
+
 export async function confirmScript(deps: Deps, user: ScriptUser, requestId: number): Promise<Reply> {
   const report = await own(deps, user, requestId);
   if (!report) return err(404, "Request not found");
@@ -169,6 +175,7 @@ export async function confirmScript(deps: Deps, user: ScriptUser, requestId: num
   let sizes: Map<number, { width: number; height: number }> | null = null;
   const pictures: { file: StoredFile; width: number; height: number }[] = [];
   const good: StoredFile[] = [];
+  const hashes = new Map<number, string>();
   for (const f of [...files].sort((a, b) => Number(a.role !== "bundle") - Number(b.role !== "bundle"))) {
     const bytes = await deps.store.download(f.storage_path, f.declared_size);
     if (!bytes) { missing.push(label(f)); continue; }
@@ -189,6 +196,7 @@ export async function confirmScript(deps: Deps, user: ScriptUser, requestId: num
       }
       if (f.role === "page") pictures.push({ file: f, width: jpeg.width, height: jpeg.height });
     }
+    hashes.set(f.id, await sha256Hex(bytes));
     good.push(f);
   }
   // The page picture must be the size the text reader saw, or the boxes do not line up.
@@ -205,7 +213,7 @@ export async function confirmScript(deps: Deps, user: ScriptUser, requestId: num
     return done(false, rejected, missing);
   }
 
-  for (const f of good) await deps.store.markConfirmed(f.id);
+  for (const f of good) await deps.store.markConfirmed(f.id, hashes.get(f.id)!);
   if (await deps.store.markReceived(requestId)) {
     const m = receivedEmail(user.name || "there", requestId, pageNos.length, report.title);
     await deps.store.addSystemMessage(requestId, m.text).catch(() => false);

@@ -89,10 +89,10 @@ test("script routes: closed without a key, never open to the inlet token, open o
     }), d);
   };
   const now = NOW.getTime() / 1000;
-  assert.equal((await call(now)).status, 501);
   assert.equal((await call(now - 301)).status, 401);
   assert.equal((await call(now, "script-status")).status, 401, "signature is bound to the route");
-  assert.equal(urls.length, 0, "no database read on any refused or unbuilt script call");
+  assert.equal(urls.length, 0, "no database read on any refused script call");
+  assert.equal((await call(now)).status, 200);
 });
 
 // Each filter on its own: the fake returns rows whatever is asked, so every later query still runs.

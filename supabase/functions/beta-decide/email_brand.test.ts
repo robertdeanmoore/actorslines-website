@@ -53,7 +53,7 @@ const senders = readdirSync(functionsDir, { withFileTypes: true })
 
 test("every mail-sending function is known (a new one must be added here and use the brand wrapper)", () => {
   assert.deepEqual(senders.map((f) => f.dir).sort(), [
-    "beta-apply", "beta-decide", "dispatch", "invite", "lifecycle", "notify-list", "script-admin",
+    "beta-apply", "beta-decide", "dispatch", "inlet", "invite", "lifecycle", "notify-list", "script-admin",
     "submit-request-app",
   ]);
 });
