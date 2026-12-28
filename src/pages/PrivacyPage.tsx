@@ -183,7 +183,8 @@ export default function PrivacyPage() {
       </p>
       <p className={P}>
         <strong>Licence record.</strong> If you delete your account we also keep a record of the licence itself (type,
-        dates and status) with your identity removed.
+        dates and status). We keep it, with your name and email removed, for as long as we need it for our licence and
+        payment accounts.
       </p>
       <p className={P}>
         You need to give us an email address and password to have an account. Without them we cannot provide it.
@@ -221,6 +222,14 @@ export default function PrivacyPage() {
           you are not a bot, which loads from our website and Cloudflare);
         </li>
         <li>download voice and speech models from public GitHub releases when you ask (only the download request is sent);</li>
+        <li>
+          download Google&apos;s English handwriting model (about 20 MB) from Google, only if you choose to write a note
+          by hand and confirm the download. Your handwriting is then recognised on your phone;
+        </li>
+        <li>
+          download the classic plays list, and any classic play you add, from our website (only the download request is
+          sent; like any web host, it sees your phone&apos;s IP address and request details);
+        </li>
         <li>
           use your phone&apos;s own speech service to score your lines: usually the default Android recogniser, which
           may send your speech to its provider (for example Google) to be processed online, or an optional offline

@@ -1,7 +1,7 @@
 ---
 title: Reading View and Script Mark-up
 summary: Read the whole play as a script page, and mark it up with pen, highlighter, stamps and notes.
-date: 2026-12-22
+date: 2026-12-28
 ---
 
 Reading View shows your whole play as one continuous script page that you can zoom, search and

@@ -20,4 +20,4 @@
 ## Redeeming a code (DEF183; migration 0053)
 
 - RED-1: every refused code writes one `licence_audit` row (`redeem_failed`, reason malformed, invalid, expired or exhausted). The code and its hash are never stored or logged.
-- RED-2: 10 attempts per user per hour, counted whether or not they succeed; then 429 `rate_limited`. Rate-limited attempts are not audited.
+- RED-2: 10 attempts per user per hour and 30 per day, counted whether or not they succeed; then 429 `rate_limited`. If the limiter errors, the redeem is allowed and audit rows are uncapped. Rate-limited attempts are not audited.
