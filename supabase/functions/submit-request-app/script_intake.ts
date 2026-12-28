@@ -42,7 +42,8 @@ export interface ScriptStore {
   /** null = not uploaded. Reads at most `max` + 1 bytes. */
   download(path: string, max: number): Promise<Uint8Array | null>;
   removeObject(path: string): Promise<boolean>;
-  markConfirmed(fileId: number): Promise<void>;
+  /** `sha256` is of the bytes just checked; the NAS compares it (P8.5). */
+  markConfirmed(fileId: number, sha256: string): Promise<void>;
   /** uploading -> received, once. true only for the call that made the change. */
   markReceived(requestId: number): Promise<boolean>;
   setReceivedEmail(requestId: number, status: "sent" | "failed"): Promise<void>;
@@ -54,7 +55,8 @@ export interface ScriptStore {
   deleteFiles(requestId: number): Promise<boolean>;
 }
 
-export type Mail = (to: string, subject: string, text: string) => Promise<boolean>;
+/** "applicant" (a member) gets the branded mail, "admin" text only: see messageFields in email_brand.ts. */
+export type Mail = (to: string, subject: string, text: string, audience: "applicant" | "admin") => Promise<boolean>;
 export type ScriptUser = { id: string; email?: string | null; name?: string | null };
 export type Deps = { store: ScriptStore; mail: Mail; adminEmail: string | null; now: () => number; uuid: () => string };
 export type Reply = { status: number; body: Record<string, unknown> };
@@ -129,6 +131,11 @@ export async function uploadUrlsScript(deps: Deps, user: ScriptUser, requestId: 
   return ok({ request_id: requestId, ...await uploadsFor(deps, requestId, true) });
 }
 
+async function sha256Hex(bytes: Uint8Array): Promise<string> {
+  const hash = new Uint8Array(await crypto.subtle.digest("SHA-256", new Uint8Array(bytes)));
+  return Array.from(hash, (b) => b.toString(16).padStart(2, "0")).join("");
+}
+
 export async function confirmScript(deps: Deps, user: ScriptUser, requestId: number): Promise<Reply> {
   const report = await own(deps, user, requestId);
   if (!report) return err(404, "Request not found");
@@ -168,6 +175,7 @@ export async function confirmScript(deps: Deps, user: ScriptUser, requestId: num
   let sizes: Map<number, { width: number; height: number }> | null = null;
   const pictures: { file: StoredFile; width: number; height: number }[] = [];
   const good: StoredFile[] = [];
+  const hashes = new Map<number, string>();
   for (const f of [...files].sort((a, b) => Number(a.role !== "bundle") - Number(b.role !== "bundle"))) {
     const bytes = await deps.store.download(f.storage_path, f.declared_size);
     if (!bytes) { missing.push(label(f)); continue; }
@@ -188,6 +196,7 @@ export async function confirmScript(deps: Deps, user: ScriptUser, requestId: num
       }
       if (f.role === "page") pictures.push({ file: f, width: jpeg.width, height: jpeg.height });
     }
+    hashes.set(f.id, await sha256Hex(bytes));
     good.push(f);
   }
   // The page picture must be the size the text reader saw, or the boxes do not line up.
@@ -204,17 +213,17 @@ export async function confirmScript(deps: Deps, user: ScriptUser, requestId: num
     return done(false, rejected, missing);
   }
 
-  for (const f of good) await deps.store.markConfirmed(f.id);
+  for (const f of good) await deps.store.markConfirmed(f.id, hashes.get(f.id)!);
   if (await deps.store.markReceived(requestId)) {
     const m = receivedEmail(user.name || "there", requestId, pageNos.length, report.title);
     await deps.store.addSystemMessage(requestId, m.text).catch(() => false);
     if (user.email) {
-      const sent = await deps.mail(user.email, m.subject, m.text).catch(() => false);
+      const sent = await deps.mail(user.email, m.subject, m.text, "applicant").catch(() => false);
       await deps.store.setReceivedEmail(requestId, sent ? "sent" : "failed");
     }
     if (deps.adminEmail) {
       const note = adminNoticeEmail(requestId);
-      await deps.mail(deps.adminEmail, note.subject, note.text).catch(() => false);
+      await deps.mail(deps.adminEmail, note.subject, note.text, "admin").catch(() => false);
     }
   }
   console.log(`[submit-request-app] ok action=confirm kind=script request_id=${requestId}`);
@@ -240,7 +249,7 @@ export async function withdrawScript(deps: Deps, user: ScriptUser, requestId: nu
   if (first) {
     const m = withdrawnEmail(user.name || "there", requestId);
     await deps.store.addSystemMessage(requestId, m.text).catch(() => false);
-    if (user.email) await deps.mail(user.email, m.subject, m.text).catch(() => false);
+    if (user.email) await deps.mail(user.email, m.subject, m.text, "applicant").catch(() => false);
   }
   console.log(`[submit-request-app] ok action=withdraw request_id=${requestId} files_removed=${removed}`);
   return ok({ request_id: requestId, state: "withdrawn" });

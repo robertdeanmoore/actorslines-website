@@ -48,7 +48,7 @@ test("sweep deletes, closes, emails, drains the queue and purges year-old record
   const f = fake([row(179, "looking", true, 4), row(10, "received", true, 5)]);
   const out = await runScriptSweep(f.store, NOW);
   assert.deepEqual(f.calls, ["delete 4", "close 4", "email 4", "ack 1", "purge 2026-06-30"]);
-  assert.deepEqual(out, { closed: 1, cleared: 1, filesRemoved: 1, errors: 0 });
+  assert.deepEqual(out, { closed: 1, cleared: 1, uploadsCleared: 0, emailed: 1, filesRemoved: 1, errors: 0 });
 });
 
 test("a failed removal is not acknowledged and a failed delete does not close the report", async () => {

@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { canResend, loadScriptQueue, messageIsStale, needsYou, outcomeNotice, pagesGoneNote, keyAction, memberStatus, NAS_REFUSAL_LINES, nextZoom, pageFlags, pageProblems, queueTab, reportProblems, type KeyContext } from "./scriptReview.ts";
+import { noticeTone, queueAddress, ADMIN_COLUMNS, adminRoute, canResend, loadScriptQueue, messageIsStale, needsYou, outcomeNotice, pagesGoneNote, keyAction, memberStatus, NAS_REFUSAL_LINES, nextZoom, pageFlags, pageProblems, queueTab, reportProblems, type KeyContext } from "./scriptReview.ts";
 
 const ctx: KeyContext = { inField: false, dialogOpen: false, enabled: true, zoomed: false, modifier: false };
 
@@ -84,4 +84,34 @@ test("before the migrations are applied the queue load reports a failure and nev
   const client = { from: () => ({ select: () => Object.assign(Promise.resolve(missing), { order: async () => missing }) }) };
   const got = await loadScriptQueue(client, async () => ({ data: null, error: "not found" }));
   assert.deepEqual(got, { rows: [], failed: true });
+});
+
+test("the admin column list is exactly what the screens read, purged_at included", () => {
+  assert.deepEqual(ADMIN_COLUMNS.split(", ").sort(), [
+    "delete_by", "edition", "email_outcome", "email_received", "flag_count", "handoff_at", "nas_received_at",
+    "page_count", "purge_requested_at", "purged_at", "received_at", "reject_reasons", "released_version",
+    "request_id", "state",
+  ]);
+});
+
+test("a request with no visible row is not treated as an ordinary one", () => {
+  // 0056 hides script requests from a session without the second factor: no row, no error.
+  assert.equal(adminRoute({ data: null, error: null }), "hidden");
+  assert.equal(adminRoute({ data: null, error: { code: "XX000" } }), "failed");
+  assert.equal(adminRoute({ data: { kind: "script" }, error: null }), "script");
+  for (const kind of ["support", "enhancement", null]) assert.equal(adminRoute({ data: { kind }, error: null }), "ordinary");
+});
+
+test("the queue link goes back to the filter it was left on", () => {
+  assert.equal(queueAddress("kind=script&tab=needs"), "/admin?kind=script&tab=needs");
+  assert.equal(queueAddress("kind=script&tab=nas"), "/admin?kind=script&tab=nas");
+  assert.equal(queueAddress(""), "/admin"); // the "All" list
+  assert.equal(queueAddress("kind=support"), "/admin?kind=support");
+  assert.equal(queueAddress(null), "/admin?kind=script"); // opened by a direct link
+  assert.equal(queueAddress("kind=script&tab=zz&next=//elsewhere.invalid"), "/admin?kind=script");
+});
+
+test("a result whose email failed is an error, not a success", () => {
+  assert.equal(noticeTone({ email: "failed" }), "error");
+  for (const email of ["sent", "held", undefined]) assert.equal(noticeTone({ email }), "success");
 });

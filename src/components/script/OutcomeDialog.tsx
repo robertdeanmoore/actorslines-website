@@ -79,7 +79,7 @@ export default function OutcomeDialog(p: Props) {
       </Field>
       {stale && (
         <Callout tone="warning">
-          You changed the reasons after editing the message.{" "}
+          You changed the reasons after editing the message. Choose which wording to send.{" "}
           <Button variant="secondary" onClick={() => setEdited(null)}>Use the new wording</Button>{" "}
           <Button variant="ghost" onClick={() => setEdited({ text: message, for: reasons })}>Keep my text</Button>
         </Callout>

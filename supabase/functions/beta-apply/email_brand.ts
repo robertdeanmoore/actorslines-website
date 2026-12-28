@@ -1,6 +1,6 @@
-// Shared brand wrapper for Actors Lines emails (WIP #269 F6; Pipeline #276 reuses it for other templates).
-// Pure (no Deno APIs). A function must not import from outside its own directory, so beta-apply keeps a
-// byte-identical copy; beta_text.test.ts asserts the two files stay equal.
+// Shared brand wrapper for Actors Lines emails (WIP #269 F6; all templates since WIP #321).
+// Pure (no Deno APIs). A function must not import from outside its own directory, so every function that sends
+// mail keeps a byte-identical copy; beta-decide/email_brand.test.ts asserts they stay equal and none bypasses it.
 //
 // Input is the plain-text email the templates already produce. Output adds a branded HTML body
 // (small logo, brand-colour rule, signature with the website link) and a matching text signature.

@@ -8,10 +8,14 @@
 // Response 200: { ok, product_code, label, ends_at }
 // Errors: 400 bad_request · 401 not_authenticated · 404 code_invalid · 410 code_expired ·
 //         409 code_exhausted · 429 rate_limited · 500 server_error (detail is logged, never returned)
+//
+// Every refused code leaves one licence_audit row (migration 0053, DEF183). The submitted code and its
+// hash are never stored or logged.
 
 import { createClient } from "jsr:@supabase/supabase-js@2";
 import { canonicalCode } from "./code.ts";
 import { RATE_LIMIT_MESSAGE, redeemAllowed, SERVER_ERROR_MESSAGE } from "./limit.ts";
+import { auditReason } from "./refusal.ts";
 
 const ALLOWED_ORIGINS = new Set(["https://actorslines.app", "https://www.actorslines.app"]);
 
@@ -75,16 +79,28 @@ Deno.serve(async (req) => {
       return fail(429, "rate_limited", RATE_LIMIT_MESSAGE);
     }
 
+    // Best effort: a failed audit write is logged by code and never changes the answer to the user.
+    const auditRefusal = async (code: string) => {
+      const { error: auditErr } = await admin.rpc("log_redeem_failure", { p_user: user.id, p_reason: auditReason(code) });
+      if (auditErr) console.error(`[redeem-code] audit write failed code=${auditErr.code ?? "unknown"}`);
+    };
+
     // The mint hashes the hyphenated plaintext "AL-XXXX-XXXX"; hash the same canonical form.
     const canonical = canonicalCode(rawCode);
-    if (!canonical) return fail(404, "code_invalid", "This code isn't valid, has expired, or has already been fully used.");
+    if (!canonical) {
+      await auditRefusal("malformed");
+      return fail(404, "code_invalid", "This code isn't valid, has expired, or has already been fully used.");
+    }
 
     const hash = await sha256Hex(canonical);
     const { data: rows, error } = await admin.rpc("redeem_code_tx", { p_hash: hash, p_user: user.id });
 
     if (error) {
       const mapped = RPC_ERROR_TO_HTTP[error.message];
-      if (mapped) return fail(mapped.status, mapped.code, "This code isn't valid, has expired, or has already been fully used.");
+      if (mapped) {
+        await auditRefusal(mapped.code);
+        return fail(mapped.status, mapped.code, "This code isn't valid, has expired, or has already been fully used.");
+      }
       return serverError(error.message);
     }
     if (!rows || rows.length === 0) return serverError("redeem_code_tx returned nothing");

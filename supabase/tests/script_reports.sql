@@ -133,6 +133,9 @@ end $$;
 grant execute on function pg_temp.changed(text) to authenticated;
 
 select set_config('wip255.script_id', id::text, false) from r;
+-- 0055 also hides ordinary requests from a password-only admin; without it they stay as they were
+select set_config('wip255.aal1_support', case when qual like '%is_admin_aal2%' then '0' else '1' end, false)
+  from pg_policies where schemaname = 'public' and tablename = 'enhancement_requests' and policyname = 'requests_select';
 set role authenticated;
 set request.jwt.claims = '{"sub":"00000000-0000-4000-8000-000000000003","aal":"aal1"}';
 select pg_temp.sees(0, 0, 0, 'password-only admin');
@@ -140,11 +143,11 @@ select pg_temp.check_is(pg_temp.changed('update public.enhancement_requests set 
 select pg_temp.check_is(pg_temp.changed('delete from public.enhancement_requests where kind = ''script''') = 0, 'aal1 delete');
 select pg_temp.refused(format('insert into public.request_messages (request_id, author_kind, author_id, body)
   values (%s, ''admin'', ''00000000-0000-4000-8000-000000000003'', ''reply'')', current_setting('wip255.script_id')));
-select pg_temp.check_is(count(*) = 1, 'aal1 support request unchanged') from public.enhancement_requests where kind = 'support';
-select pg_temp.check_is(count(*) = 1, 'aal1 support thread unchanged') from public.request_messages where body = 'thread support';
-select pg_temp.check_is(count(*) = 1, 'aal1 support note unchanged') from public.dev_notes where body = 'note support';
+select pg_temp.check_is(count(*) = current_setting('wip255.aal1_support')::int, 'aal1 support request') from public.enhancement_requests where kind = 'support';
+select pg_temp.check_is(count(*) = current_setting('wip255.aal1_support')::int, 'aal1 support thread') from public.request_messages where body = 'thread support';
+select pg_temp.check_is(count(*) = current_setting('wip255.aal1_support')::int, 'aal1 support note') from public.dev_notes where body = 'note support';
 select pg_temp.check_is(pg_temp.changed('insert into public.request_messages (request_id, author_kind, author_id, body)
-  select id, ''admin'', ''00000000-0000-4000-8000-000000000003'', ''support reply'' from public.enhancement_requests where kind = ''support''') = 1, 'aal1 support reply unchanged');
+  select id, ''admin'', ''00000000-0000-4000-8000-000000000003'', ''support reply'' from public.enhancement_requests where kind = ''support''') = current_setting('wip255.aal1_support')::int, 'aal1 support reply');
 
 set request.jwt.claims = '{"sub":"00000000-0000-4000-8000-000000000003","aal":"aal2"}';
 select pg_temp.sees(1, 1, 1, 'aal2 admin');
@@ -193,4 +196,30 @@ delete from auth.users where id = '00000000-0000-4000-8000-000000000001';
 select pg_temp.check_is(count(*) = 0, 'report rows gone') from public.script_reports;
 select pg_temp.check_is(count(*) = 1, 'deletion record written') from public.script_report_deletions;
 select pg_temp.check_is(count(*) = 1, 'file path queued') from public.script_file_deletions;
+-- 0058: a purge can only be answered if it was asked for.
+do $$
+begin
+  if not has_column_privilege('authenticated', 'public.script_reports', 'purge_requested_at', 'select') then
+    raise exception 'check failed: purge_requested_at not readable';
+  end if;
+  if has_column_privilege('authenticated', 'public.script_reports', 'nas_refusal', 'select') then
+    raise exception 'check failed: nas_refusal must not be readable by clients';
+  end if;
+  if not exists (select 1 from pg_constraint where conname = 'script_reports_purged_was_asked') then
+    raise exception 'check failed: purge constraint missing';
+  end if;
+end $$;
 \echo script_reports.sql: all checks passed
+-- 0058: a purge can only be answered if it was asked for.
+do $$
+begin
+  if not has_column_privilege('authenticated', 'public.script_reports', 'purge_requested_at', 'select') then
+    raise exception 'check failed: purge_requested_at not readable';
+  end if;
+  if has_column_privilege('authenticated', 'public.script_reports', 'nas_refusal', 'select') then
+    raise exception 'check failed: nas_refusal must not be readable by clients';
+  end if;
+  if not exists (select 1 from pg_constraint where conname = 'script_reports_purged_was_asked') then
+    raise exception 'check failed: purge constraint missing';
+  end if;
+end $$;

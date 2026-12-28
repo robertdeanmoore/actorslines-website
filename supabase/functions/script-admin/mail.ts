@@ -1,5 +1,7 @@
-// Sending one plain-text email through Brevo. Gives up rather than hang: an unsent email is recorded and can
+// Sending one branded member email through Brevo. Gives up rather than hang: an unsent email is recorded and can
 // be resent, a request killed while waiting cannot.
+
+import { messageFields } from "./email_brand.ts";
 
 export function brevoMail(fetchFn: typeof fetch, apiKey: string, mailFrom: string, timeoutMs = 10_000) {
   return async (to: string, subject: string, text: string): Promise<boolean> => {
@@ -8,7 +10,7 @@ export function brevoMail(fetchFn: typeof fetch, apiKey: string, mailFrom: strin
       const resp = await fetchFn("https://api.brevo.com/v3/smtp/email", {
         method: "POST",
         headers: { "api-key": apiKey, "Content-Type": "application/json" },
-        body: JSON.stringify({ sender: { name, email }, to: [{ email: to }], subject, textContent: text }),
+        body: JSON.stringify({ sender: { name, email }, to: [{ email: to }], ...messageFields({ subject, text }, "applicant") }),
         signal: AbortSignal.timeout(timeoutMs),
       });
       if (!resp.ok) console.error(`[script-admin] brevo send failed status=${resp.status}`);

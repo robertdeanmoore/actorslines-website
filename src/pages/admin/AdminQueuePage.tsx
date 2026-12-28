@@ -16,10 +16,9 @@ import {
 import { Container } from "../../components/ui/Layout";
 import { Badge, StatusBadge as UiStatusBadge } from "../../components/ui/Badge";
 import { LoadingState, EmptyState, ErrorState } from "../../components/ui/States";
-import ScriptAdminGate from "../../components/script/ScriptAdminGate";
 import ScriptQueue, { type ScriptQueueRow } from "../../components/script/ScriptQueue";
 import {
-  loadScriptQueue, memberStatus, queueTab, type HeldRow,
+  loadScriptQueue, memberStatus, queueTab, QUEUE_MEMORY_KEY, type HeldRow,
 } from "../../lib/scriptReview";
 import { invokeScript } from "../../lib/scriptReviewApi";
 
@@ -74,6 +73,8 @@ export default function AdminQueuePage() {
   const [params, setParams] = useSearchParams();
   const kindFilter: RequestKind | "all" = KIND_FILTERS.find((k) => k === params.get("kind")) ?? "all";
   const setKindFilter = (k: RequestKind | "all") => setParams(k === "all" ? {} : { kind: k }, { replace: true });
+  const view = params.toString();
+  useEffect(() => { sessionStorage.setItem(QUEUE_MEMORY_KEY, view); }, [view]);
   const [scripts, setScripts] = useState<ScriptQueueRow[]>([]);
   const [scriptsLoading, setScriptsLoading] = useState(true);
   const [search, setSearch] = useState("");
@@ -174,11 +175,9 @@ export default function AdminQueuePage() {
         </div>
 
         {kindFilter === "script" ? (
-          <ScriptAdminGate onStepUp={reloadScripts}>
-            {scriptsFailed && !scriptsLoading
+          scriptsFailed && !scriptsLoading
               ? <div className="mt-6"><ErrorState message="Could not load script reports." onRetry={reloadScripts} /></div>
-              : <ScriptQueue rows={scripts} search={search} loading={scriptsLoading} />}
-          </ScriptAdminGate>
+              : <ScriptQueue rows={scripts} search={search} loading={scriptsLoading} />
         ) : <>
         <div className="mt-3 flex flex-wrap items-center gap-1.5" role="group" aria-label="Filter by status">
           {FILTERS.map((f) => (

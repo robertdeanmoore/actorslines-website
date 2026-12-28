@@ -56,8 +56,10 @@ export interface SweepStore {
   purgeDeletionRecords(beforeIso: string): Promise<boolean>;
 }
 
-export async function runScriptSweep(store: SweepStore, nowMs: number): Promise<{ closed: number; cleared: number; filesRemoved: number; errors: number }> {
-  const out = { closed: 0, cleared: 0, filesRemoved: 0, errors: 0 };
+export async function runScriptSweep(store: SweepStore, nowMs: number): Promise<{
+  closed: number; cleared: number; uploadsCleared: number; emailed: number; filesRemoved: number; errors: number;
+}> {
+  const out = { closed: 0, cleared: 0, uploadsCleared: 0, emailed: 0, filesRemoved: 0, errors: 0 };
   const step = async (work: () => Promise<boolean>): Promise<boolean> => {
     try {
       if (await work()) return true;
@@ -73,8 +75,12 @@ export async function runScriptSweep(store: SweepStore, nowMs: number): Promise<
     if (!action) continue;
     if (action.uploadsOnly) {
       // The list was read at the start of the run: a phone may have finished its upload since.
-      await step(async () =>
-        (await store.currentState(action.requestId)) !== "uploading" || await store.removeUploads(action.requestId));
+      await step(async () => {
+        if ((await store.currentState(action.requestId)) !== "uploading") return true;
+        if (!(await store.removeUploads(action.requestId))) return false;
+        out.uploadsCleared++;
+        return true;
+      });
       continue;
     }
     // Files first: if this fails the report stays open and is tried again tomorrow.
@@ -85,7 +91,7 @@ export async function runScriptSweep(store: SweepStore, nowMs: number): Promise<
     if (!action.close) continue;
     if (!(await step(() => store.closeNoFix(action.requestId)))) continue;
     out.closed++;
-    if (action.notify) await step(() => store.notifyClosed(action.requestId));
+    if (action.notify && await step(() => store.notifyClosed(action.requestId))) out.emailed++;
   }
 
   // Every queued object goes now, so a deleted account's files last until the next run at most. The entry

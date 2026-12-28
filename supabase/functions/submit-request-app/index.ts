@@ -27,6 +27,7 @@ import {
   storagePathFor, submitBuckets, toRequestRow, uploadUrlsBucket, upsertForAction, validateSubmit,
   type AttachmentKind, type DuplicateCandidate, type RequestKind, type StoredAttachment,
 } from "./policy.ts";
+import { messageFields } from "./email_brand.ts";
 import { confirmScript, listScript, submitScript, uploadUrlsScript, withdrawScript, type Deps, type ScriptUser } from "./script_intake.ts";
 import { supabaseScriptStore } from "./script_store.ts";
 
@@ -140,14 +141,21 @@ async function rateLimitOk(admin: Admin, bucket: string, max: number, windowSql:
   return data === true;
 }
 
-async function sendEmail(to: string, subject: string, text: string): Promise<boolean> {
+// "admin" mail (member free text) is text only (Holly C1); mail to a member is branded.
+async function sendEmail(
+  to: string, subject: string, text: string, audience: "applicant" | "admin",
+): Promise<boolean> {
   const [fromName, fromEmail] =
     (Deno.env.get("MAIL_FROM") ?? "Actors Lines <hello@actorslines.app>")
       .match(/^(.*) <(.*)>$/)?.slice(1) ?? ["Actors Lines", "hello@actorslines.app"];
   const resp = await fetch("https://api.brevo.com/v3/smtp/email", {
     method: "POST",
     headers: { "api-key": Deno.env.get("BREVO_API_KEY") ?? "", "Content-Type": "application/json" },
-    body: JSON.stringify({ sender: { name: fromName, email: fromEmail }, to: [{ email: to }], subject, textContent: text }),
+    body: JSON.stringify({
+      sender: { name: fromName, email: fromEmail },
+      to: [{ email: to }],
+      ...messageFields({ subject, text }, audience),
+    }),
   });
   if (!resp.ok) console.error(`[submit-request-app] brevo send failed status=${resp.status}`);
   return resp.ok;
@@ -303,6 +311,7 @@ Deno.serve(async (req) => {
           (report.voiceNoteOnly ? "Voice note only: the audio file is the report.\n" : "") +
           `\n${report.description.slice(0, 600)}\n\n` +
           `Review it: ${SITE_URL}/admin/requests/${created.id}\n`,
+          "admin",
         ).catch(() => console.error("[submit-request-app] notify email threw"));
       } else {
         console.error("[submit-request-app] REQUEST_NOTIFY_EMAIL not configured; skipping notify email");

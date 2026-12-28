@@ -7,7 +7,7 @@ export const SUPPORT_EMAIL = "hello@actorslines.app";
 
 /** Shown beside the submit button; the same wording the function records as CONSENT_VERSION. */
 export const BETA_CONSENT_LABEL =
-  `I agree that Actors Lines may store these details to review my application and, if I'm accepted, to run the beta. I understand they are seen only by the developer, and I can ask for them to be deleted by writing to ${SUPPORT_EMAIL}.`;
+  `I agree that Actors Lines may store these details to review my application and, if I'm accepted, to run the beta. I understand they are seen only by the developer and anyone the developer authorises as an admin, and I can ask for them to be deleted by writing to ${SUPPORT_EMAIL}.`;
 
 export type BetaStatus = "pending" | "approved" | "rejected" | "withdrawn";
 
@@ -79,4 +79,45 @@ export function groupTickState(status: BetaStatus): { disabled: boolean; reason:
   return status === "approved"
     ? { disabled: false, reason: undefined }
     : { disabled: true, reason: "Available after you accept." };
+}
+
+/** The applicant-supplied fields an admin may correct (DEF602); same list as migration 0054. */
+export interface BetaEditForm {
+  name: string;
+  reason: string;
+  email: string;
+  google_email: string;
+  town: string;
+  actor_type: "professional" | "amateur";
+  in_company: boolean;
+  company_name: string;
+}
+
+export const BETA_FIELD_LABELS: Record<keyof BetaEditForm, string> = {
+  name: "Name",
+  reason: "Why they would like to join",
+  email: "Contact email",
+  google_email: "Google account email",
+  town: "Town",
+  actor_type: "Actor type",
+  in_company: "Member of a company",
+  company_name: "Company",
+};
+
+/** Only the fields that differ, so an edit never overwrites something changed elsewhere meanwhile. */
+export function betaChanges(row: BetaApplication, form: BetaEditForm): Record<string, unknown> {
+  const out: Record<string, unknown> = {};
+  for (const key of ["name", "reason", "town", "actor_type"] as const) {
+    if (form[key].trim() !== row[key]) out[key] = form[key].trim();
+  }
+  for (const key of ["email", "google_email"] as const) {
+    const v = form[key].trim().toLowerCase();
+    if (v !== row[key]) out[key] = v;
+  }
+  const company = form.in_company ? form.company_name.trim() : null;
+  if (form.in_company !== row.in_company || company !== row.company_name) {
+    out.in_company = form.in_company; // the server takes the two together
+    out.company_name = company;
+  }
+  return out;
 }

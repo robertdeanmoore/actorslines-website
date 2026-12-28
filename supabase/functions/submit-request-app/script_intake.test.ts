@@ -60,7 +60,7 @@ function fake(opts: { open?: boolean; waiting?: number; mine?: number; limit?: b
   const files: (StoredFile & { request_id: number })[] = [];
   const pages = new Map<number, number[]>();
   const objects = new Map<string, Uint8Array>();
-  const mails: { to: string; subject: string; text: string }[] = [];
+  const mails: { to: string; subject: string; text: string; audience: string }[] = [];
   const buckets = new Map<string, number>();
   const thread: string[] = [];
   let nextId = 100;
@@ -94,7 +94,10 @@ function fake(opts: { open?: boolean; waiting?: number; mine?: number; limit?: b
     signedUpload: async (path) => ({ signedUrl: `https://up.invalid/${path}`, token: "t" }),
     download: async (path) => { reads.push(path); return objects.get(path) ?? null; },
     removeObject: async (path) => { objects.delete(path); return true; },
-    markConfirmed: async (fid) => { files.find((f) => f.id === fid)!.status = "confirmed"; },
+    markConfirmed: async (fid, sha256) => {
+      assert.match(sha256, /^[0-9a-f]{64}$/);
+      Object.assign(files.find((f) => f.id === fid)!, { status: "confirmed", sha256 });
+    },
     markReceived: async (id) => {
       const r = reports.find((x) => x.request_id === id)!;
       if (r.state !== "uploading") return false;
@@ -118,7 +121,7 @@ function fake(opts: { open?: boolean; waiting?: number; mine?: number; limit?: b
   };
   const deps: Deps = {
     store, adminEmail: "admin@example.invalid", now: () => NOW,
-    mail: async (to, subject, text) => { mails.push({ to, subject, text }); return true; },
+    mail: async (to, subject, text, audience) => { mails.push({ to, subject, text, audience }); return true; },
     uuid: () => `00000000-0000-4000-8000-${String(++uuid).padStart(12, "0")}`,
   };
   const upload = (id: number, b: unknown = bundle(), page = jpeg(800, 1200)) => {
@@ -226,6 +229,7 @@ test("one report per client_report_id; full round trip sends one email of each, 
   assert.equal((await confirmScript(f.deps, ALICE, id)).body.attachments_complete, true);
   await confirmScript(f.deps, ALICE, id);
   assert.equal(f.mails.length, 2);
+  assert.deepEqual(f.mails.map((m) => [m.to.split("@")[0], m.audience]), [["alice", "applicant"], ["admin", "admin"]]);
   assert.deepEqual(f.thread, [f.mails.find((m) => m.to.startsWith("alice"))!.text]);
   assert.ok(f.mails.every((m) => !m.subject.includes("Made Up")));
   const admin = f.mails.find((m) => m.to.startsWith("admin"))!;
@@ -272,6 +276,7 @@ test("withdraw deletes files and description, is final and emails once", async (
   assert.equal(f.reports[0].description, "Withdrawn by the member.");
   assert.equal((await withdrawScript(f.deps, ALICE, id)).status, 200);
   assert.equal(f.mails.length, 1);
+  assert.equal(f.mails[0].audience, "applicant", "member mail is branded");
   assert.equal((await confirmScript(f.deps, ALICE, id)).status, 409);
   const resent = await submitScript(f.deps, ALICE, body());
   assert.equal((resent.body.uploads as unknown[]).length, 0);

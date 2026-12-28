@@ -1,5 +1,5 @@
 -- WIP #324 Slice 1: audio/webm support, 10 MB audio cap, transcription columns, and expunge lifecycle.
--- NOT YET APPLIED. Gated step: Holly review + Robert sign-off, then Skills/applying-supabase-migration.
+-- APPLIED 2026-12-16; the gate note that follows is history. Gated step: Holly review + Robert sign-off, then Skills/applying-supabase-migration.
 -- Idempotent: safe to run twice.
 
 -- 1. New columns on public.request_attachments

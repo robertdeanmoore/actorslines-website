@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import TurnstileWidget, { turnstileConfigured } from "../../components/TurnstileWidget";
+import { useNoindex } from "../../lib/useNoindex";
 
 declare global {
   interface Window {
@@ -24,6 +25,7 @@ export function captchaTheme(search: string): "light" | "dark" | "auto" {
  * WebView; `?theme=light|dark` matches the app's resolved theme (Iris 49 U3).
  */
 export default function MobileCaptchaPage() {
+  useNoindex();
   const [hasBridge, setHasBridge] = useState(false);
   const theme = captchaTheme(typeof window !== "undefined" ? window.location.search : "");
 

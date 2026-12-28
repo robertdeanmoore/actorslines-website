@@ -39,9 +39,12 @@ export interface InactivityDeps {
   /** update public.profiles set <patch> where id; returns true on success. */
   updateProfile(id: string, patch: Record<string, string | null>): Promise<boolean>;
   deleteUser(id: string): Promise<boolean>;
+  /** The writes above do nothing: log no account id and claim no deletion. */
+  dryRun?: boolean;
 }
 
 export async function runInactivity(deps: InactivityDeps, summary: InactivitySummary): Promise<void> {
+  const idText = (id: string) => deps.dryRun ? "" : ` id=${id}`;
   const cutoff = new Date(deps.now - 5 * MONTH_MS).toISOString();
 
   // Read every page before changing anything, so deletions cannot shift later pages.
@@ -75,7 +78,7 @@ export async function runInactivity(deps: InactivityDeps, summary: InactivitySum
         const ok = await deps.sendEmail(email, "Your Actors Lines account — are you still with us?",
           `Hello,\n\nYour actorslines.app account hasn't been used for about 5 months. ` +
           `Inactive accounts are removed after 6 months.\n\nTo keep your account, simply sign in: ${keepLink}\n\n` +
-          `If you do nothing, we'll send one more reminder before your account and its data are deleted.\n\n— Actors Lines`);
+          `If you do nothing, we'll send one more reminder before your account and its data are deleted.`);
         if (ok) {
           await deps.updateProfile(p.id, { inactivity_warned_1_at: new Date(deps.now).toISOString() });
           summary.warned1++;
@@ -84,7 +87,7 @@ export async function runInactivity(deps: InactivityDeps, summary: InactivitySum
                  deps.now - Date.parse(p.inactivity_warned_1_at) > FORTNIGHT_MS) {
         const ok = await deps.sendEmail(email, "Final reminder — your Actors Lines account will be deleted",
           `Hello,\n\nThis is the final reminder: your actorslines.app account will be permanently deleted ` +
-          `in 2 weeks due to inactivity.\n\nTo keep it, just sign in: ${keepLink}\n\n— Actors Lines`);
+          `in 2 weeks due to inactivity.\n\nTo keep it, just sign in: ${keepLink}`);
         if (ok) {
           await deps.updateProfile(p.id, { inactivity_warned_2_at: new Date(deps.now).toISOString() });
           summary.warned2++;
@@ -94,17 +97,17 @@ export async function runInactivity(deps: InactivityDeps, summary: InactivitySum
         // Re-read the licence state right before deleting; an unreadable answer never deletes.
         const { data: licensed, error } = await deps.hasActiveLicence(p.id);
         if (error || typeof licensed !== "boolean") {
-          console.error(`[lifecycle] licence check failed, deletion skipped id=${p.id}`, error);
+          console.error(`[lifecycle] licence check failed, deletion skipped${idText(p.id)}`, error);
           summary.errors++;
         } else if (licensed) {
           await keepExempt(p);
         } else if (await deps.deleteUser(p.id)) {
-          console.log(`[lifecycle] deleted inactive account id=${p.id}`);
+          if (!deps.dryRun) console.log(`[lifecycle] deleted inactive account id=${p.id}`);
           summary.deleted++;
         } else summary.errors++;
       }
     } catch (e) {
-      console.error(`[lifecycle] failed processing profile id=${p.id}`, e);
+      console.error(`[lifecycle] failed processing profile${idText(p.id)}`, e);
       summary.errors++;
     }
   }

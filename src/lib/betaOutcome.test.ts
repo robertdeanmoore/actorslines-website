@@ -131,3 +131,13 @@ test("accept blocked by an unconfirmed account warns with the Supabase Auth inst
   assert.match(fallback.message, /unconfirmed account holds this email/);
   assert.match(fallback.message, /Supabase Auth/);
 });
+
+test("edit says what has to be repeated after an address change", () => {
+  const base = { emailSent: null, grantApplied: null, licenceRevoked: null };
+  assert.deepEqual(describeOutcome("edit", ok(base)), { tone: "success", message: "Details saved." });
+  assert.equal(describeOutcome("edit", ok({ ...base, already: true })).message, "Nothing changed.");
+  const both = describeOutcome("edit", ok({ ...base, inviteReset: true, groupReset: true }));
+  assert.equal(both.tone, "warning");
+  assert.match(both.message, /Resend invite/);
+  assert.match(both.message, /Google address to the Group/);
+});

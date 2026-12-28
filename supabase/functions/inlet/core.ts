@@ -53,6 +53,8 @@ export interface InletDeps {
   now?: () => Date;
   /** Public half of the NAS container's key for the script routes; unset = those routes are closed. */
   scriptPublicKey?: string | undefined;
+  /** Member email from the script routes (purge notice). */
+  mail?: (to: string, subject: string, text: string) => Promise<boolean>;
 }
 
 let unauthorizedCount = 0;
@@ -211,7 +213,7 @@ type AckSpec =
 export async function handleInlet(req: Request, deps: InletDeps): Promise<Response> {
   const route = new URL(req.url).pathname.split("/").filter(Boolean).pop() ?? "";
   if (SCRIPT_ROUTES.includes(route)) {
-    return handleScriptRoute(req, route, deps.scriptPublicKey, (deps.now ?? (() => new Date()))());
+    return handleScriptRoute(req, route, deps.scriptPublicKey, (deps.now ?? (() => new Date()))(), deps);
   }
   if (!deps.token || deps.token.length < 16) {
     console.error("[inlet] INLET_TOKEN unset or too short: failing closed");

@@ -4,7 +4,7 @@
 -- neither resolves from search_path = public (expected SQLSTATE 42883, function does not exist).
 -- Fix: schema-qualify both calls (the pattern 0028 already uses for extensions.hmac / gen_random_bytes).
 -- Body otherwise identical to 0018: same signature, same admin check, same return, search_path stays public.
--- NOT YET APPLIED. Gated step: Holly review (security definer change) + Robert sign-off,
+-- APPLIED 2026-12-01; the gate note that follows is history. Gated step: Holly review (security definer change) + Robert sign-off,
 -- then the gated migration runner (Skills/applying-supabase-migration). Idempotent (create or replace).
 
 create extension if not exists pgcrypto with schema extensions;

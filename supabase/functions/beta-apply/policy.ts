@@ -9,7 +9,7 @@ export const REAPPLY_AFTER_DAYS = 90;
 export const REPLY_TO = "hello@actorslines.app";
 export const SITE_URL = "https://actorslines.app";
 /** Stored with each row as the record of which consent wording was shown. */
-export const CONSENT_VERSION = "2026-11-26-v1";
+export const CONSENT_VERSION = "2026-12-22-v1";
 
 /**
  * Abuse limits for beta-apply (Robert, 2026-12-13: one application per machine per day, "tighten the numbers").

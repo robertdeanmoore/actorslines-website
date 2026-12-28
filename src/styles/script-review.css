@@ -40,6 +40,13 @@
   :where(.al-viewer__placeholder) { height: 65vh; }
 }
 
+@media (max-width: 39.99rem) {
+  /* The dialog scrolls; keep its buttons on screen. Flush with the bottom edge of the panel. */
+  :where(.al-report-page .al-modal__footer) {
+    position: sticky; bottom: 0; background: var(--surface); border-top: 1px solid var(--line);
+    margin-bottom: -1.5rem; padding: 0.75rem 0 calc(1rem + env(safe-area-inset-bottom));
+  }
+}
 @media (max-width: 47.99rem) {
   :where(.al-report-page > .al-report-actions) {
     position: sticky; bottom: 0; z-index: 5; background: var(--page); border-top: 1px solid var(--line);
