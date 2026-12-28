@@ -16,7 +16,7 @@ for mode in without-0055 with-0055-last; do
   psql -q -d postgres -c 'drop database if exists wip255' -c 'create database wip255' >/dev/null 2>&1
   $P -f tests/supabase_stubs.sql >/dev/null
   for f in migrations/0*.sql; do
-    case "$f" in *0055*) continue;; esac
+    case "$f" in *0055*|*0059*) continue;; esac
     apply "$f" || { echo "FAIL (local harness) $f"; case "$f" in *0056*|*0057*|*0058*) exit 1;; esac; }
   done
   for n in 0056 0057 0058; do apply migrations/${n}_*.sql || { echo "$n is not idempotent"; exit 1; }; done
@@ -25,4 +25,5 @@ for mode in without-0055 with-0055-last; do
   fi
   $P -t -f tests/script_reports.sql | grep -v '^\s*$'
   $P -t -f tests/script_review.sql | grep -v '^\s*$'
+  $P -t -f tests/script_wording.sql | grep -v '^\s*$'
 done
