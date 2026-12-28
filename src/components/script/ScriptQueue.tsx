@@ -25,7 +25,7 @@ export default function ScriptQueue({ rows, search, loading }: { rows: ScriptQue
         {(waiting > 0 || needs) && (
           <button type="button" className={`al-queue-chip${needs ? " al-queue-chip--active" : ""}`} aria-pressed={needs}
             onClick={() => setParams({ kind: "script", tab: "needs" }, { replace: true })}>
-            Needs you {waiting}
+            To finish {waiting}
           </button>
         )}
         {QUEUE_TABS.map((t) => (
@@ -61,7 +61,7 @@ export default function ScriptQueue({ rows, search, loading }: { rows: ScriptQue
                     <Badge tone={status.tone}>{status.label}</Badge>
                     {r.pending_outcome === "fixed" && <Badge tone="lilac">Fixed in {r.fixed_in_version}, not sent yet</Badge>}
                     {queueTab(r) === "closed" && r.email_outcome === "held" && r.state !== "withdrawn" && (
-                      <Badge tone="warn">{r.purge_requested_at ? "Waiting for deletion" : "Email waiting: pages not deleted"}</Badge>
+                      <Badge tone="warn">{r.purge_requested_at ? "Waiting for our server to delete the pages" : "Email not sent: pages not deleted yet"}</Badge>
                     )}
                     {r.nas_refusal && queueTab(r) === "look" && <Badge tone="danger">Sent back by our server</Badge>}
                     {canResend(r) && <Badge tone="danger">Email not sent</Badge>}

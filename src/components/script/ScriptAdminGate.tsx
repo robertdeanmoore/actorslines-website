@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState, type ReactNode } from "react";
+import { Link } from "react-router-dom";
 import { supabase } from "../../lib/supabase";
 import MfaStepUp from "../MfaStepUp";
 import { Container } from "../ui/Layout";
@@ -33,7 +34,7 @@ export default function ScriptAdminGate({ children, onStepUp }: { children: Reac
           onDone={() => { void check().then(onStepUp); }} />
       )}
       {state === "enrol" && (
-        <Callout tone="warning">Script reports need two-step sign-in. Turn it on in your profile.</Callout>
+        <Callout tone="warning">Script reports need two-step sign-in. Turn it on in <Link to="/profile">your profile</Link>.</Callout>
       )}
     </Container>
   );

@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { ADMIN_COLUMNS, adminRoute, gateState, canResend, loadScriptQueue, messageIsStale, needsYou, outcomeNotice, pagesGoneNote, keyAction, memberStatus, NAS_REFUSAL_LINES, nextZoom, pageFlags, pageProblems, queueTab, reportProblems, type KeyContext } from "./scriptReview.ts";
+import { noticeTone, queueAddress, ADMIN_COLUMNS, adminRoute, gateState, canResend, loadScriptQueue, messageIsStale, needsYou, outcomeNotice, pagesGoneNote, keyAction, memberStatus, NAS_REFUSAL_LINES, nextZoom, pageFlags, pageProblems, queueTab, reportProblems, type KeyContext } from "./scriptReview.ts";
 
 const ctx: KeyContext = { inField: false, dialogOpen: false, enabled: true, zoomed: false, modifier: false };
 
@@ -108,4 +108,18 @@ test("a failed second-factor check is a failure to retry, not 'turn on two-step 
   assert.equal(gateState({ data: { currentLevel: "aal2", nextLevel: "aal2" }, error: null }), "ok");
   assert.equal(gateState({ data: { currentLevel: "aal1", nextLevel: "aal2" }, error: null }), "code");
   assert.equal(gateState({ data: { currentLevel: "aal1", nextLevel: "aal1" }, error: null }), "enrol");
+});
+
+test("the queue link goes back to the filter it was left on", () => {
+  assert.equal(queueAddress("kind=script&tab=needs"), "/admin?kind=script&tab=needs");
+  assert.equal(queueAddress("kind=script&tab=nas"), "/admin?kind=script&tab=nas");
+  assert.equal(queueAddress(""), "/admin"); // the "All" list
+  assert.equal(queueAddress("kind=support"), "/admin?kind=support");
+  assert.equal(queueAddress(null), "/admin?kind=script"); // opened by a direct link
+  assert.equal(queueAddress("kind=script&tab=zz&next=//elsewhere.invalid"), "/admin?kind=script");
+});
+
+test("a result whose email failed is an error, not a success", () => {
+  assert.equal(noticeTone({ email: "failed" }), "error");
+  for (const email of ["sent", "held", undefined]) assert.equal(noticeTone({ email }), "success");
 });

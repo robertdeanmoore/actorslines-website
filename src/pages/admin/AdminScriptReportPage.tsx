@@ -4,7 +4,7 @@ import { supabase } from "../../lib/supabase";
 import { invokeScript } from "../../lib/scriptReviewApi";
 import type { EnhancementRequest, RequestMessage } from "../../lib/types";
 import {
-  ADMIN_COLUMNS, NAS_REFUSAL_LINES, canResend, outcomeNotice, pagesGoneNote, isOpen, keyAction, memberStatus, nextZoom, pageFlags, pageProblems, queueTab, type HeldRow, type PageChecks,
+  ADMIN_COLUMNS, NAS_REFUSAL_LINES, canResend, outcomeNotice, pagesGoneNote, noticeTone, queueAddress, QUEUE_MEMORY_KEY, isOpen, keyAction, memberStatus, nextZoom, pageFlags, pageProblems, queueTab, type HeldRow, type PageChecks,
   type ScriptReportRow,
 } from "../../lib/scriptReview";
 import {
@@ -68,7 +68,10 @@ export default function AdminScriptReportPage({ requestId }: { requestId: number
   const [busy, setBusy] = useState(false);
   const busyRef = useRef(false);
   const [actionError, setActionError] = useState<string | null>(null);
-  const [notice, setNotice] = useState<string | null>(null);
+  const [notice, setNotice] = useState<{ text: string; tone: "error" | "success" } | null>(null);
+  // Results are shown at the top of a long page: after an action, go to them.
+  const [announce, setAnnounce] = useState(0);
+  const resultRef = useRef<HTMLDivElement>(null);
   const [version, setVersion] = useState("");
   const [reply, setReply] = useState("");
   const [shortcuts, setShortcuts] = useState(() => localStorage.getItem(SHORTCUTS_KEY) !== "off");
@@ -133,14 +136,26 @@ export default function AdminScriptReportPage({ requestId }: { requestId: number
     const { data: result, error } = await invokeScript("script-admin", { ...body, request_id: requestId });
     if (error) setActionError(error);
     else {
-      setNotice(done(result ?? {}));
+      setNotice({ text: done(result ?? {}), tone: noticeTone(result ?? {}) });
       setDecided(body.action === "reject" || body.action === "approve");
       setDialog(null);
     }
     await load();
     busyRef.current = false;
     setBusy(false);
+    setAnnounce((n) => n + 1);
   };
+
+  useEffect(() => {
+    // An error with its dialog still open is shown inside the dialog.
+    if (!announce || dialog !== null) return;
+    // After the closing dialog has handed focus back to its opener.
+    const timer = setTimeout(() => {
+      resultRef.current?.focus({ preventScroll: true });
+      resultRef.current?.scrollIntoView({ block: "center" });
+    });
+    return () => clearTimeout(timer);
+  }, [announce]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const report = data?.report;
   const canLook = !!report && (report.state === "uploading" || report.state === "received") && !report.handoff_at;
@@ -180,7 +195,7 @@ export default function AdminScriptReportPage({ requestId }: { requestId: number
     return () => window.removeEventListener("keydown", onKey);
   }, [shortcuts, zoom, pageCount, canApprove, canReject, nextId, prevId, navigate]);
 
-  const back = <LinkButton to="/admin?kind=script" variant="ghost" className="al-back">← Queue{data ? ` (${data.queue.length} to look at)` : ""}</LinkButton>;
+  const back = <LinkButton to={queueAddress(sessionStorage.getItem(QUEUE_MEMORY_KEY))} variant="ghost" className="al-back">← Queue{data ? ` (${data.queue.length} to look at)` : ""}</LinkButton>;
   if (loadError) {
     return <Container size="page" className="al-members">{back}<ErrorState message="Could not load this report." onRetry={() => void load()} /></Container>;
   }
@@ -218,15 +233,17 @@ export default function AdminScriptReportPage({ requestId }: { requestId: number
       </p>
 
       {!online && <Callout tone="warning">You are offline.</Callout>}
-      {notice && (
-        <Callout tone="success">
-          {notice}{" "}
-          {decided && onwardId && (
-            <Button variant="secondary" onClick={() => navigate(`/admin/requests/${onwardId}`)}>Next report</Button>
-          )}
-        </Callout>
-      )}
-      {actionError && !dialog && <Callout tone="error">{actionError}</Callout>}
+      <div ref={resultRef} tabIndex={-1}>
+        {notice && (
+          <Callout tone={notice.tone}>
+            {notice.text}{" "}
+            {decided && onwardId && (
+              <Button variant="secondary" onClick={() => navigate(`/admin/requests/${onwardId}`)}>Next report</Button>
+            )}
+          </Callout>
+        )}
+        {actionError && !dialog && <Callout tone="error">{actionError}</Callout>}
+      </div>
       {report.state === "uploading" && (
         <Callout tone="warning">Some files have not arrived. You can reject this report, but not send it to the labeller yet.</Callout>
       )}
@@ -382,10 +399,12 @@ export default function AdminScriptReportPage({ requestId }: { requestId: number
           setSending(true);
           const { error } = await supabase.from("request_messages")
             .insert({ request_id: requestId, author_kind: "admin", body: reply.trim() });
-          if (error) setActionError("Could not send your message.");
-          else setReply("");
+          setNotice(null);
+          setActionError(error ? "Could not send your message." : null);
+          if (!error) setReply("");
           await load();
           setSending(false);
+          if (error) setAnnounce((n) => n + 1);
         }}>
           <Field label="Reply">
             {(control) => <Input {...control} value={reply} onChange={(e) => setReply(e.target.value)} maxLength={4000} />}

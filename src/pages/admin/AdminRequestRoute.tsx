@@ -6,7 +6,8 @@ import { Container } from "../../components/ui/Layout";
 import AdminRequestPage from "./AdminRequestPage";
 import AdminScriptReportPage from "./AdminScriptReportPage";
 import ScriptAdminGate from "../../components/script/ScriptAdminGate";
-import { adminRoute } from "../../lib/scriptReview";
+import { adminRoute, queueAddress, QUEUE_MEMORY_KEY } from "../../lib/scriptReview";
+import LinkButton from "../../components/ui/LinkButton";
 
 /** A script report has its own screen: none of the support or enhancement controls may appear on it. */
 export default function AdminRequestRoute() {
@@ -36,7 +37,10 @@ export default function AdminRequestRoute() {
   if (found.route === "hidden") {
     return (
       <ScriptAdminGate key={id} onStepUp={() => { setFound(null); setAttempt((n) => n + 1); }}>
-        <Container size="detail"><ErrorState title="Not found" message="There is no request with that number." /></Container>
+        <Container size="detail">
+          <ErrorState title="Not found" message="There is no request with that number." />
+          <LinkButton to={queueAddress(sessionStorage.getItem(QUEUE_MEMORY_KEY))} variant="ghost">Back to queue</LinkButton>
+        </Container>
       </ScriptAdminGate>
     );
   }

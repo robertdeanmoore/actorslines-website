@@ -66,7 +66,8 @@ NAS review route are later slices. Not open to members until `script_report_sett
 - SCR-41: Changing reasons after editing the message asks: new wording, or keep the edited text.
 - SCR-42: Script screens ask a password-only admin for the authenticator code, including on a direct link to
   a report (hidden until then); "Not found" only after that. A failed check offers a retry.
-- SCR-43: "Needs you" lists unsent emails and fixes not yet announced. A decision offers "Next report".
+- SCR-43: "To finish" lists unsent emails and fixes not yet announced. A decision offers "Next report". The result of
+  an action is scrolled to and focused. "← Queue" returns to the filter the report was opened from.
 
 ## Operate
 
