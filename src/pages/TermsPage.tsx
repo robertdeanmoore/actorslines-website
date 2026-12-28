@@ -85,12 +85,20 @@ export default function TermsPage() {
         <li>
           <strong>Your content.</strong> You keep ownership of scripts and posts. You give us the right to store and
           process them to run the service. For enhancement suggestions (and summaries made from them) you also give us a
-          free licence to use them to improve Actors Lines, without payment or attribution.
+          free licence to use them to improve Actors Lines, without payment or attribution. Script pages you send us in
+          a script problem report are not suggestions: we may store and use them only to find and fix the problem you
+          reported.
         </li>
         <li>
           <strong>Scripts and copyright.</strong> Plays and scripts you scan or upload are usually someone else&apos;s
           copyright. You are responsible for having the right to use any script you put into Actors Lines for your own
-          learning. We do not supply scripts.
+          learning. We do not supply scripts. If you send us pages in a script problem report, send only pages you are
+          allowed to share.
+        </li>
+        <li>
+          <strong>If a script is yours.</strong> If you own the rights to a script and think pages from it have been sent
+          to us, email <a href="mailto:hello@actorslines.app">hello@actorslines.app</a> with the title. We will look for
+          them, delete any we find and tell you when we have done so.
         </li>
         <li>
           <strong>Requests and AI.</strong> The text of requests and enhancement suggestions is processed by an AI

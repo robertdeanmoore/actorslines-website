@@ -10,8 +10,8 @@ scene with a cast that reads the other parts aloud.
 ## 1. Import your script
 
 Open the app, tap **Import**, and either scan your paper script with the camera or
-pick a PDF. Actors Lines reads it on your phone and does not upload it to us, and
-builds your scenes, characters and lines automatically. Review the result and fix
+pick a PDF. Actors Lines reads it on your phone and builds your scenes, characters and
+lines automatically. It does not upload the script to us unless you choose to send problem pages. Review the result and fix
 any lines the scanner misread.
 
 ## 2. Tell it who you are

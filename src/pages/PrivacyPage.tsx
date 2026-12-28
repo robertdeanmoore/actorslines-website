@@ -121,8 +121,21 @@ export default function PrivacyPage() {
           ],
           [
             <>
-              <strong>Recognition problem reports</strong> you choose to send from the app, with the short snippet of
-              text you see and confirm before sending
+              <strong>Script problem reports</strong> you choose to send from the app (&ldquo;Report this import&rdquo;,
+              for signed-in members): pictures of the pages you pick (10 at most), the text the app read from them and
+              how it split that text into lines, the import settings and layout used, the character names in that
+              play&apos;s cast list, each page&apos;s number, the problems you ticked, the app&apos;s scan checks and line
+              counts, the title and edition, your description, the app version, your phone&apos;s make
+              and model and its Android version. The report is linked to your account. See &ldquo;Script problem
+              reports&rdquo; below
+            </>,
+            "To find and fix the import problem you reported, and to tell you the outcome",
+            "Consent",
+          ],
+          [
+            <>
+              <strong>Recognition problem reports</strong> you choose to send from older versions of the app, with the
+              short snippet of text you see and confirm before sending
             </>,
             "To improve script reading",
             "Consent",
@@ -201,15 +214,18 @@ export default function PrivacyPage() {
         information&rdquo;). If you attach an audio voice note to a request or report (on the website or from the app),
         we download the recording to our own server (NAS) in the UK to transcribe it locally; the transcript, with email
         addresses and phone numbers removed first, is then evaluated by Anthropic (Claude Haiku) to produce a triage
-        summary. Screenshots and app details are never sent to any AI service.
+        summary. Screenshots and app details are never sent to any AI service. Script problem
+        reports (&ldquo;Report this import&rdquo;) are an exception to the AI analysis above: the pages, the text read
+        from them and your description are not sent to any online AI service.
       </p>
 
       <h2 className="mt-6 font-semibold">What the Actors Lines app sends</h2>
       <p className={P}>
-        Your scripts are stored on your phone, not uploaded to us. The same goes for your recordings and notes, unless you choose to send us a report with an attachment (see the table
-        above and &ldquo;Reports from the app&rdquo; below). The
-        only script text that ever leaves the app to us is a recognition report you choose to send (see the table
-        above); if you optionally connect your own OpenRouter account for Script Analysis, only the selected script
+        Your scripts, recordings and notes are stored on your phone. The app does not upload them to us unless you
+        choose to send us something: a report with an attachment (see &ldquo;Reports from the app&rdquo; below), or
+        pages of a script that will not import properly (see &ldquo;Script problem reports&rdquo; below). Older versions
+        of the app can also send a short piece of script text in a recognition problem report, which you see and confirm
+        first. If you optionally connect your own OpenRouter account for Script Analysis, only the selected script
         context is sent directly from your phone to OpenRouter (never to us). (The separate Learn Lines page on the
         website is different: scripts you upload there are stored on our server, as the table above says.) The app
         connects to the internet to:
@@ -254,8 +270,9 @@ export default function PrivacyPage() {
           linked to your name, email or account. You can reset or switch it off at any time;
         </li>
         <li>
-          send a report you write yourself, <strong>only when you tap Send</strong> (see &ldquo;Reports from the
-          app&rdquo; below).
+          send a report you write yourself, or a script problem report with pages you pick,{" "}
+          <strong>only when you tap Send</strong> (see &ldquo;Reports from the app&rdquo; and &ldquo;Script problem
+          reports&rdquo; below).
         </li>
       </ul>
       <h3 className="mt-4 font-semibold">Reports from the app</h3>
@@ -280,7 +297,9 @@ export default function PrivacyPage() {
       </p>
       <p className={P}>
         <strong>Please do not attach anything private.</strong> A screenshot or recording may show or capture other
-        people, their names or voices, or script content that is not yours to share. An audio file is sent as it is,
+        people, their names or voices, or script content that you are not allowed to share. If a script will not import
+        properly, please use &ldquo;Report this import&rdquo; in the app instead of attaching a screenshot of a page: it
+        has its own rules, set out below. An audio file is sent as it is,
         including any title or other details stored in the file. We keep attachments for the period in &ldquo;How long
         we keep it&rdquo;.
       </p>
@@ -297,6 +316,54 @@ export default function PrivacyPage() {
         a restore or transfer you sign in and reconnect OpenRouter again, and your recordings are not restored from
         Google backup. If you move to a new phone using Android&apos;s phone-to-phone transfer, recordings may be
         copied across.
+      </p>
+
+      <h3 className="mt-4 font-semibold">Script problem reports</h3>
+      {/* SCRIPT-REPORT-GOLIVE-GATE (WIP #255 P8): true only once P8.2 to P8.6 are live and the deletion drill has passed.
+          Must be live before the app version that has "Report this import" reaches users (Holly C14). */}
+      <p className={P}>
+        If a scanned or photographed script does not import properly, newer versions of the app let you send us the
+        problem pages (&ldquo;Report this import&rdquo;). You pick the pages, 10 at most, and see each one before you
+        send it. Nothing is sent until you tick both boxes and tap Send. The table above lists what the report
+        contains. Nothing from pages you did not pick is sent.
+      </p>
+      <p className={P}>
+        <strong>Who sees your pages.</strong> A person looks at them: me, or an admin I have authorised. We do not give
+        your pages, the text read from them or your description to any online AI service or AI assistant. We may run
+        text-reading software on our own server to repeat the problem. We may use AI tools to write the fix. They work
+        from my own description of the fault, which may mention the title, a made-up example and simple counts, not from
+        your report.
+      </p>
+      <p className={P}>
+        <strong>What we use them for.</strong> Only to find and fix the problem you reported. The fix goes into the app,
+        so it may help other people too. We do not keep your pages as test material.
+      </p>
+      <p className={P}>
+        <strong>Where they go.</strong> The report first goes to private storage at Supabase in London. If we can see
+        there that the scan needs redoing, or that we cannot support the script, we delete the pages and tell you.
+        Otherwise we copy them to our own server (NAS) in the UK, without your name, email address or account details, and delete the website
+        copy once the copy on our server is safe. The copy on our server carries your report number, so we can still
+        delete it if you ask. A page can also name or identify someone by itself, so please leave out or cover names,
+        contact details and handwriting. If someone else&apos;s details reach us on a page by mistake, our legal basis is
+        our legitimate interest in finding the fault, and we delete that page when we notice.
+      </p>
+      <p className={P}>
+        <strong>On your phone.</strong> The app keeps a private copy of your last import so that you can report it. It
+        is left out of Android backup, and is deleted when the report is sent, when you start another import, when you
+        sign out, when another account signs in, or the next time you use the app once the copy is 7 days old,
+        whichever comes first.
+      </p>
+      <p className={P}>
+        <strong>Changing your mind.</strong> You can withdraw a report at any time. Open it in the app, or under My
+        requests on this website, and choose Withdraw, or email <a href="mailto:hello@actorslines.app">hello@actorslines.app</a> from the
+        address on your account with the report number. We then delete your description, and the pages from the website
+        and from our server, normally within a day. A fix already made stays in the app. How long we keep them otherwise is in &ldquo;How long we keep it&rdquo;.
+      </p>
+      <p className={P}>
+        <strong>If the script is yours, or you are named on a page.</strong> If you own the rights to a script, or a page
+        shows your personal details, and you think someone has sent it to us, email{" "}
+        <a href="mailto:hello@actorslines.app">hello@actorslines.app</a> with the title. You do not need an account. We
+        will look for it, delete any pages we find and tell you when we have done so.
       </p>
 
       <h2 id="beta" className="mt-6 font-semibold">The Actors Lines beta programme</h2>
@@ -368,14 +435,14 @@ export default function PrivacyPage() {
           [
             <strong key="s">Supabase</strong>,
             "Database, sign-in, file and functions hosting",
-            "All account, access, script, request, report (including attachments) and notify data above",
+            "All account, access, script, request, report (including attachments, and script pages until we have moved or deleted them) and notify data above",
             "London, United Kingdom, with some support or sub-processor access possible from elsewhere",
           ],
           [
             <>
               <strong>OpenRouter</strong> (AI routing service) and the AI model hosting provider it uses
             </>,
-            "The text of a request you submit is passed, with email addresses and phone numbers removed first, through OpenRouter (an AI routing service) to an AI model run by one of several AI model hosting providers from an approved list, which may be outside the UK, including the United States and Asia. It is sent from our database and functions service (Supabase). How long the host keeps the text, and whether it uses it for anything else, is governed by that host's and OpenRouter's own terms; OpenRouter or the host may keep content, for example for abuse and safety screening. The text may be compared with other members' requests. Screenshots, audio voice notes and app details are never sent to OpenRouter",
+            "The text of a request you submit is passed, with email addresses and phone numbers removed first, through OpenRouter (an AI routing service) to an AI model run by one of several AI model hosting providers from an approved list, which may be outside the UK, including the United States and Asia. It is sent from our database and functions service (Supabase). How long the host keeps the text, and whether it uses it for anything else, is governed by that host's and OpenRouter's own terms; OpenRouter or the host may keep content, for example for abuse and safety screening. The text may be compared with other members' requests. Screenshots, script problem reports, audio voice notes and app details are never sent to OpenRouter",
             "The text of your request or report (email addresses and phone numbers are removed first)",
             "Outside the UK, including the United States and Asia, depending on the host used",
           ],
@@ -457,7 +524,17 @@ export default function PrivacyPage() {
           attachments (screenshots, and any audio files not already expunged) are deleted about 90 days after we close
           the request or report, or when you delete your account; our daily clean-up removes the files, so a file can
           remain for up to a day after that. While a request or report is open we keep its attachments unless already
-          expunged.
+          expunged. Pages in script problem reports have their own rule, next.
+        </li>
+        <li>
+          <strong>Pages in script problem reports</strong> (page pictures, the text read from them, layout and character
+          names): the website copy is deleted once the copy on our own server is safe, or at once if we turn the report down
+          at that stage. The copy on our server is deleted 90 days after we close your report. Neither copy is kept
+          later than 180 days after we receive the report. If you withdraw the report or delete your account,
+          we delete both copies, normally within a day. System snapshots may hold a copy for up to 7 days after any of
+          these. We keep only the report number and the date of deletion, for up to 12 months, so that our server knows
+          to delete its copy. The title, your description and our messages are kept like any other report (see above and
+          below), except that withdrawing a report also deletes your description.
         </li>
         <li>
           <strong>Support messages:</strong> the messages on a request thread are deleted 12 months after we close the
