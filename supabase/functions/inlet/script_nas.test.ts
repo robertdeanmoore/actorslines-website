@@ -334,7 +334,10 @@ function takenWorld() {
     const method = init.method ?? "GET";
     const no = () => new Response("no", { status: 500 });
     let out: unknown = [];
-    if (url.includes("/object/list/")) out = site.objects.map((name) => ({ name }));
+    if (url.includes("/object/list/")) {
+      const top = JSON.parse(String(init.body)).prefix === "script";
+      out = top ? (site.objects.length ? [{ name: "7" }] : []) : site.objects.map((name) => ({ name }));
+    }
     else if (url.endsWith("/object/script-reports") && method === "DELETE") {
       if (site.objectsStuck) return no();
       site.objects = [];
@@ -368,3 +371,45 @@ for (const stuck of ["rowsStuck", "objectsStuck"] as const) {
     assert.deepEqual([w.site.rows, w.site.objects], [[], []]);
   });
 }
+
+test("status with 200 reports and 20 unfinished copies: 5 a call, taken longest ago first, bounded calls, all done in the end", async () => {
+  const ids = Array.from({ length: 200 }, (_, i) => i + 1);
+  // Report 200 was taken first. 181 to 200 still have a copy; 181's rows are already gone.
+  const folders = new Set(ids.slice(180));
+  const taken = (id: number) => new Date(NOW.getTime() - id * 3_600_000).toISOString();
+  const order: number[] = [];
+  let calls = 0;
+  const fetchFn = (async (input: string, init: RequestInit = {}) => {
+    calls++;
+    const url = decodeURIComponent(String(input));
+    const sent = init.body ? JSON.parse(String(init.body)) : {};
+    let out: unknown = [];
+    if (url.includes("/object/list/")) {
+      const id = Number(String(sent.prefix).split("/")[1]);
+      out = sent.prefix === "script" ? [...folders].map((n) => ({ name: String(n) })) : folders.has(id) ? [{ name: "a.jpg" }] : [];
+    } else if (url.endsWith("/object/script-reports")) {
+      const id = Number(sent.prefixes[0].split("/")[1]);
+      folders.delete(id);
+      order.push(id);
+    } else if (url.includes("/script_reports?")) {
+      out = ids.map((request_id) => report({ request_id, nas_received_at: taken(request_id), state: "looking" }));
+    }
+    return new Response(JSON.stringify(out), { status: 200 });
+  }) as unknown as typeof fetch;
+  const { d } = world();
+  const w = { ...d, fetchFn };
+  for (const done of [5, 10, 15, 20, 20]) {
+    calls = 0;
+    const r = await call(w, "script-status", { request_ids: ids });
+    assert.equal(r.body.reports.length, 200);
+    assert.equal(order.length, done);
+    assert.ok(calls <= 4 + 5 * 5, `${calls} calls`);
+  }
+  assert.deepEqual(order, ids.slice(180).reverse());
+});
+
+test("a failed look at the website copies never fails the status call and deletes nothing", async () => {
+  const { d, calls } = world({ reports: [report({ nas_received_at: NOW.toISOString() })], fail: "/object/list/" });
+  assert.equal((await call(d, "script-status", { request_ids: [7] })).status, 200);
+  assert.equal(writes(calls).length, 0);
+});

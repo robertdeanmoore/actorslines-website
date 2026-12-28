@@ -5,8 +5,8 @@
 // deleted, unless they hold an active non-trial licence (DEF190 b; inactivity.ts). Warning email at 5 months, second warning 2 weeks later, deletion
 // 2 weeks after that. Any sign-in resets the clock (touch_last_seen()).
 //
-// DRY BY DEFAULT: only a request whose query is exactly `?run=live` sends, changes or deletes anything. Every
-// other call (none, misspelt, the old `?dry_run=1`) counts what a live run would do and returns counts only.
+// ACTS FOR REAL with no query (the daily workflow) or exactly `?run=live`. `?dry_run=1`, or any other query,
+// counts what a live run would do and returns counts only. The answer's `mode` says which it was.
 //
 // Secrets: LIFECYCLE_SECRET (shared with the workflow), BREVO_API_KEY,
 //          MAIL_FROM (e.g. "Actors Lines <hello@actorslines.app>")
@@ -152,8 +152,9 @@ Deno.serve(async (req) => {
     const accountLink = "https://actorslines.app/profile";
     try {
       // 1-month notice: skipped for terms under 31 days (e.g. trial_30d) -- "renews in a month"
-      // makes no sense when the whole term barely exceeds a month.
-      if (!l.warned_1mo_at && termMs > 31 * DAY_MS && endsAt - now <= 31 * DAY_MS) {
+      // makes no sense when the whole term barely exceeds a month. With 7 days or less left (the job was
+      // paused) only the week notice is true.
+      if (!l.warned_1mo_at && termMs > 31 * DAY_MS && endsAt - now <= 31 * DAY_MS && endsAt - now > 7 * DAY_MS) {
         const ok = await sendEmail(email, "Your Actors Lines licence renews in about a month",
           `Hello,\n\nYour ${licenceDisplayName(l.product_code)} is due to expire in about a month, on ` +
           `${new Date(l.ends_at).toDateString()}.\n\nSee your account page for details: ${accountLink}\n\n` +

@@ -304,14 +304,44 @@ async function tellMember(d: NasDeps, id: number, r: PurgedRow): Promise<void> {
   }
 }
 
+/** Reports finished per status call, so the call ends well inside the NAS's 60 second limit. */
+export const MAX_LEFTOVERS = 5;
+/** No further report is started after this long, however slow storage is. */
+export const LEFTOVERS_BUDGET_MS = 15_000;
+
+/** Which of these reports still have a website copy: a folder in storage, or file rows. Two calls, however many. */
+async function withWebsiteCopy(d: NasDeps, ids: number[]): Promise<Set<number>> {
+  const left = await rows<{ request_id: number }>(d, `script_report_files?request_id=in.(${ids.join(",")})&select=request_id`);
+  const res = await d.fetchFn(`${d.supabaseUrl}/storage/v1/object/list/${BUCKET}`, {
+    method: "POST", headers: headers(d), body: JSON.stringify({ prefix: "script", limit: 1000 }),
+  });
+  if (!res.ok) throw new Error(`list ${res.status}`);
+  const folders = await res.json();
+  if (!Array.isArray(folders)) throw new Error("list shape");
+  return new Set([...left.map((r) => r.request_id), ...(folders as { name: string }[]).map((f) => Number(f.name))]);
+}
+
 /**
  * "received" marks the report before it removes the website copy, and a marked report is never offered again.
- * If removing the rows or the stored files failed, this finishes it on the NAS's status calls: the report's
- * storage folder is what is checked, so files whose rows are already gone are found too. A failure here never
- * fails the call.
+ * If removing the rows or the stored files failed, this finishes it on the NAS's status calls: the storage
+ * folder is what is checked, so files whose rows are already gone are found too. A few per call, taken longest
+ * ago first; the next call carries on. A failure here never fails the call.
  */
-async function removeLeftovers(d: NasDeps, taken: number[]): Promise<void> {
-  for (const id of taken) {
+async function removeLeftovers(d: NasDeps, found: StateRow[]): Promise<void> {
+  const taken = found.filter((r) => r.nas_received_at !== null)
+    .sort((a, b) => Date.parse(a.nas_received_at!) - Date.parse(b.nas_received_at!));
+  if (taken.length === 0) return;
+  const started = Date.now();
+  let unfinished: number[];
+  try {
+    const left = await withWebsiteCopy(d, taken.map((r) => r.request_id));
+    unfinished = taken.map((r) => r.request_id).filter((id) => left.has(id));
+  } catch {
+    console.error("[inlet] script-status website copies not checked");
+    return;
+  }
+  for (const id of unfinished.slice(0, MAX_LEFTOVERS)) {
+    if (Date.now() - started > LEFTOVERS_BUDGET_MS) return;
     try {
       await removeAllOfReport(d, id);
     } catch {
@@ -328,7 +358,7 @@ async function status(d: NasDeps, body: Record<string, unknown>): Promise<NasRep
   const deleted = await rows<{ request_id: number }>(d, `script_report_deletions?${inList}&select=request_id`);
   const gone = new Set(deleted.map((r) => r.request_id));
   const byId = new Map(found.map((r) => [r.request_id, r]));
-  await removeLeftovers(d, found.filter((r) => r.nas_received_at !== null).map((r) => r.request_id));
+  await removeLeftovers(d, found);
   console.log(`[inlet] script-status asked=${ids.length}`);
   return reply({
     reports: ids.map((id) => {

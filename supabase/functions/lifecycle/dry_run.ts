@@ -1,4 +1,5 @@
-// Dry run for the daily lifecycle job (WIP #255 P8). The job only acts on an exact `?run=live`; any other call
+// Dry run for the daily lifecycle job (WIP #255 P8). The job acts with no query (the daily workflow) or an exact
+// `?run=live`; `?dry_run=1` and any other query, misspelt ones included, only count. A counting call
 // runs the same code against this stand-in: reads go through, everything else is refused by default, so a step
 // added later cannot act in a dry run by accident. Pure of Deno APIs so node --test can run it.
 
@@ -6,9 +7,10 @@ export const DRY_MODE = "DRY RUN: nothing was sent, changed or deleted";
 export const LIVE_MODE = "LIVE";
 export const NOT_RUN = "not run";
 
-/** Only the exact query string counts: no other value, case, repeat or extra parameter. */
+/** No query, or exactly `?run=live`: no other value, case, repeat or extra parameter. */
 export function isLiveRun(url: string): boolean {
-  return new URL(url).search === "?run=live";
+  const { search } = new URL(url);
+  return search === "" || search === "?run=live";
 }
 
 /** Database functions that only read. purge_beta_data reads only when p_dry_run is true. */
