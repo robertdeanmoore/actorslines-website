@@ -13,7 +13,9 @@ P="psql -d wip255 -q -v ON_ERROR_STOP=1"
 $P -f tests/supabase_stubs.sql >/dev/null
 for f in migrations/0*.sql; do
   sed -E 's/with *\(security_invoker *= *[a-z]+\)//Ig; /create extension .*pgcrypto/Id' "$f" | $P >/dev/null 2>&1 \
-    || { echo "FAIL (local harness) $f"; case "$f" in *0056*) exit 1;; esac; }
+    || { echo "FAIL (local harness) $f"; case "$f" in *0056*|*0057*) exit 1;; esac; }
 done
 $P -f migrations/0056_wip255_script_reports.sql >/dev/null 2>&1 || { echo "0056 is not idempotent"; exit 1; }
 $P -t -f tests/script_reports.sql | grep -v '^\s*$'
+$P -f migrations/0057_wip255_script_review.sql >/dev/null 2>&1 || { echo "0057 is not idempotent"; exit 1; }
+$P -t -f tests/script_review.sql | grep -v '^\s*$'

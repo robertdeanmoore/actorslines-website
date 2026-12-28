@@ -55,6 +55,7 @@ test("withdraw: description first, then page rows, then the report; stops at the
   assert.deepEqual(f.trail(), ["update enhancement_requests", "delete script_report_pages", "update script_reports"]);
   assert.deepEqual(f.calls[0].values, { goal: "Withdrawn by the member.", status: "closed" });
   assert.equal((f.calls[2].values as { handoff_at: unknown }).handoff_at, null);
+  assert.equal((f.calls[2].values as { held_email: unknown }).held_email, null);
   const broken = make((c) => c.table === "enhancement_requests" ? { error: { code: "XX000" } } : undefined);
   assert.equal(await broken.store.withdraw(5), false);
   assert.equal(broken.calls.length, 1);

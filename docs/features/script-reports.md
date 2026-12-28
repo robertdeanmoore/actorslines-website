@@ -1,7 +1,7 @@
 # Script problem reports
 
 A member sends chosen script pages from the Android app when import goes wrong. A third request type,
-`script`. This file covers what the website does (WIP #255 P8.2); the admin view, the app screen and the
+`script`. This file covers what the website does (WIP #255 P8.2 intake, P8.3 review); the app screen and the
 NAS review route are later slices. Not open to members until `script_report_settings.intake_open` is true.
 
 ## Rules
@@ -38,8 +38,39 @@ NAS review route are later slices. Not open to members until `script_report_sett
 - SCR-13: `list` returns the caller's own reports only: number, `client_report_id`, title, date, state and
   released version.
 
+## Review (admin) and member view
+
+- SCR-30: A script report has its own admin screen; no support or enhancement control appears on it. The queue
+  has a "Script problem" filter: To look at, Waiting for NAS, On NAS, Closed.
+- SCR-31: Every admin action goes through `script-admin`, which checks admin role and second factor on each
+  call. Page links are made there and last 5 minutes.
+- SCR-32: Reject (before hand-off only): reasons, editable message, state "scan needs redoing" or "cannot
+  support", page files deleted, thread message and email. A failed deletion or email is shown and can be
+  retried.
+- SCR-33: Send to labeller sets `handoff_at` once; a second press changes nothing. The state stays
+  "received" until the NAS confirms (which sets "looking" and `nas_received_at`).
+- SCR-34: Outcomes need the pages to be on the server. "Fixed in version" is held, with nothing sent, until
+  Robert presses "Version is live, send".
+- SCR-35: The member sees status, description, conversation and "Withdraw this report".
+- SCR-36: "Personal details showing" and "Files arrived damaged" each have their own email and locked
+  wording. Damaged files can only be chosen before the NAS takes the report. Personal details chosen after
+  that closes the report, sets `purge_requested_at` and sends nothing: the NAS route deletes its copy, sets
+  `purged_at` and then sends the email.
+- SCR-37: Held outcomes and `nas_refusal` are read by admin screens through `script-admin` action `held`.
+- SCR-38: No email or thread message saying the pages are deleted goes before the deletion is confirmed. If
+  website deletion fails, the email is held and the admin screen offers "Delete the pages and send"; it is
+  sent once.
+- SCR-39: A report the NAS turns back shows why, in "To look at", and can be sent again or rejected.
+- SCR-40: The outcome email is stored with the state change and cleared once sent, so a killed request leaves
+  "held" or "failed", never a lost email. Resend uses the stored wording. Mail requests give up after 10 s.
+- SCR-41: Changing reasons after editing the message asks: new wording, or keep the edited text.
+- SCR-42: Script screens ask a password-only admin for the authenticator code, including on a direct link to
+  a report (hidden until then); "Not found" only after that. A failed check offers a retry.
+- SCR-43: "To finish" lists unsent emails and fixes not yet announced. A decision offers "Next report". The result of
+  an action is scrolled to and focused. "← Queue" returns to the filter the report was opened from.
+
 ## Operate
 
-- Migration: `0056_wip255_script_reports.sql`. Local test: `supabase/tests/run_local.sh`.
-- Functions changed: `inlet`, `dispatch`, `submit-request-app`, `lifecycle`.
+- Migration: `0056_wip255_script_reports.sql`, then `0057_wip255_script_review.sql` (and `0058` from P8.5). Local test: `supabase/tests/run_local.sh`.
+- Functions changed: `inlet`, `dispatch`, `submit-request-app`, `lifecycle`; new: `script-admin`.
 - Open intake: `update public.script_report_settings set intake_open = true;` (close again the same way).
