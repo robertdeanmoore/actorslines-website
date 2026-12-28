@@ -319,18 +319,52 @@ test("purge: no purged_at and no email until the website copy is really gone, th
   assert.equal(w.sent.length, 1);
 });
 
-test("files left behind after the NAS took a report are removed on its next status call", async () => {
-  const taken = report({ nas_received_at: HANDOFF, state: "looking" });
-  const { d, calls } = world({ reports: [taken], leftover: [7, 7] });
-  assert.equal((await call(d, "script-status", { request_ids: [7] })).body.reports[0].status, "live");
-  const deletes = calls.filter((c) => c.method === "DELETE");
-  assert.ok(deletes[0].url.includes("script_report_files?request_id=eq.7"));
-  assert.equal(deletes.length, 2);
-
-  const untaken = world({ leftover: [7] });
+test("status never removes the files of a report the NAS has not taken", async () => {
+  const untaken = world({});
   await call(untaken.d, "script-status", { request_ids: [7] });
-  assert.equal(untaken.calls.filter((c) => c.method === "DELETE").length, 0, "never before the NAS has it");
-
-  const failing = world({ reports: [taken], leftover: [7], fail: "/object/script-reports" });
-  assert.equal((await call(failing.d, "script-status", { request_ids: [7] })).status, 200, "status still answers");
+  assert.equal(untaken.calls.filter((c) => c.method === "DELETE").length, 0);
 });
+
+// Website copy with rows and objects that can each refuse to be deleted.
+function takenWorld() {
+  const site = { rows: ["a.jpg"], objects: ["a.jpg"], rowsStuck: false, objectsStuck: false };
+  let takenAt: string | null = null;
+  const fetchFn = (async (input: string, init: RequestInit = {}) => {
+    const url = decodeURIComponent(String(input));
+    const method = init.method ?? "GET";
+    const no = () => new Response("no", { status: 500 });
+    let out: unknown = [];
+    if (url.includes("/object/list/")) out = site.objects.map((name) => ({ name }));
+    else if (url.endsWith("/object/script-reports") && method === "DELETE") {
+      if (site.objectsStuck) return no();
+      site.objects = [];
+    } else if (url.includes("/script_report_files?")) {
+      if (method === "DELETE" && site.rowsStuck) return no();
+      out = site.rows.map((n) => ({ request_id: 7, storage_path: `script/7/${n}` }));
+      if (method === "DELETE") site.rows = [];
+    } else if (url.includes("/script_reports?")) {
+      if (method === "PATCH") takenAt = HANDOFF;
+      out = [report({ nas_received_at: takenAt, state: takenAt ? "looking" : "received" })];
+    }
+    return new Response(JSON.stringify(out), { status: 200 });
+  }) as unknown as typeof fetch;
+  const d: InletDeps = {
+    token: "t".repeat(64), supabaseUrl: "https://proj.supabase.co", serviceKey: "svc", fetchFn, now: () => NOW,
+    scriptPublicKey: b64(fromHex(PUBLIC)),
+  };
+  return { d, site };
+}
+
+for (const stuck of ["rowsStuck", "objectsStuck"] as const) {
+  test(`after receipt, a website delete that fails (${stuck}) is retried until nothing is left`, async () => {
+    const w = takenWorld();
+    w.site[stuck] = true;
+    await call(w.d, "script-confirm", { request_id: 7, result: "received" });
+    assert.equal(w.site.objects.length, 1);
+    assert.equal((await call(w.d, "script-status", { request_ids: [7] })).status, 200);
+    assert.equal(w.site.objects.length, 1);
+    w.site[stuck] = false;
+    await call(w.d, "script-status", { request_ids: [7] });
+    assert.deepEqual([w.site.rows, w.site.objects], [[], []]);
+  });
+}

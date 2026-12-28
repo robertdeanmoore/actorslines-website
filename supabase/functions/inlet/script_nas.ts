@@ -306,16 +306,17 @@ async function tellMember(d: NasDeps, id: number, r: PurgedRow): Promise<void> {
 
 /**
  * "received" marks the report before it removes the website copy, and a marked report is never offered again.
- * If that removal failed, this finishes it on the NAS's next status call. A failure here never fails the call.
+ * If removing the rows or the stored files failed, this finishes it on the NAS's status calls: the report's
+ * storage folder is what is checked, so files whose rows are already gone are found too. A failure here never
+ * fails the call.
  */
 async function removeLeftovers(d: NasDeps, taken: number[]): Promise<void> {
-  if (taken.length === 0) return;
-  try {
-    const left = await rows<{ request_id: number }>(
-      d, `script_report_files?request_id=in.(${taken.join(",")})&select=request_id`);
-    for (const id of new Set(left.map((r) => r.request_id))) await removeFiles(d, id);
-  } catch {
-    console.error("[inlet] script-status leftover files not removed yet");
+  for (const id of taken) {
+    try {
+      await removeAllOfReport(d, id);
+    } catch {
+      console.error(`[inlet] script-status website copy not removed yet request_id=${id}`);
+    }
   }
 }
 
