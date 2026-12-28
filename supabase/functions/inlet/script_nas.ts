@@ -304,6 +304,21 @@ async function tellMember(d: NasDeps, id: number, r: PurgedRow): Promise<void> {
   }
 }
 
+/**
+ * "received" marks the report before it removes the website copy, and a marked report is never offered again.
+ * If that removal failed, this finishes it on the NAS's next status call. A failure here never fails the call.
+ */
+async function removeLeftovers(d: NasDeps, taken: number[]): Promise<void> {
+  if (taken.length === 0) return;
+  try {
+    const left = await rows<{ request_id: number }>(
+      d, `script_report_files?request_id=in.(${taken.join(",")})&select=request_id`);
+    for (const id of new Set(left.map((r) => r.request_id))) await removeFiles(d, id);
+  } catch {
+    console.error("[inlet] script-status leftover files not removed yet");
+  }
+}
+
 async function status(d: NasDeps, body: Record<string, unknown>): Promise<NasReply> {
   const ids = body.request_ids;
   if (!Array.isArray(ids) || ids.length < 1 || ids.length > MAX_STATUS_IDS || !ids.every(isId)) return badRequest();
@@ -312,6 +327,7 @@ async function status(d: NasDeps, body: Record<string, unknown>): Promise<NasRep
   const deleted = await rows<{ request_id: number }>(d, `script_report_deletions?${inList}&select=request_id`);
   const gone = new Set(deleted.map((r) => r.request_id));
   const byId = new Map(found.map((r) => [r.request_id, r]));
+  await removeLeftovers(d, found.filter((r) => r.nas_received_at !== null).map((r) => r.request_id));
   console.log(`[inlet] script-status asked=${ids.length}`);
   return reply({
     reports: ids.map((id) => {

@@ -37,7 +37,7 @@ const report = (over: Record<string, unknown> = {}) => ({
 
 type Call = { method: string; url: string; body: unknown };
 function world(opts: {
-  reports?: Record<string, unknown>[]; deletions?: number[]; fail?: string; patched?: number; mailOk?: boolean;
+  reports?: Record<string, unknown>[]; deletions?: number[]; fail?: string; patched?: number; mailOk?: boolean; leftover?: number[];
 } = {}) {
   const calls: Call[] = [];
   const fetchFn = (async (input: string, init: RequestInit = {}) => {
@@ -50,6 +50,8 @@ function world(opts: {
       out = (calls.at(-1)!.body as { paths: string[] }).paths.map((p) => ({ path: p, signedURL: `/object/sign/script-reports/${p}?token=x` }));
     } else if (url.includes("/script_report_deletions?")) {
       out = (opts.deletions ?? []).map((request_id) => ({ request_id }));
+    } else if (url.includes("/script_report_files?") && method === "GET") {
+      out = (opts.leftover ?? []).map((request_id) => ({ request_id }));
     } else if (url.includes("/script_report_files?") && method === "DELETE") {
       out = [{ storage_path: "script/7/a.jpg" }];
     } else if (url.includes("/script_reports?")) {
@@ -315,4 +317,20 @@ test("purge: no purged_at and no email until the website copy is really gone, th
   assert.equal((await call(w.d, "script-confirm", PURGED)).body.status, "purged");
   assert.deepEqual(w.storage.objects, []);
   assert.equal(w.sent.length, 1);
+});
+
+test("files left behind after the NAS took a report are removed on its next status call", async () => {
+  const taken = report({ nas_received_at: HANDOFF, state: "looking" });
+  const { d, calls } = world({ reports: [taken], leftover: [7, 7] });
+  assert.equal((await call(d, "script-status", { request_ids: [7] })).body.reports[0].status, "live");
+  const deletes = calls.filter((c) => c.method === "DELETE");
+  assert.ok(deletes[0].url.includes("script_report_files?request_id=eq.7"));
+  assert.equal(deletes.length, 2);
+
+  const untaken = world({ leftover: [7] });
+  await call(untaken.d, "script-status", { request_ids: [7] });
+  assert.equal(untaken.calls.filter((c) => c.method === "DELETE").length, 0, "never before the NAS has it");
+
+  const failing = world({ reports: [taken], leftover: [7], fail: "/object/script-reports" });
+  assert.equal((await call(failing.d, "script-status", { request_ids: [7] })).status, 200, "status still answers");
 });
