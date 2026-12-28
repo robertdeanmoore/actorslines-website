@@ -82,7 +82,8 @@ NAS container (ActorsVoice `tools/reports_nas/`) are separate. Not open to membe
 - SCR-41: Changing reasons after editing the message asks: new wording, or keep the edited text.
 - SCR-42: The site-wide admin code step (`RequireAdmin`) covers the script screens, including a direct link to a
   report: a password-only admin gives the code first, so there is no second prompt. "Not found" shows only after it.
-- SCR-43: "Needs you" lists unsent emails and fixes not yet announced. A decision offers "Next report".
+- SCR-43: "To finish" lists unsent emails and fixes not yet announced. A decision offers "Next report". The result of
+  an action is scrolled to and focused. "← Queue" returns to the filter the report was opened from.
 
 ## Operate
 

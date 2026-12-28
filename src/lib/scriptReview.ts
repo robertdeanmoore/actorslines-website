@@ -224,3 +224,17 @@ export function adminRoute(r: { data: unknown; error: unknown }): "failed" | "hi
   if (!r.data) return "hidden";
   return (r.data as { kind?: string | null }).kind === "script" ? "script" : "ordinary";
 }
+
+export const noticeTone = (r: Record<string, unknown>): "error" | "success" => (r.email === "failed" ? "error" : "success");
+
+/** Where the admin queue's last view is kept, so "← Queue" returns to it. */
+export const QUEUE_MEMORY_KEY = "al-admin-queue";
+
+/** The queue address for a remembered query string. Only known values are used; none means a direct link. */
+export function queueAddress(stored: string | null): string {
+  if (stored === "") return "/admin";
+  const p = new URLSearchParams(stored ?? "");
+  const kind = ["support", "enhancement", "script"].find((k) => k === p.get("kind")) ?? "script";
+  const tab = [...QUEUE_TABS.map((t) => t.key), "needs"].find((t) => t === p.get("tab"));
+  return `/admin?kind=${kind}${tab ? `&tab=${tab}` : ""}`;
+}
