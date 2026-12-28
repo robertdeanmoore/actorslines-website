@@ -16,7 +16,7 @@ export function fakeClient(handler: Handler = () => undefined, storage: Handler 
     for (const verb of ["insert", "update", "delete"]) {
       b[verb] = (values?: unknown) => { call.verb = verb; call.values = values; return b; };
     }
-    for (const f of ["select", "eq", "neq", "in", "lt", "gte", "order", "limit", "range"]) {
+    for (const f of ["select", "eq", "neq", "not", "in", "lt", "gt", "gte", "order", "limit", "range"]) {
       b[f] = (...args: unknown[]) => { call.filters.push([f, ...args]); return b; };
     }
     b.single = b.maybeSingle = () => b;

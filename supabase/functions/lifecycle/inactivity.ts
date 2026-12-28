@@ -39,9 +39,12 @@ export interface InactivityDeps {
   /** update public.profiles set <patch> where id; returns true on success. */
   updateProfile(id: string, patch: Record<string, string | null>): Promise<boolean>;
   deleteUser(id: string): Promise<boolean>;
+  /** The writes above do nothing: log no account id and claim no deletion. */
+  dryRun?: boolean;
 }
 
 export async function runInactivity(deps: InactivityDeps, summary: InactivitySummary): Promise<void> {
+  const idText = (id: string) => deps.dryRun ? "" : ` id=${id}`;
   const cutoff = new Date(deps.now - 5 * MONTH_MS).toISOString();
 
   // Read every page before changing anything, so deletions cannot shift later pages.
@@ -94,17 +97,17 @@ export async function runInactivity(deps: InactivityDeps, summary: InactivitySum
         // Re-read the licence state right before deleting; an unreadable answer never deletes.
         const { data: licensed, error } = await deps.hasActiveLicence(p.id);
         if (error || typeof licensed !== "boolean") {
-          console.error(`[lifecycle] licence check failed, deletion skipped id=${p.id}`, error);
+          console.error(`[lifecycle] licence check failed, deletion skipped${idText(p.id)}`, error);
           summary.errors++;
         } else if (licensed) {
           await keepExempt(p);
         } else if (await deps.deleteUser(p.id)) {
-          console.log(`[lifecycle] deleted inactive account id=${p.id}`);
+          if (!deps.dryRun) console.log(`[lifecycle] deleted inactive account id=${p.id}`);
           summary.deleted++;
         } else summary.errors++;
       }
     } catch (e) {
-      console.error(`[lifecycle] failed processing profile id=${p.id}`, e);
+      console.error(`[lifecycle] failed processing profile${idText(p.id)}`, e);
       summary.errors++;
     }
   }
