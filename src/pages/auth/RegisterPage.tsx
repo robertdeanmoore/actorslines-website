@@ -9,6 +9,7 @@ import Card from "../../components/ui/Card";
 import Button from "../../components/ui/Button";
 import Callout from "../../components/ui/Callout";
 import { Field, Input } from "../../components/ui/Field";
+import { useNoindex } from "../../lib/useNoindex";
 
 // Open self-serve registration is closed — accounts are invite-only for now (see
 // AdminInvitesPage / the `invite` edge function). Flip to true (and redeploy) if
@@ -17,6 +18,7 @@ const REGISTRATION_ENABLED = false;
 const SUPPORT_EMAIL = "hello@actorslines.app";
 
 export default function RegisterPage() {
+  useNoindex();
   if (!REGISTRATION_ENABLED) {
     if (isNightTheme()) {
       return (

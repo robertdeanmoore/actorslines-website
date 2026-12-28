@@ -2,7 +2,7 @@
 // beta-decide edge function's admin client. Kept free of the supabase import
 // so node --test can load it directly.
 
-export type BetaAction = "accept" | "reject" | "resend_invite" | "group_added" | "withdraw" | "reopen";
+export type BetaAction = "accept" | "reject" | "resend_invite" | "group_added" | "withdraw" | "reopen" | "edit";
 
 export type BetaDecideResult =
   | {
@@ -14,6 +14,9 @@ export type BetaDecideResult =
       licenceRevoked: boolean | null;
       blocked: string | null;
       message: string | null;
+      /** edit only: the old invite was closed / the Google Group step must be repeated. */
+      inviteReset?: boolean;
+      groupReset?: boolean;
     }
   | { ok: false; error: string };
 
@@ -25,6 +28,16 @@ const UNCONFIRMED_FALLBACK =
 export type OutcomeTone = "success" | "warning";
 
 export function describeOutcome(action: BetaAction, r: BetaDecideOk): { tone: OutcomeTone; message: string } {
+  if (action === "edit") {
+    if (r.already) return { tone: "success", message: "Nothing changed." };
+    const next = [
+      r.inviteReset ? "The old invitation no longer works: press Resend invite to send one to the new address." : null,
+      r.groupReset ? "Add the new Google address to the Group, remove the old one, then tick the box again." : null,
+    ].filter(Boolean);
+    return next.length > 0
+      ? { tone: "warning", message: `Details saved. ${next.join(" ")}` }
+      : { tone: "success", message: "Details saved." };
+  }
   if (r.already) return { tone: "success", message: "Nothing changed: it was already done." };
   if (action === "accept") {
     if (r.blocked === "unconfirmed_account") {

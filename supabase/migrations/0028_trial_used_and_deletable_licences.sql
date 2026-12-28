@@ -1,5 +1,5 @@
 -- WIP #257 DEF555 (Holly ruling 2026-11-17, option (b), retention 24 months; Robert/Kate decision).
--- NOT YET APPLIED. Gated step: Holly review + Robert data-risk sign-off, then
+-- APPLIED 2026-11-17; the gate note that follows is history. Gated step: Holly review + Robert data-risk sign-off, then
 -- Scripts/supabase_migrate.sh --gate WIP#257 (Skills/applying-supabase-migration).
 -- Numbering: 0027 is PR 60 (usage data purge); the inlet migration will be 0029.
 --

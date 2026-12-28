@@ -2,7 +2,7 @@
 
 **Purpose:** a signed-in member sends a Support or Enhancement report from the Android app or website (`/requests/new`), optionally with one screenshot (`<= 5 MB`) and one audio voice note (`<= 5 min / 10 MB`). The admin sees them on the request page. Rejected beta applications and old attachments are purged on a schedule. WIP #269 phases P4 (server and admin viewer) and P5.2; WIP #324 (voice-note transcription & `/requests/new` attachments).
 
-**Status:** Batch 1 on a branch. Migrations `0040`, `0041`, `0042` and the `submit-request-app` function are written and NOT applied or deployed (gated: Holly approval line, Robert sign-off, wrapper allowlist entry for the new function). The Android form is Batch 2.
+**Status:** live. Migrations `0040`, `0041`, `0042` applied (2026-11-27) and `submit-request-app` deployed.
 
 **Key files**
 - `supabase/migrations/0040_request_attachments.sql`: `enhancement_requests.source` (`web` | `app`), `app_version`, `device_model`, `android_sdk`, `attachments_complete`; title and goal length rules become source-aware (web rows keep 5-80 and 30-2000, app rows 3-120 and 10-4000); table `request_attachments`.

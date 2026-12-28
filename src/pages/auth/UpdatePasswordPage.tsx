@@ -8,8 +8,10 @@ import Button from "../../components/ui/Button";
 import Callout from "../../components/ui/Callout";
 import { Field, Input } from "../../components/ui/Field";
 import MfaStepUp from "../../components/MfaStepUp";
+import { useNoindex } from "../../lib/useNoindex";
 
 export default function UpdatePasswordPage() {
+  useNoindex();
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);

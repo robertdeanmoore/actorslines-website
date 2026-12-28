@@ -174,12 +174,16 @@ export default function PrivacyPage() {
           anonymous (Holly 2026-11-17). */}
       <p className={P}>
         <strong>Free-trial record.</strong> When your free trial starts we store a one-way coded version of your email
-        address (a keyed hash) and the start date. If you delete your account we keep only that code and date, for 24
+        address (a keyed hash) and the start date. If you delete your account we keep that code and date, for 24
         months from the trial start, then delete them. We do this to stop the free trial being used again by deleting
         and re-creating an account (our legitimate interest in preventing abuse). The code is not your email address
         and cannot be read back as one without a secret key that we hold, but because we could match it against an
         address, we treat it as personal information. You can object by emailing{" "}
         <a href="mailto:hello@actorslines.app">hello@actorslines.app</a>.
+      </p>
+      <p className={P}>
+        <strong>Licence record.</strong> If you delete your account we also keep a record of the licence itself (type,
+        dates and status) with your identity removed.
       </p>
       <p className={P}>
         You need to give us an email address and password to have an account. Without them we cannot provide it.
@@ -309,7 +313,9 @@ export default function PrivacyPage() {
       <p className={P}>
         I and anyone I authorise as an admin can read your application in my admin area. Your details are held for me by
         the services that run Actors Lines (Supabase for the database, Brevo to send you email, and Cloudflare for the
-        website and the security check on the form), as set out in &ldquo;Who else handles your information&rdquo;. I
+        website and the security check on the form), as set out in &ldquo;Who else handles your information&rdquo;. If
+        an admin corrects your details, a record of the change is kept (the old and new value, when it was made and by
+        which admin) with your application, and it is deleted when your application is deleted. I
         use the Google account email only for the beta: if I accept you, I add it to a Google Group that only I can see,
         so that Google Play can recognise you as a tester and your phone can install the beta, and so that I can send
         the group occasional emails about beta releases. You can leave the group at any time. Google handles that
@@ -413,7 +419,7 @@ export default function PrivacyPage() {
         {/* INACTIVITY-LICENCE-EXEMPT-GOLIVE-GATE: this sentence is true only once the DEF190(b) exemption (index.ts, active non-trial licence, stamps cleared, clock from licence end) is deployed and Slog has checked it. Until then the previous wording stays. */}
         <li>
           <strong>Account and Learn Lines data:</strong> until you delete your account (Profile page, which deletes your
-          account details, scripts and votes, except the free-trial record described below; see the next line for requests and comments) or the account has had no sign-in on the Actors Lines website for 6
+          account details, scripts and votes, except the free-trial record and licence record described above; see the next line for requests and comments) or the account has had no sign-in, on the website or in the app, for 6
           months and has no current licence. An account with a current licence (not a free trial) is not deleted for
           inactivity while the licence lasts; if the licence ends, the 6 months are counted from the day it ended or your
           last sign-in, whichever is later. We email a warning after about 5 months and a final reminder about 2 weeks later. Anonymous

@@ -2,7 +2,7 @@
 
 **Purpose:** a member request is labelled Support (something is wrong) or Enhancement (something to improve). One table, one admin queue, one status flow, one AI triage. WIP #269 phase P3.
 
-**Status:** P3 on a branch; migration `0037_enhancement_request_kind.sql` written and NOT applied (gated). The app-facing submit route and attachments are phase P4.
+**Status:** migration `0037_enhancement_request_kind.sql` applied 2026-11-26.
 
 **Key files**
 - `supabase/migrations/0037_enhancement_request_kind.sql`: `enhancement_requests.kind` (`enhancement` | `support`, default `enhancement`, indexed). Existing rows read as Enhancement.

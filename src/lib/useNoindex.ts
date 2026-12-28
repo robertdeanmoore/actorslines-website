@@ -2,7 +2,7 @@ import { useEffect } from "react";
 
 /**
  * Adds <meta name="robots" content="noindex"> while the page is mounted (same mechanism as the empty
- * /tutorials page). Used by /tutorials while it has no videos.
+ * /tutorials page). Used on signed-in, sign-in and token-link pages (ADR-0186).
  */
 export function useNoindex(): void {
   useEffect(() => {

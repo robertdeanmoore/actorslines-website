@@ -1,5 +1,5 @@
 -- WIP #269 P2 slice 2.1: decision and licence-grant columns on beta_applications.
--- NOT YET APPLIED. Gated step: Holly review + Robert sign-off, then the gated migration runner.
+-- APPLIED 2026-11-26; the gate note that follows is history. Gated step: Holly review + Robert sign-off, then the gated migration runner.
 --
 -- Added to public.beta_applications (created in 0036). All columns nullable: every existing row
 -- is an undecided application, so nothing is backfilled here. Idempotent: safe to re-run.

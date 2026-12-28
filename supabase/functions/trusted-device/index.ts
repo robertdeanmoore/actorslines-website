@@ -5,12 +5,15 @@
 // Actions (both require the caller to be signed in — Authorization header forwarded):
 //   { "action": "issue" }                 — mints a new trusted-device token for the
 //                                            caller, valid 30 days. Call this right after
-//                                            a successful mfa.verify().
+//                                            a successful mfa.verify(): an aal1 session is refused
+//                                            (403 mfa_required), or a password alone could mint a
+//                                            token that skips the code prompt (WIP #321, DEF640).
 //   { "action": "check", "token": "..." }  — returns { trusted: boolean } for the caller.
 //
 // Secrets: SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY, SUPABASE_ANON_KEY (already provisioned)
 
 import { createClient } from "jsr:@supabase/supabase-js@2";
+import { isAal2 } from "./aal.ts";
 
 const SITE_URL = "https://actorslines.app";
 
@@ -61,15 +64,17 @@ Deno.serve(async (req) => {
       Deno.env.get("SUPABASE_URL")!,
       Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!,
     );
+    const authHeader = req.headers.get("Authorization") ?? "";
     const caller = createClient(
       Deno.env.get("SUPABASE_URL")!,
       Deno.env.get("SUPABASE_ANON_KEY")!,
-      { global: { headers: { Authorization: req.headers.get("Authorization") ?? "" } } },
+      { global: { headers: { Authorization: authHeader } } },
     );
     const { data: { user } } = await caller.auth.getUser();
     if (!user) return fail(401, "Not signed in");
 
     if (action === "issue") {
+      if (!isAal2(authHeader)) return fail(403, "mfa_required");
       const token = generateToken();
       const tokenHash = await hashToken(token);
       const { error: insErr } = await admin.from("trusted_devices").insert({

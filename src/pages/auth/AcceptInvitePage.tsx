@@ -10,10 +10,12 @@ import Button from "../../components/ui/Button";
 import Callout from "../../components/ui/Callout";
 import { Field, Input } from "../../components/ui/Field";
 import { LoadingState } from "../../components/ui/States";
+import { useNoindex } from "../../lib/useNoindex";
 
 type CheckState = "checking" | "valid" | "invalid";
 
 export default function AcceptInvitePage() {
+  useNoindex();
   const { token } = useParams<{ token: string }>();
   const navigate = useNavigate();
   const [checkState, setCheckState] = useState<CheckState>("checking");

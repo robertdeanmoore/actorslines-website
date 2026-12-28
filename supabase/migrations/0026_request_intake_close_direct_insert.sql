@@ -1,6 +1,6 @@
 -- WIP #257 row 1.3: close the direct client insert on enhancement_requests, and validate the
 -- length constraints added NOT VALID in 0024.
--- NOT YET APPLIED. Committed for review only: NEVER run by hand. Gated step (Holly + Robert
+-- APPLIED 2026-11-12; the gate note that follows is history. Committed for review only: NEVER run by hand. Gated step (Holly + Robert
 -- sign-off, `supabase db push`), and only AFTER:
 --   1. 0024/0025 and the `dispatch` + `notify-list` functions are live (see SETUP.md), and
 --   2. this site PR is merged and deployed, so the form calls `submit-request` instead of

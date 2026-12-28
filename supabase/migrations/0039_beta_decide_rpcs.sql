@@ -1,5 +1,5 @@
 -- WIP #269 P2 slice 2.1/2.2: server-side accept (cap-safe) and licence grant for beta applicants.
--- NOT YET APPLIED. Gated step: Holly review (SECURITY DEFINER, licence write) + Robert sign-off,
+-- APPLIED 2026-11-27; the gate note that follows is history. Gated step: Holly review (SECURITY DEFINER, licence write) + Robert sign-off,
 -- then the gated migration runner (Skills/applying-supabase-migration). Needs 0038 (grant columns),
 -- 0036 (beta_applications) and 0018 (licences, audit trigger).
 --

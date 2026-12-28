@@ -1,6 +1,6 @@
 -- WIP #269 P3 slice 3.1: label each request as Support (something is wrong) or Enhancement
 -- (something to improve). Same table, same queue, same admin flow and AI triage.
--- NOT YET APPLIED. Gated step: Holly review + Robert sign-off, then the gated migration runner.
+-- APPLIED 2026-11-26; the gate note that follows is history. Gated step: Holly review + Robert sign-off, then the gated migration runner.
 -- Additive and idempotent: existing rows take the default 'enhancement'. No RLS change: the new
 -- column is covered by the existing row policies on public.enhancement_requests, and clients still
 -- cannot insert directly (migration 0026); the `dispatch` function writes it as service role.

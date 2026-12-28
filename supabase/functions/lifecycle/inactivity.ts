@@ -75,7 +75,7 @@ export async function runInactivity(deps: InactivityDeps, summary: InactivitySum
         const ok = await deps.sendEmail(email, "Your Actors Lines account — are you still with us?",
           `Hello,\n\nYour actorslines.app account hasn't been used for about 5 months. ` +
           `Inactive accounts are removed after 6 months.\n\nTo keep your account, simply sign in: ${keepLink}\n\n` +
-          `If you do nothing, we'll send one more reminder before your account and its data are deleted.\n\n— Actors Lines`);
+          `If you do nothing, we'll send one more reminder before your account and its data are deleted.`);
         if (ok) {
           await deps.updateProfile(p.id, { inactivity_warned_1_at: new Date(deps.now).toISOString() });
           summary.warned1++;
@@ -84,7 +84,7 @@ export async function runInactivity(deps: InactivityDeps, summary: InactivitySum
                  deps.now - Date.parse(p.inactivity_warned_1_at) > FORTNIGHT_MS) {
         const ok = await deps.sendEmail(email, "Final reminder — your Actors Lines account will be deleted",
           `Hello,\n\nThis is the final reminder: your actorslines.app account will be permanently deleted ` +
-          `in 2 weeks due to inactivity.\n\nTo keep it, just sign in: ${keepLink}\n\n— Actors Lines`);
+          `in 2 weeks due to inactivity.\n\nTo keep it, just sign in: ${keepLink}`);
         if (ok) {
           await deps.updateProfile(p.id, { inactivity_warned_2_at: new Date(deps.now).toISOString() });
           summary.warned2++;

@@ -1,6 +1,6 @@
 -- WIP #269 P4 slice 4.1a: in-app request reports get source metadata columns and an
 -- attachments table (one image and one audio at most per request).
--- NOT YET APPLIED. Gated step: Holly review + Robert sign-off, then the gated migration runner.
+-- APPLIED 2026-11-27; the gate note that follows is history. Gated step: Holly review + Robert sign-off, then the gated migration runner.
 -- Additive and idempotent. No RLS statements here: access policies for public.request_attachments
 -- are added by the reviewer in 0041.
 -- App rows map subject -> title and description -> goal; web rows keep their old limits exactly.

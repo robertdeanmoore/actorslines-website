@@ -5,6 +5,7 @@ import { isNightTheme } from "../lib/theme";
 import { Container } from "../components/ui/Layout";
 import Card from "../components/ui/Card";
 import Button from "../components/ui/Button";
+import { useNoindex } from "../lib/useNoindex";
 
 type State = "idle" | "working" | "ok" | "invalid" | "failed";
 
@@ -14,6 +15,7 @@ type State = "idle" | "working" | "ok" | "invalid" | "failed";
  * email link scanner that opens the link cannot confirm or unsubscribe anyone.
  */
 export default function NotifyLinkPage() {
+  useNoindex();
   const { action, token } = useParams();
   const [state, setState] = useState<State>("idle");
   const valid = action === "confirm" || action === "unsubscribe";
