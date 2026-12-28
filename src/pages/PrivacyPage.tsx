@@ -346,7 +346,8 @@ export default function PrivacyPage() {
       <p className={P}>
         <strong>On your phone.</strong> The app keeps a private copy of your last import so that you can report it. It
         is left out of Android backup, and is deleted when the report is sent, when you start another import, when you
-        sign out, or after 7 days, whichever comes first.
+        sign out, when another account signs in, or the next time you use the app once the copy is 7 days old,
+        whichever comes first.
       </p>
       <p className={P}>
         <strong>Changing your mind.</strong> You can withdraw a report at any time. Open it in the app, or under My
