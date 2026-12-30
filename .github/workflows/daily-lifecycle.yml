@@ -20,5 +20,10 @@ jobs:
           curl -sf -X POST \
             "${{ secrets.SUPABASE_URL }}/functions/v1/lifecycle" \
             -H "x-lifecycle-secret: ${{ secrets.LIFECYCLE_SECRET }}" \
-            | tee result.json
+            -o result.json
+          # Fail unless the function says it acted. The body is not printed on failure.
+          if [ "$(jq -r '.mode? // empty' result.json 2>/dev/null)" != "LIVE" ]; then
+            echo "::error::Lifecycle did not report mode LIVE. Nothing may have been sent, purged or deleted."
+            exit 1
+          fi
           echo "Lifecycle summary: $(cat result.json)"
