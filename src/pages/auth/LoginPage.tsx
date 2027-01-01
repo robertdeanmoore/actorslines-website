@@ -12,6 +12,7 @@ import Card from "../../components/ui/Card";
 import Button from "../../components/ui/Button";
 import Callout from "../../components/ui/Callout";
 import { Checkbox, Field, Input } from "../../components/ui/Field";
+import PasswordInput from "../../components/ui/PasswordInput";
 import { useNoindex } from "../../lib/useNoindex";
 
 export default function LoginPage() {
@@ -95,7 +96,7 @@ export default function LoginPage() {
                 </Field>
                 <Field label="Password" id="password" required>
                   {(control) => (
-                    <Input {...control} type="password" name="password" autoComplete="current-password" required value={password}
+                    <PasswordInput {...control} className="al-control" name="password" autoComplete="current-password" required value={password}
                       onChange={(e) => setPassword(e.target.value)} />
                   )}
                 </Field>
@@ -144,7 +145,7 @@ export default function LoginPage() {
           <input type="email" name="email" id="email" autoComplete="username" required placeholder="Email" value={email}
             onChange={(e) => setEmail(e.target.value)}
             className="w-full rounded-md border border-gray-300 px-3 py-2 text-sm" />
-          <input type="password" name="password" id="password" autoComplete="current-password" required placeholder="Password" value={password}
+          <PasswordInput name="password" id="password" autoComplete="current-password" required placeholder="Password" value={password}
             onChange={(e) => setPassword(e.target.value)}
             className="w-full rounded-md border border-gray-300 px-3 py-2 text-sm" />
           <TurnstileWidget ref={turnstileRef} onToken={setCaptchaToken} />

@@ -9,6 +9,7 @@ import Card from "../../components/ui/Card";
 import Button from "../../components/ui/Button";
 import Callout from "../../components/ui/Callout";
 import { Field, Input } from "../../components/ui/Field";
+import PasswordInput from "../../components/ui/PasswordInput";
 import { LoadingState } from "../../components/ui/States";
 import { useNoindex } from "../../lib/useNoindex";
 
@@ -123,7 +124,7 @@ export default function AcceptInvitePage() {
               </Field>
               <Field label="Password" id="new-password" help="8 characters or more." required>
                 {(control) => (
-                  <Input {...control} type="password" name="new-password" autoComplete="new-password" required minLength={8}
+                  <PasswordInput {...control} className="al-control" name="new-password" autoComplete="new-password" required minLength={8}
                     value={password} onChange={(e) => setPassword(e.target.value)} />
                 )}
               </Field>
@@ -183,8 +184,7 @@ export default function AcceptInvitePage() {
           onChange={(e) => setDisplayName(e.target.value)}
           className="w-full rounded-md border border-gray-300 px-3 py-2 text-sm"
         />
-        <input
-          type="password"
+        <PasswordInput
           name="new-password"
           id="new-password"
           autoComplete="new-password"
