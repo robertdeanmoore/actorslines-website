@@ -25,7 +25,13 @@ g.Deno = {
   serve: (h: typeof handler) => { handler = h; },
 };
 let mails = 0;
-g.fetch = async () => { mails++; return new Response("{}"); };
+let subjects: string[] = [];
+g.fetch = async (_url: string, init: RequestInit) => {
+  mails++;
+  subjects.push(JSON.parse(String(init.body)).subject);
+  return new Response("{}");
+};
+let licences: Record<string, unknown>[] | null = null;
 
 const licence = (id: string, product_code: string, left: number, total: number) => ({
   id, user_id: `user-${id}`, product_code, starts_at: ago(total - left), ends_at: ahead(left), warned_1mo_at: null, warned_1wk_at: null,
@@ -53,6 +59,7 @@ function answer(c: Call): { data?: unknown; count?: number } | undefined {
   switch (c.table) {
     case "licences":
       if (filter("eq").some((f) => f[1] === "product_code")) return { data: [{ id: "lic-c" }, { id: "lic-d" }] };
+      if (licences) return { data: licences };
       return { data: [licence("lic-c", "comp_rolling", 5, 365), licence("lic-m", "unlimited_6mo", 25, 180),
         licence("lic-w", "single_play_6mo", 5, 20)] };
     case "script_reports":
@@ -89,7 +96,7 @@ const entry = "./index.ts"; // not a literal, so a type check does not follow in
 await import(entry);
 
 async function run(query: string, secret = "right-secret") {
-  mails = 0; calls = []; accountsDeleted = [];
+  mails = 0; subjects = []; calls = []; accountsDeleted = [];
   const lines: string[] = [];
   const real = { log: console.log, error: console.error };
   console.log = console.error = (...a: unknown[]) => { lines.push(a.map((x) => typeof x === "string" ? x : JSON.stringify(x)).join(" ")); };
@@ -103,10 +110,10 @@ const READS = new Set(["lifecycle_inactive_profiles", "lifecycle_has_active_lice
 const acts = () => calls.filter((c) => c.verb !== "select" && !(c.verb === "rpc" && READS.has(c.table) &&
   (c.table !== "purge_beta_data" || (c.values as { p_dry_run?: boolean }).p_dry_run === true)));
 
-const DRY_QUERIES = ["", "?dry_run=1", "?run=Live", "?run=LIVE", "?run=liv", "?run=true", "?run=", "?Run=live", "?runs=live",
+const DRY_QUERIES = ["?dry_run=1", "?dry_run=0", "?dry_run", "?run=Live", "?run=LIVE", "?run=liv", "?run=true", "?run=", "?Run=live", "?runs=live",
   "?run=live&dry_run=1", "?dry_run=1&run=live", "?run=live&run=live", "?run=dry", "?run=live%20", "?live"];
 
-test("dry by default: every step counts, nothing is written, deleted or sent, whatever the parameter", async () => {
+test("?dry_run=1 or any unknown query: every step counts, nothing is written, deleted or sent", async () => {
   for (const q of DRY_QUERIES) {
     const r = await run(q);
     assert.equal(r.status, 200, q);
@@ -129,7 +136,7 @@ test("dry by default: every step counts, nothing is written, deleted or sent, wh
 });
 
 test("dry run: counts only in the answer and the log, no email address and no id", async () => {
-  const r = await run("");
+  const r = await run("?dry_run=1");
   for (const text of [r.text, r.log]) {
     assert.ok(!text.includes("@"));
     assert.doesNotMatch(text, ID);
@@ -137,9 +144,9 @@ test("dry run: counts only in the answer and the log, no email address and no id
   }
 });
 
-test("the same waiting work is really done on ?run=live, with the same counts", async () => {
-  const dry = (await run("")).body;
-  const r = await run("?run=live");
+for (const query of ["", "?run=live"]) test(`the same waiting work is really done with "${query}", with the same counts`, async () => {
+  const dry = (await run("?dry_run=1")).body;
+  const r = await run(query);
   assert.equal(r.body.mode, "LIVE");
   for (const k of ["warned1", "warned2", "deleted", "inactivityExempt", "compExtended", "attachmentFilesRemoved", "betaPurged"]) {
     assert.deepEqual(r.body[k], dry[k], k);
@@ -156,14 +163,14 @@ test("the same waiting work is really done on ?run=live, with the same counts", 
 });
 
 test("the secret is still required, live or dry", async () => {
-  for (const q of ["", "?run=live"]) {
+  for (const q of ["", "?run=live", "?dry_run=1"]) {
     assert.equal((await run(q, "wrong")).status, 403);
     assert.equal(calls.length + mails, 0);
   }
 });
 
-test("only the exact query is live", () => {
-  assert.ok(isLiveRun("https://p.invalid/functions/v1/lifecycle?run=live"));
+test("only no query or the exact query is live", () => {
+  for (const q of ["", "?run=live"]) assert.ok(isLiveRun(`https://p.invalid/functions/v1/lifecycle${q}`), q);
   for (const q of DRY_QUERIES) assert.ok(!isLiveRun(`https://p.invalid/functions/v1/lifecycle${q}`), q);
 });
 
@@ -201,4 +208,18 @@ test("after a long pause no account skips a warning: two emails, each at least 1
     assert.ok(day("warn2")! - first >= 14, "14 days between the warnings");
     assert.ok(day("delete")! - day("warn2")! >= 14, "14 days from the final warning to deletion");
   }
+});
+
+test("a licence with 7 days or less left gets the week notice, never the month one, even if the month one was missed", async () => {
+  const MONTH = "Your Actors Lines licence renews in about a month";
+  const WEEK = "Your Actors Lines licence expires in about a week";
+  for (const [left, stamps, want] of [
+    [25, {}, [MONTH]], [8, {}, [MONTH]], [6.9, {}, [WEEK]], [3, {}, [WEEK]], [0.5, {}, [WEEK]],
+    [3, { warned_1mo_at: ago(20) }, [WEEK]], [3, { warned_1wk_at: ago(1) }, []],
+  ] as [number, Record<string, string>, string[]][]) {
+    licences = [{ ...licence("lic-m", "unlimited_6mo", left, 180), ...stamps }];
+    await run("");
+    assert.deepEqual(subjects.filter((x) => x.includes("licence")), want, `${left} days left`);
+  }
+  licences = null;
 });

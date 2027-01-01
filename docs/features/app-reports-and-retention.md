@@ -10,7 +10,7 @@
 - `supabase/migrations/0042_beta_retention_purge.sql`: deletion queue for storage paths, `purge_beta_data`, queue batch and acknowledge functions, application row deleted with the account.
 - `supabase/functions/submit-request-app/`: `submit`, `confirm`, `upload-urls` actions; `policy.ts` is pure and tested in `policy.test.ts`.
 - `supabase/functions/dispatch/`: new server-to-server action `triage-app` (AC4.8); `isServerCall` in `policy.ts` is tested in `policy.test.ts`. The `dispatch` function needs redeploying with `submit-request-app`.
-- `supabase/functions/lifecycle/purge.ts`, `index.ts`: daily purge step. The job is dry by default: see LIFE-1 to LIFE-3.
+- `supabase/functions/lifecycle/purge.ts`, `index.ts`: daily purge step. Acting and counting runs: see LIFE-1 to LIFE-4.
 - `src/lib/attachments.ts`, `src/components/admin/RequestAttachments.tsx`, `src/pages/admin/AdminRequestPage.tsx`: admin viewer.
 
 **Rules**
@@ -21,9 +21,10 @@
 - APP-5: attachments are private. Only an admin reads them, through a 5-minute signed URL. Screenshots and app details remain excluded from AI triage (decision D8). Audio voice notes are downloaded to Robert's NAS for local `faster-whisper` transcription; PII-redacted transcripts are evaluated by Anthropic Haiku (Claude) to produce a triage summary (the raw audio file is never sent to OpenRouter or Anthropic).
 - RET-1: rejected beta applications are deleted 6 months after the decision. Originating audio files are deleted immediately once Robert reviews the transcript and confirms expunge (or purged with closed requests). Any remaining attachments are deleted 90 days after the request closes. The database function refuses any cutoff more recent than these.
 - RET-2: every attachment row delete (purge, request delete, account deletion) queues its storage path; the daily `lifecycle` run removes the files through the Storage API, so a file can outlive its row by up to one day.
-- LIFE-1: `lifecycle` sends, changes or deletes only when the query is exactly `?run=live`. Any other call runs the same code read-only, answers `"mode": "DRY RUN: ..."` and returns counts only, no email addresses or ids. The secret is required either way.
+- LIFE-1: `lifecycle` sends, changes and deletes when called with no query (the daily workflow) or exactly `?run=live`, and answers `"mode": "LIVE"`. `?dry_run=1` or any other query runs the same code read-only, answers `"mode": "DRY RUN: ..."` and returns counts only, no email addresses or ids. The secret is required either way.
 - LIFE-2: a dry run shows "not run" for the notify, usage and trial steps, which have no count-only form in SQL.
-- LIFE-3: while the job runs dry, complimentary licences are not extended, warnings are not sent and purges wait. Accounts keep both inactivity warnings and both 14-day gaps when it goes live again.
+- LIFE-3: while the job does not run for real, complimentary licences are not extended, warnings are not sent and purges wait. Accounts keep both inactivity warnings and both 14-day gaps when it goes live again.
+- LIFE-4: a licence with 7 days or less left gets the week notice, never "renews in about a month".
 - RET-3: deleting an account deletes that person's beta application row. Pending and withdrawn applications are not purged by the schedule (open point for the owner).
 - APP-6: after an app report is saved, `submit-request-app` asks `dispatch` to triage it (AC4.8) with a server-to-server call: action `triage-app`, only the request id in the body, bearer token the project service-role key (compared in constant time before any user lookup). It accepts only a request with `source = 'app'` (else 404), uses the same per-request guard and the same one-report triage as the web path, and needs no captcha. It runs in the background: a triage failure is logged by code only and never loses the report; the admin can re-run triage from the request page. A web request, a member JWT or no key is refused. Not sent: anything from an attachment (D8). The web `submit-request` and `triage-report` paths are unchanged.
 - APP-7: a first signed upload URL cannot overwrite an existing file; only the `upload-urls` retry (still-pending files) can, so a file cannot be swapped after `confirm` has checked it.
