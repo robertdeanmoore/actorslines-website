@@ -1,7 +1,7 @@
 {
-  "last_reviewed_date": "2026-12-07",
-  "fx_rate_date": "2026-12-04",
-  "fx_usd_to_gbp": 0.77227,
+  "last_reviewed_date": "2027-01-01",
+  "fx_rate_date": "2026-12-31",
+  "fx_usd_to_gbp": 0.78696,
   "actors_lines": {
     "name": "Actors Lines",
     "pricing_model": "6-month pass (manual renewal)",
@@ -27,7 +27,7 @@
       "source_type": "app_store_gb",
       "auto_check": true,
       "auto_check_reason": null,
-      "last_verified": "2026-12-07"
+      "last_verified": "2027-01-01"
     },
     {
       "id": "linus",
@@ -63,17 +63,17 @@
       "source_type": "app_store_gb",
       "auto_check": true,
       "auto_check_reason": null,
-      "last_verified": "2026-12-07"
+      "last_verified": "2027-01-01"
     },
     {
       "id": "counterpart",
       "sweep_num": 4,
       "name": "Counterpart",
       "pricing_model": "Freemium + subscription",
-      "price_shown": "£6.99/month; £59.99/year",
+      "price_shown": "Counterpart Studio - Monthly £6.99; Counterpart Studio - Yearly £59.99; Counterpart Studio - Yearly £29.99; Counterpart Studio - Monthly £3.99; Counterpart Studio - Yearly £39.99",
       "currency": "GBP",
-      "six_month_native_amount": 41.94,
-      "six_month_cost_display": "£41.94",
+      "six_month_native_amount": 23.94,
+      "six_month_cost_display": "£23.94",
       "feature_count": 9,
       "platform": "iPhone, iPad, Mac",
       "notes": "Reads partner lines, moves on when you say your cue word",
@@ -81,7 +81,7 @@
       "source_type": "app_store_gb",
       "auto_check": true,
       "auto_check_reason": null,
-      "last_verified": "2026-12-07"
+      "last_verified": "2027-01-01"
     },
     {
       "id": "cueline",
@@ -99,7 +99,7 @@
       "source_type": "app_store_gb",
       "auto_check": true,
       "auto_check_reason": null,
-      "last_verified": "2026-12-07"
+      "last_verified": "2027-01-01"
     },
     {
       "id": "actingpal",
@@ -135,7 +135,7 @@
       "source_type": "app_store_gb",
       "auto_check": true,
       "auto_check_reason": null,
-      "last_verified": "2026-12-07"
+      "last_verified": "2027-01-01"
     },
     {
       "id": "offbook",
@@ -207,7 +207,7 @@
       "source_type": "vendor_pricing",
       "auto_check": true,
       "auto_check_reason": null,
-      "last_verified": "2026-12-07"
+      "last_verified": "2027-01-01"
     },
     {
       "id": "scriptrehearser",
@@ -261,7 +261,7 @@
       "source_type": "app_store_gb",
       "auto_check": true,
       "auto_check_reason": null,
-      "last_verified": "2026-12-07"
+      "last_verified": "2027-01-01"
     },
     {
       "id": "linelearner",
@@ -297,7 +297,7 @@
       "source_type": "app_store_gb",
       "auto_check": true,
       "auto_check_reason": null,
-      "last_verified": "2026-12-07"
+      "last_verified": "2027-01-01"
     },
     {
       "id": "scriptbuddy",
@@ -315,7 +315,7 @@
       "source_type": "app_store_gb",
       "auto_check": true,
       "auto_check_reason": null,
-      "last_verified": "2026-12-07"
+      "last_verified": "2027-01-01"
     },
     {
       "id": "offbookfree",
@@ -333,7 +333,7 @@
       "source_type": "app_store_gb",
       "auto_check": true,
       "auto_check_reason": null,
-      "last_verified": "2026-12-07"
+      "last_verified": "2027-01-01"
     },
     {
       "id": "actoncue",
