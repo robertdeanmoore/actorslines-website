@@ -6,7 +6,8 @@ import { Container } from "../../components/ui/Layout";
 import Card from "../../components/ui/Card";
 import Button from "../../components/ui/Button";
 import Callout from "../../components/ui/Callout";
-import { Field, Input } from "../../components/ui/Field";
+import { Field } from "../../components/ui/Field";
+import PasswordInput from "../../components/ui/PasswordInput";
 import MfaStepUp from "../../components/MfaStepUp";
 import { useNoindex } from "../../lib/useNoindex";
 
@@ -80,7 +81,7 @@ export default function UpdatePasswordPage() {
               {error && <Callout tone="error" className="al-auth__error">{error}</Callout>}
               <Field label="New password" id="new-password" help="8 characters or more." required>
                 {(control) => (
-                  <Input {...control} type="password" name="new-password" autoComplete="new-password" required minLength={8}
+                  <PasswordInput {...control} className="al-control" name="new-password" autoComplete="new-password" required minLength={8}
                     value={password} onChange={(e) => setPassword(e.target.value)} />
                 )}
               </Field>
@@ -99,7 +100,7 @@ export default function UpdatePasswordPage() {
       <h1 className="text-xl font-bold text-brand">Choose a new password</h1>
       <form onSubmit={submit} className="mt-4 space-y-4">
         {error && <p className="text-sm text-red-600">{error}</p>}
-        <input type="password" name="new-password" id="new-password" autoComplete="new-password" required minLength={8} placeholder="New password (8+ characters)"
+        <PasswordInput name="new-password" id="new-password" autoComplete="new-password" required minLength={8} placeholder="New password (8+ characters)"
           value={password} onChange={(e) => setPassword(e.target.value)}
           className="w-full rounded-md border border-gray-300 px-3 py-2 text-sm" />
         <button disabled={busy}
