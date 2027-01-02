@@ -9,6 +9,7 @@ import Card from "../../components/ui/Card";
 import Button from "../../components/ui/Button";
 import Callout from "../../components/ui/Callout";
 import { Field, Input } from "../../components/ui/Field";
+import PasswordInput from "../../components/ui/PasswordInput";
 import { useNoindex } from "../../lib/useNoindex";
 
 // Open self-serve registration is closed — accounts are invite-only for now (see
@@ -127,7 +128,7 @@ function RegisterForm() {
               </Field>
               <Field label="Password" id="new-password" help="8 characters or more." required>
                 {(control) => (
-                  <Input {...control} type="password" name="new-password" autoComplete="new-password" required minLength={8}
+                  <PasswordInput {...control} className="al-control" name="new-password" autoComplete="new-password" required minLength={8}
                     value={password} onChange={(e) => setPassword(e.target.value)} />
                 )}
               </Field>
@@ -182,7 +183,7 @@ function RegisterForm() {
         <input type="email" name="email" id="email" autoComplete="email" required placeholder="Email" value={email}
           onChange={(e) => setEmail(e.target.value)}
           className="w-full rounded-md border border-gray-300 px-3 py-2 text-sm" />
-        <input type="password" name="new-password" id="new-password" autoComplete="new-password" required minLength={8} placeholder="Password (8+ characters)"
+        <PasswordInput name="new-password" id="new-password" autoComplete="new-password" required minLength={8} placeholder="Password (8+ characters)"
           value={password} onChange={(e) => setPassword(e.target.value)}
           className="w-full rounded-md border border-gray-300 px-3 py-2 text-sm" />
         <TurnstileWidget ref={turnstileRef} onToken={setCaptchaToken} />

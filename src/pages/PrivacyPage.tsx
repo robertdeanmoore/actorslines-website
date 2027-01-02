@@ -6,8 +6,9 @@ import { isNightTheme } from "../lib/theme";
 // utilities on the body text) restyle the page. Only the wrapper classes change.
 const NIGHT_ARTICLE = "al-container al-container--prose al-doc al-legal";
 
-// Text: pre-payment Privacy Policy v2 (Clarity 2026-11-14) with Holly's replacements (2026-11-14, PR 60 review
-// 2026-11-16). No price, licence, refund or payment wording until payments launch.
+// Text: simplified, durable Privacy Policy (WIP #343, Clarity 2026-12-31, Holly §5) preserving all
+// ADR-0159, ADR-0184, and origin/main legal commitments (licence record, beta audit log, beta emails,
+// website/app inactivity). No price, licence, refund or payment wording until payments launch.
 // Markers "ROBERT-CONFIRM", "PR60" and the "-GOLIVE-GATE" markers flag sentences whose truth depends on an open item; see the PR description.
 
 const P = "text-sm text-gray-700 mt-2";
@@ -38,7 +39,7 @@ export default function PrivacyPage() {
         </li>
       </ul>
       <p className={P}>
-        If you want to see, correct or delete your information, email us at the support address above.
+        If you want to see, correct or delete your information, email us at the address above.
       </p>
 
       <h2 className="mt-6 font-semibold">What we collect, why, and our legal basis</h2>
@@ -48,108 +49,80 @@ export default function PrivacyPage() {
         rows={[
           [
             <>
-              <strong>Account:</strong> email address, display name, password (stored hashed), when you last signed in
+              <strong>Account:</strong> email address, display name, password (stored hashed), last sign-in time
             </>,
-            "To create and run your account, verify your email, reset your password",
+            "To create and run your account, verify your email and reset your password",
             "Contract (providing the service you asked for)",
           ],
           [
             <>
-              <strong>Two-factor details</strong> if you turn it on (authenticator setup held by our account service)
-              and a <strong>&ldquo;trusted device&rdquo; record</strong> if you tick &ldquo;trust this device for 30
-              days&rdquo;: a hashed token and your browser&apos;s user-agent text
+              <strong>Account security:</strong> two-factor authenticator setup (if enabled) and a &ldquo;trusted
+              device&rdquo; token with browser details (if you choose to trust a device for 30 days)
             </>,
             "To keep your account secure",
             "Legitimate interests (account security)",
           ],
           [
             <>
-              <strong>Access records:</strong> what access your account has, start and end dates, how it was given (for
-              example by code or by us), and an audit trail of grants and redemptions
+              <strong>Access records:</strong> what access or licence your account has, start and end dates, how it was
+              granted, and an audit trail
             </>,
             "To give you the features you are entitled to",
             "Contract",
           ],
           [
             <>
-              <strong>Learn Lines scripts</strong> you upload to the website: title, your character name, the script
-              text and your progress and bookmarks. If you share a script with another member, they can see it
+              <strong>Learn Lines scripts</strong> uploaded to the website: title, character name, script text,
+              progress and bookmarks (visible to another member only if you share a script with them)
             </>,
             "To provide the Learn Lines page",
             "Contract",
           ],
           [
             <>
-              <strong>Enhancement requests, comments and votes</strong> you post on the site, plus any optional
-              screenshot (up to 5 MB) or audio voice note (up to 5 minutes / 10 MB) you attach on the request form
+              <strong>Enhancement requests, support messages, comments, votes and app problem reports:</strong> the text
+              you submit, any optional screenshot or audio voice note you attach, and (if enabled in the app) your app
+              version, phone model and Android version. Reports and requests are linked to your account
             </>,
-            "To run the enhancement board and plan improvements",
+            "To answer you, fix problems, run the enhancement board and plan improvements",
             "Contract / legitimate interests",
           ],
           [
             <>
-              <strong>Support messages</strong> you send us (request messages), including any optional screenshot (up to
-              5 MB) or audio voice note (up to 5 minutes / 10 MB) attached to a request. The text of a request is
-              processed by an AI service (via OpenRouter) and may be compared with other members&apos; requests; if you
-              attach an audio voice note, it is downloaded to our server (NAS) for local transcription and the transcript
-              (with email addresses and phone numbers removed) is evaluated by Anthropic (Claude Haiku) to produce a
-              triage summary. Screenshots are not sent to any AI service
-            </>,
-            "To answer you",
-            "Legitimate interests; contract",
-          ],
-          [
-            <>
-              <strong>Reports you send from the app</strong> (&ldquo;Report a problem&rdquo;, for signed-in members): the
-              subject, description and type of report, an optional screenshot (up to 5 MB), an optional audio voice note
-              (up to 5 minutes / 10 MB), and, if you leave &ldquo;Include app details&rdquo; on, the app version, your
-              phone&apos;s make and model and its Android version. The report is linked to your account. The text of the
-              report is processed by an AI service (via OpenRouter); if you attach an audio voice note, it is downloaded
-              to our server (NAS) for local transcription and the transcript (with email addresses and phone numbers
-              removed) is evaluated by Anthropic (Claude Haiku) to produce a triage summary. Screenshots and app
-              details are not sent to any AI service. Only I and anyone I authorise as an admin can see the attachments
-            </>,
-            "To read your report, answer you and fix problems",
-            "Legitimate interests; contract",
-          ],
-          [
-            <>
-              <strong>Optional anonymous app usage data</strong> (only if you turn it on in the app; see the app section)
+              <strong>Optional anonymous app usage data</strong> (off by default; see the app section)
             </>,
             "To see which features are used",
             "Consent",
           ],
           [
             <>
-              <strong>Recognition problem reports</strong> you choose to send from the app, with the short snippet of
-              text you see and confirm before sending
+              <strong>Recognition problem reports</strong> you choose to send from the app, with the short text snippet
+              you review and confirm before sending
             </>,
             "To improve script reading",
             "Consent",
           ],
           [
             <>
-              <strong>Invitation:</strong> your email address and a single-use invitation link with an expiry date
+              <strong>Invitations:</strong> your email address and a single-use invitation link with an expiry date
             </>,
-            "To invite you to make an account. We got your address from you when you asked, or from the person who suggested you",
+            "To invite you to create an account (from your request or a referrer)",
             "Legitimate interests",
           ],
           [
             <>
-              <strong>Beta application:</strong> name, reason, email, Google account email, town, actor type, company
-              membership and name, and the date and time you agreed to this notice
+              <strong>Beta applications:</strong> name, reason, email, Google account email, town/city, actor type,
+              company membership/name, and notice agreement timestamp
             </>,
-            "To review your application, write to you about it and, if accepted, add you to the Google Group that I use for the Google Play testers list, and send that group occasional emails about beta releases. You can leave the group at any time",
+            "To review your application, contact you, if accepted add you to the Google Group used for Google Play testing, and send that group occasional emails about beta releases. You can leave the group at any time",
             "Consent",
           ],
           [
             <>
-              <strong>Emails you send us</strong> to hello@actorslines.app, including asking for an invitation, asking
-              to be told when the Android app is on Google Play, or asking us to change the iPhone notify list. They
-              pass through Cloudflare (which forwards them) and arrive in a Gmail mailbox run by Google; we reply using
-              Brevo
+              <strong>Emails you send us</strong> (hello@actorslines.app), including invitation or Google Play
+              notification requests
             </>,
-            "To reply, keep a record and, if you asked, tell you once when the Android app is on Google Play",
+            "To reply, keep a record and notify you once if requested",
             "Legitimate interests",
           ],
           [
@@ -161,10 +134,10 @@ export default function PrivacyPage() {
           ],
           [
             <>
-              <strong>Technical data:</strong> your IP address and browser details are seen by our hosting and security
-              providers when you visit or sign in
+              <strong>Technical and security data:</strong> IP address, browser/device details and routine service logs
+              seen by our hosting and security systems when you visit or sign in
             </>,
-            "To run, secure and protect the site against abuse",
+            "To run, secure, monitor and protect the service against abuse and faults",
             "Legitimate interests",
           ],
         ]}
@@ -174,129 +147,88 @@ export default function PrivacyPage() {
           anonymous (Holly 2026-11-17). */}
       <p className={P}>
         <strong>Free-trial record.</strong> When your free trial starts we store a one-way coded version of your email
-        address (a keyed hash) and the start date. If you delete your account we keep that code and date, for 24
-        months from the trial start, then delete them. We do this to stop the free trial being used again by deleting
-        and re-creating an account (our legitimate interest in preventing abuse). The code is not your email address
-        and cannot be read back as one without a secret key that we hold, but because we could match it against an
-        address, we treat it as personal information. You can object by emailing{" "}
-        <a href="mailto:hello@actorslines.app">hello@actorslines.app</a>.
+        address (a keyed hash) and the start date. If you delete your account we keep that code and date for 24 months
+        from the trial start, then delete them, to prevent repeat free trials (our legitimate interest in preventing
+        abuse). Because we hold the key and could match it against an address, we treat it as personal information. You
+        can object by emailing <a href="mailto:hello@actorslines.app">hello@actorslines.app</a>.
       </p>
       <p className={P}>
         <strong>Licence record.</strong> If you delete your account we also keep a record of the licence itself (such as type,
-        dates, status and order reference). We keep it, with your name and email removed, for as long as we need it for our licence and
-        payment accounts.
+        dates, status and order reference). We keep it, with your name and email removed, for as long as we need it for
+        our licence and payment accounts.
       </p>
       <p className={P}>
-        You need to give us an email address and password to have an account. Without them we cannot provide it.
-        Everything else is optional unless the table says it is needed to give you a feature you ask for.
+        You need an email address and password to have an account; everything else is optional unless needed for a
+        feature you choose to use.
       </p>
       {/* OPENROUTER-GOLIVE-GATE: this paragraph and the OpenRouter rows describe request analysis through OpenRouter
           (hosts chosen from an approved list). True only after the OpenRouter triage build is live. Retention and training claims
           about OpenRouter or its hosts were removed 2026-12-13 (Holly F5/C4: ZDR and DPA unproved); do not reinstate them
           without Holly's proof (dashboard ZDR-only, DPA saved, served-provider record). */}
       <p className={P}>
-        We do <strong>not</strong> sell your information and do not use it for marketing. We do not use automated
-        decision-making that has legal effects on you. Enhancement requests, and the subject and description of reports sent from the app, are analysed by an automated AI service
-        (provided through OpenRouter and the AI model hosting providers it chooses from an approved list, which may be outside the UK, including the United States and Asia) to produce
-        development reports, and may be compared with other members&apos; requests during that analysis (see &ldquo;Who else handles your
-        information&rdquo;). If you attach an audio voice note to a request or report (on the website or from the app),
-        we download the recording to our own server (NAS) in the UK to transcribe it locally; the transcript, with email
-        addresses and phone numbers removed first, is then evaluated by Anthropic (Claude Haiku) to produce a triage
-        summary. Screenshots and app details are never sent to any AI service.
+        <strong>How we use AI and handle requests.</strong> We do <strong>not</strong> sell your information, use it for
+        marketing, or make automated decisions with legal effects on you. To help us triage and plan improvements, the
+        text of enhancement requests and problem reports (with email addresses and phone numbers removed first) is
+        analysed by automated AI services and may be compared with other members&apos; requests. If you attach an audio
+        voice note, we transcribe it privately on our own UK server, remove email addresses and phone numbers from the
+        transcript, and send only the redacted transcript to an AI service for a triage summary. Screenshots, app
+        details and the original audio file are <strong>never</strong> sent to any AI service, and attachments are
+        visible only to the site owner and authorised admins. Please do not attach anything private (such as other
+        people&apos;s personal details or scripts you do not have permission to share).
       </p>
 
       <h2 className="mt-6 font-semibold">What the Actors Lines app sends</h2>
       <p className={P}>
-        Your scripts are stored on your phone, not uploaded to us. The same goes for your recordings and notes, unless you choose to send us a report with an attachment (see the table
-        above and &ldquo;Reports from the app&rdquo; below). The
-        only script text that ever leaves the app to us is a recognition report you choose to send (see the table
-        above); if you optionally connect your own OpenRouter account for Script Analysis, only the selected script
-        context is sent directly from your phone to OpenRouter (never to us). (The separate Learn Lines page on the
-        website is different: scripts you upload there are stored on our server, as the table above says.) The app
-        connects to the internet to:
+        Your scripts, recordings and notes stay on your phone and are not uploaded to us unless you choose to send a
+        report or use the separate Learn Lines page on the website. The app connects to the internet only to:
       </p>
       <ul className={UL}>
         <li>
-          sign you in and check what access your account has (your email and password go to our account service,
-          Supabase; redeeming a code sends the code; the sign-in screen shows a Cloudflare Turnstile check to confirm
-          you are not a bot, which loads from our website and Cloudflare);
-        </li>
-        <li>download voice and speech models from public GitHub releases when you ask (only the download request is sent);</li>
-        <li>
-          download Google&apos;s English handwriting model (about 20 MB) from Google, only if you choose to write a note
-          by hand and confirm the download. Your handwriting is then recognised on your phone;
+          <strong>Sign in and check access</strong> (via our account service and a bot-protection check on sign-in).
         </li>
         <li>
-          download the classic plays list, and any classic play you add, from our website (only the download request is
-          sent; like any web host, it sees your phone&apos;s IP address and request details);
+          <strong>Download voice/speech models and check for app updates</strong> from public releases hosted on GitHub
+          (no account data is sent, though GitHub sees your IP address and request details).
         </li>
         <li>
-          use your phone&apos;s own speech service to score your lines: usually the default Android recogniser, which
-          may send your speech to its provider (for example Google) to be processed online, or an optional offline
-          speech model you can download. We ask the phone&apos;s service to work offline where it can, but that is a
-          request, not a guarantee. The app asks for the microphone permission for this. How the phone&apos;s service
-          handles your audio is governed by its provider, not by us. We do not receive it, unless you choose to attach an
-          audio file to a report (see &ldquo;Reports from the app&rdquo; below);
+          <strong>Download Google&apos;s English handwriting model</strong> (about 20 MB) from Google, only if you choose
+          to write a note by hand and confirm the download. Your handwriting is then recognised on your phone.
         </li>
         <li>
-          <strong>Script Analysis (optional, Bring Your Own Key via OpenRouter):</strong> if you choose to connect
-          your own OpenRouter account and run a Script Analysis query, only the selected script context and your prompt
-          are sent directly from your device to OpenRouter (never to Actors Lines servers). Every request enforces
-          Zero Data Retention (<code>zdr: true</code>, <code>data_collection: &quot;deny&quot;</code>, with
-          ZDR-verified failover only). OpenRouter describes ZDR endpoints as ones that do not train on or retain
-          prompts; we ask for these endpoints on every request but cannot check what each host does. This is also
-          subject to your OpenRouter account privacy settings (at{" "}
+          <strong>Download the classic plays list, and any classic play you add,</strong> from our website (only the
+          download request is sent; like any web host, it sees your phone&apos;s IP address and request details).
+        </li>
+        <li>
+          <strong>Speech recognition:</strong> the app uses your phone&apos;s speech service (such as Google&apos;s
+          Android recogniser, which may process audio online) or an optional offline model you download. We ask the
+          phone to work offline where possible, but cannot guarantee it. That audio is handled by your phone&apos;s
+          speech provider under their terms; we do not receive it unless you attach a voice note to a report.
+        </li>
+        <li>
+          <strong>Optional Script Analysis (Bring Your Own Key via OpenRouter):</strong> if you connect your own
+          OpenRouter account, only your selected script context and prompt go directly from your phone to OpenRouter
+          (never to our servers). We request Zero Data Retention endpoints on every call, though we cannot verify what
+          each third-party model host does, and your own OpenRouter privacy settings (at{" "}
           <a href="https://openrouter.ai/settings/privacy" target="_blank" rel="noopener noreferrer">
             openrouter.ai/settings/privacy
           </a>
-          , selecting <strong>ZDR only</strong> avoids OpenRouter&apos;s default <em>Allow Safety Retention</em> up
-          to 90 days for flagged prompts, and client flags cannot override user-enabled account prompt logging).
-          Optional web research for historical or dramatic context is off by default.
+          ) also apply. Optional web research is off by default.
         </li>
         <li>
-          check for app updates and a small public status file, currently hosted on GitHub (we send no account or
-          personal data, but GitHub, like any web host, sees your phone&apos;s IP address and request details);
+          <strong>Optional anonymous usage data (off by default):</strong> feature usage, app settings, app version,
+          phone model, Android version and a random ID not linked to your account. You can reset or switch it off at any
+          time.
         </li>
         <li>
-          send anonymous usage data, <strong>only if you turn it on</strong> (off by default). It contains which
-          features you use, how often and how long, your app settings, the app version, your phone&apos;s make, model and Android version and a random identifier not
-          linked to your name, email or account. You can reset or switch it off at any time;
-        </li>
-        <li>
-          send a report you write yourself, <strong>only when you tap Send</strong> (see &ldquo;Reports from the
-          app&rdquo; below).
+          <strong>Reports you choose to send:</strong> sent only when you tap Send (recognition snippets or problem
+          reports).
         </li>
       </ul>
-      <h3 className="mt-4 font-semibold">Reports from the app</h3>
-      {/* APP-REPORT-GOLIVE-GATE: true once migrations 0040-0042 are applied and the submit-request-app and dispatch
-          functions and the lifecycle purge are deployed (website docs/features/app-reports-and-retention.md). */}
       <p className={P}>
-        When you are signed in, the app can send us a report (&ldquo;Report a problem&rdquo;), and the website request
-        form (<code>/requests/new</code>) also lets you attach files. Nothing is sent until you tap Send or Submit. A
-        report has a subject, a description and a type, and you can add one optional screenshot (up to 5 MB) and one
-        optional audio voice note (up to 5 minutes / 10 MB). If you leave &ldquo;Include app details&rdquo; on in the
-        app, it also carries the app version, your phone&apos;s make and model and its Android version. The report is
-        linked to your account. It is stored in our database and file storage at Supabase. Screenshots and audio files
-        are kept private: only I and anyone I authorise as an admin can open them.
-      </p>
-      <p className={P}>
-        The subject and description are analysed by an AI service (via OpenRouter), with email addresses and phone
-        numbers removed first, as described in &ldquo;Who else handles your information&rdquo;. If you attach an audio
-        voice note, we download it to our own server (NAS) to transcribe it locally (using <code>faster-whisper</code>)
-        and send the transcript—with email addresses and phone numbers removed first—to Anthropic (Claude Haiku) to
-        produce a triage summary. Your screenshot and app details are <strong>not</strong> sent to any AI service, and
-        the audio file itself is never sent to OpenRouter or Anthropic.
-      </p>
-      <p className={P}>
-        <strong>Please do not attach anything private.</strong> A screenshot or recording may show or capture other
-        people, their names or voices, or script content that is not yours to share. An audio file is sent as it is,
-        including any title or other details stored in the file. We keep attachments for the period in &ldquo;How long
-        we keep it&rdquo;.
-      </p>
-      <p className={P}>
-        The app uses Google&apos;s ML Kit libraries for document scanning, text recognition, handwriting recognition and the on-device AI. Your
-        scans and text are processed on the phone, but ML Kit sends Google information such as device details, app
-        version, performance and error data and installation identifiers (see Google&apos;s ML Kit data disclosure).
+        <strong>On-device scanning &amp; ML Kit.</strong> The app uses Google&apos;s ML Kit for on-device document
+        scanning, text recognition, handwriting recognition and the on-device AI. Your scans and text stay on your phone, but ML Kit sends Google standard diagnostic data
+        (device details, app version, performance/error data and installation identifiers) under Google&apos;s ML Kit
+        disclosure.
       </p>
       <p className={P}>
         <strong>Android backup.</strong> If Android&apos;s backup is on, Android copies some of the app&apos;s data,
@@ -308,115 +240,78 @@ export default function PrivacyPage() {
       </p>
 
       <h2 id="beta" className="mt-6 font-semibold">The Actors Lines beta programme</h2>
-      {/* BETA-RETENTION-GOLIVE-GATE: the 12-month and approved-without-account retention lines here and in "How long we keep it"
+      {/* BETA-RETENTION-GOLIVE-GATE: the 12-month and approved-without-account retention lines in "How long we keep it"
           are true only once the G1 retention migration is applied and the purge function deployed (WIP #269, Holly M1/M2). */}
       <p className={P}>
-        If you apply to join the beta programme, I ask for your name, why you would like to join, your email address,
-        the Google account email on your Android phone, your town or city, whether you are a professional or amateur
-        actor, whether you belong to a company (and its name if you do), and I record the date and time you agreed to
-        this notice. I use these details to read and decide on your application and to write to you about it. Applying
-        is how you tell me you are interested, and it does not guarantee you a place: places are limited and I may say
-        no. If I can offer you a place, I email you.
-      </p>
-      <p className={P}>
-        I and anyone I authorise as an admin can read your application in my admin area. Your details are held for me by
-        the services that run Actors Lines (Supabase for the database, Brevo to send you email, and Cloudflare for the
-        website and the security check on the form), as set out in &ldquo;Who else handles your information&rdquo;. If
-        an admin corrects your details, a record of the change is kept (the old and new value, when it was made and by
-        which admin) with your application, and it is deleted when your application is deleted. I
-        use the Google account email only for the beta: if I accept you, I add it to a Google Group that only I can see,
-        so that Google Play can recognise you as a tester and your phone can install the beta, and so that I can send
-        the group occasional emails about beta releases. You can leave the group at any time. Google handles that
-        email under its own terms. If you withdraw your application or ask me to delete it, I also remove you from
-        the Group.
-      </p>
-      <p className={P}>
-        <strong>How long I keep it.</strong> If I reject your application, I delete your details 6 months after I decide.
-        If your application is pending or you withdraw it, I delete it 12 months after it last changed (usually the
-        day you applied or withdrew). If I accept you, I keep your application until you delete your account; if you
-        never accept my invitation, I delete it 12 months after I accepted you. You can ask me to delete your application at
-        any time by emailing <a href="mailto:hello@actorslines.app">hello@actorslines.app</a>, and I will do it. My lawful
-        basis is your consent, which you can withdraw in the same way.
+        If you apply to join the beta programme, we collect the details on the application form and the time you agreed
+        to this notice so we can review your application and contact you. Places are limited and applying does not
+        guarantee a place. Only the site owner and authorised admins can view applications. If an admin corrects your
+        details, a record of the change is kept (the old and new value, when it was made and by which admin) with your
+        application, and it is deleted when your application is deleted. If accepted, we add your Google account email
+        to a private Google Group so Google Play recognises you as a tester and so we can send the group occasional
+        emails about beta releases; you can leave the group at any time (Google handles that email under its own terms).
+        If you withdraw or ask us to delete your application, we remove you from the Group. Our lawful basis is your
+        consent, which you can withdraw at any time by emailing{" "}
+        <a href="mailto:hello@actorslines.app">hello@actorslines.app</a>. Retention periods for beta applications are
+        listed in &ldquo;How long we keep it&rdquo; below.
       </p>
 
-      <h2 className="mt-6 font-semibold">Who else handles your information (processors)</h2>
-      <p className={P}>
-        Most act on our instructions. Google (Gmail, Google Groups and Google Play for the beta tester list, and your phone&apos;s Google services) and GitHub (when it records
-        visits to public files) decide for themselves how they handle what they see.
-      </p>
+      <h2 className="mt-6 font-semibold">Who else handles your information (processors and third parties)</h2>
       {/* Supabase London claim: project region eu-west-2 confirmed live by Slog 2026-12-13. */}
       {/* OPENROUTER-GOLIVE-GATE (processors row below): true only after the OpenRouter triage build is live.
-          After PR 70 triage runs in the dispatch edge function and calls OpenRouter
-          directly (no GitHub trigger), so GitHub has its own row for model downloads and the public status file (IP logs). Anthropic removed for the request-analysis role only; re-add if Anthropic is
-          used for anything else with member data (it must not be). */}
+          After PR 70 triage runs in the dispatch edge function and calls OpenRouter directly (no GitHub trigger). */}
       <LegalTable
         caption="Who else handles your information"
         head={["Who", "What they do", "Data", "Where"]}
         rows={[
           [
-            <strong key="c">Cloudflare</strong>,
-            "Website hosting and delivery; Turnstile bot check on sign-in, registration and request forms; receives emails sent to hello@actorslines.app and forwards them to our mailbox",
-            "Visitor IP and browser data; Turnstile signals; the sender address, content and headers of emails to hello@",
-            "Global network, including the United States",
+            <strong key="s">Supabase</strong>,
+            "Database, sign-in, file and server-function hosting",
+            "Account, access, website scripts, requests, reports (including attachments) and waiting-list data",
+            "London, UK (some support/sub-processor access possible from elsewhere)",
           ],
           [
-            <>
-              <strong>Google</strong> (Gmail, and Google Groups for the beta tester list)
-            </>,
-            "Receives the emails Cloudflare forwards from hello@actorslines.app, and holds our replies, in a personal Google account used by the site's owner. If you are accepted into the beta programme, it also holds a Google Group, visible only to the site's owner, containing your Google account email so that Google Play can recognise you as a tester and the group can receive occasional emails about beta releases. Google decides how it handles that account under its own terms; it is not acting on our instructions",
-            "Sender address, content, headers, our replies; for beta testers, the Google account email you gave us",
-            "Google's servers worldwide, including the United States",
+            <strong key="c">Cloudflare</strong>,
+            "Website hosting, security/bot protection (Turnstile) and forwarding emails sent to hello@actorslines.app",
+            "Visitor IP/browser data, Turnstile signals, forwarded email headers and content",
+            "Global network, including the US",
           ],
           [
             <strong key="b">Brevo</strong>,
-            "Sends our emails (verification, password reset, account warnings, invites, notify list) and relays our replies from hello@",
-            "Your email address, and the message, subject and send details",
-            "European Union (France and Belgium). Brevo's group and sub-processors may also handle data in the United States and India under Brevo's data processing agreement",
-          ],
-          [
-            <strong key="s">Supabase</strong>,
-            "Database, sign-in, file and functions hosting",
-            "All account, access, script, request, report (including attachments) and notify data above",
-            "London, United Kingdom, with some support or sub-processor access possible from elsewhere",
+            "Sends transactional emails and relays our replies from hello@actorslines.app",
+            "Email address, subject, message and delivery details",
+            "EU (France/Belgium); group/sub-processors may include US and India under Brevo's DPA",
           ],
           [
             <>
-              <strong>OpenRouter</strong> (AI routing service) and the AI model hosting provider it uses
+              <strong>AI service providers</strong> (OpenRouter and approved model hosts; Anthropic)
             </>,
-            "The text of a request you submit is passed, with email addresses and phone numbers removed first, through OpenRouter (an AI routing service) to an AI model run by one of several AI model hosting providers from an approved list, which may be outside the UK, including the United States and Asia. It is sent from our database and functions service (Supabase). How long the host keeps the text, and whether it uses it for anything else, is governed by that host's and OpenRouter's own terms; OpenRouter or the host may keep content, for example for abuse and safety screening. The text may be compared with other members' requests. Screenshots, audio voice notes and app details are never sent to OpenRouter",
-            "The text of your request or report (email addresses and phone numbers are removed first)",
-            "Outside the UK, including the United States and Asia, depending on the host used",
+            "Automated analysis of request/report text (OpenRouter) and triage summaries of locally transcribed voice notes (Anthropic). Email addresses and phone numbers are removed first; screenshots, app details and audio files are never sent. Retention and handling are governed by each provider's terms",
+            "Redacted request/report text or redacted voice-note transcript",
+            "Outside the UK, including the US and Asia",
           ],
           [
             <>
-              <strong key="a">Anthropic</strong> (Claude Haiku)
+              <strong>Google</strong> (independent controller: Gmail, Google Groups, Google Play &amp; phone services)
             </>,
-            "If you attach an audio voice note to a request or report (on the website or from the app), we download the recording to our own server (NAS) in the UK to transcribe it locally using faster-whisper, remove email addresses and phone numbers from the transcript, and send only that redacted transcript to Anthropic's Claude Haiku API to produce a triage summary. The audio file itself, screenshots and app details are never sent to Anthropic. How long Anthropic keeps API inputs, and whether it uses them for anything else, is governed by Anthropic's own terms",
-            "The text transcript of your audio voice note (with email addresses and phone numbers removed first)",
-            "Outside the UK, mainly the United States",
+            "Receives forwarded hello@ emails; holds the private beta tester Google Group (so Google Play recognises testers and the group can receive occasional emails about beta releases); provides phone speech, ML Kit, Android backup and app updates under Google's own terms",
+            "Emails to/from hello@, beta tester Google email, and phone-level data (see app section)",
+            "Worldwide, including the US",
           ],
           [
             <strong key="g">GitHub</strong>,
-            "Hosts the public voice and speech model downloads and the small status file the app checks. It sees your phone's IP address and request details when the app fetches them",
-            "IP address and request details only; no account, script or request data",
-            "Outside the UK, mainly the United States",
-          ],
-          [
-            <>
-              <strong>Google</strong> (via your phone)
-            </>,
-            "Speech recognition, ML Kit, Android backup, app updates",
-            "See the app section",
-            "Your device and Google",
+            "Hosts public model downloads and the app update/status file (independent controller)",
+            "IP address and request details only",
+            "Outside the UK, mainly the US",
           ],
         ]}
       />
       <p className={P}>
-        Some of these providers are outside the UK, mainly in the United States. Where your information goes outside the
-        UK, the provider relies on a UK-approved safeguard: the UK Data Bridge (the UK extension to the Data Privacy
-        Framework) where the provider is certified, or the International Data Transfer Addendum to the EU standard
-        contractual clauses (Cloudflare, Supabase, GitHub, Brevo&apos;s data processing agreement). Our AI model hosts (via OpenRouter) are chosen from an approved list and may be in the United States or Asia, and Anthropic processes redacted voice-note transcripts in the United States. We send them only text with email addresses and phone numbers removed first; we have not verified each host&apos;s, OpenRouter&apos;s, or Anthropic&apos;s transfer safeguard separately. Google (Gmail)
-        uses its own safeguards under its terms. Videos are explained in the &ldquo;Videos&rdquo; section below.
+        <strong>International transfers.</strong> Where data is handled outside the UK, our core infrastructure
+        providers rely on UK-approved safeguards (the UK Data Bridge or the UK International Data Transfer Addendum to EU
+        standard contractual clauses). For AI providers (OpenRouter hosts and Anthropic), we send only redacted text with
+        email addresses and phone numbers removed first, and we have not separately verified each host&apos;s transfer
+        safeguard. Google and GitHub rely on their own safeguards under their terms.
       </p>
 
       <h2 className="mt-6 font-semibold">How long we keep it</h2>
@@ -426,136 +321,118 @@ export default function PrivacyPage() {
       <ul className={UL}>
         {/* INACTIVITY-LICENCE-EXEMPT-GOLIVE-GATE: this sentence is true only once the DEF190(b) exemption (index.ts, active non-trial licence, stamps cleared, clock from licence end) is deployed and Slog has checked it. Until then the previous wording stays. */}
         <li>
-          <strong>Account and Learn Lines data:</strong> until you delete your account (Profile page, which deletes your
-          account details, scripts and votes, except the free-trial record and licence record described above; see the next line for requests and comments) or the account has had no sign-in, on the website or in the app, for 6
-          months and has no current licence. An account with a current licence (not a free trial) is not deleted for
-          inactivity while the licence lasts; if the licence ends, the 6 months are counted from the day it ended or your
-          last sign-in, whichever is later. We email a warning after about 5 months and a final reminder about 2 weeks later. Anonymous
-          usage data is not linked to your account, so deleting your account does not remove it; it is deleted after 12
-          months (see below).
+          <strong>Account, Learn Lines scripts, requests, comments and votes:</strong> kept until you delete your
+          account (from your Profile page) or after 6 months with no sign-in, on the website or in the app, and no
+          current paid/beta licence. Accounts with a current non-trial licence are not deleted for inactivity; once a
+          licence ends, the 6 months run from the licence end date or last sign-in, whichever is later (we email
+          warnings before deleting). Deleting your account deletes your requests, threads and votes (except the
+          free-trial record and licence record described above); comments on other people&apos;s requests remain without
+          your name.
         </li>
+        {/* TRIAL-USED-GOLIVE-GATE: true once migration 0028 is applied. */}
         {/* TRIAL-CHECK-GOLIVE-GATE: true once migration 0030 is applied (fail-closed trial check writes the
             internal ID and time on a check fault; the note is removed with the account). */}
         <li>
-          <strong>Free-trial check records:</strong> if we cannot check whether an address has already had a free trial
-          (a rare technical fault), we give no trial and keep a note of your account&apos;s internal ID and the time, with
-          no name or email, so that we can fix it. It is deleted when you delete your account or it is deleted for
-          inactivity.
+          <strong>Free-trial record:</strong> coded email hash and start date kept for 24 months from trial start, even
+          after account deletion, then deleted. (Any rare fault log from a failed trial check is deleted with your
+          account.)
         </li>
         <li>
-          <strong>Requests, comments and votes:</strong> until you delete your account or it is deleted for inactivity.
-          Deleting it deletes your requests, including any on the public board and the comments others made on them, the
-          message threads on them, and the notes our AI service and we wrote about them. Votes you cast are deleted.
-          Comments you wrote on other people&apos;s requests stay on the board without your name.
+          <strong>Attachments on requests and reports:</strong> audio voice notes are deleted once reviewed and
+          transcribed (or with closed requests); remaining attachments are deleted around 90 days after the
+          request/report is closed, or when your account is deleted.
         </li>
         <li>
-          <strong>Trusted-device records:</strong> expire after 30 days and are removed within 90 days.
+          <strong>Support message threads:</strong> deleted 12 months after a request is closed (kept while open).
         </li>
         <li>
-          <strong>Waiting list:</strong> deleted if you do not confirm within 30 days; deleted no later than 12 months
-          after signup; deleted at once when you unsubscribe.
+          <strong>Anonymous usage data and recognition reports:</strong> deleted 12 months after collection (not linked
+          to your account, so account deletion does not remove them earlier).
         </li>
         <li>
-          <strong>Anonymous usage data and recognition reports:</strong> deleted after 12 months from collection.
+          <strong>Trusted-device records and invitations:</strong> expire after their short active period (30 days for
+          trusted devices) and are removed within 90 days.
         </li>
         <li>
-          <strong>Requests and reports with attachments (app and website):</strong> the request or report text follows the
-          requests line above. If you attach an audio voice note, we delete the originating audio file immediately once we
-          have reviewed the transcript and confirmed expunge, or otherwise purge it with closed requests; any remaining
-          attachments (screenshots, and any audio files not already expunged) are deleted about 90 days after we close
-          the request or report, or when you delete your account; our daily clean-up removes the files, so a file can
-          remain for up to a day after that. While a request or report is open we keep its attachments unless already
-          expunged.
+          <strong>Waiting list (iPhone notify):</strong> deleted if unconfirmed after 30 days, on unsubscribe, or no
+          later than 12 months after signup.
         </li>
         <li>
-          <strong>Support messages:</strong> the messages on a request thread are deleted 12 months after we close the
-          request. Threads on open requests are kept while we are helping you.
+          <strong>Beta applications:</strong> rejected applications deleted 6 months after decision; pending or
+          withdrawn applications deleted 12 months after last status change; accepted applications kept until account
+          deletion, or deleted 12 months after acceptance if the invitation is never used.
         </li>
         <li>
-          <strong>Invitations:</strong> until used or expired, then removed within 90 days. Deleting your account does
-          not remove an invitation record sooner.
+          <strong>Emails to us &amp; Brevo delivery logs:</strong> emails deleted within 12 months after we finish
+          helping you (unactioned invite requests within 3 months; Google Play alerts once sent or after 12 months).
+          Brevo retains delivery logs under our account settings; ask us if you want yours removed.
         </li>
         <li>
-          <strong>Beta applications:</strong> rejected, deleted 6 months after I decide; pending or withdrawn, deleted 12
-          months after the application last changed; accepted, kept until you delete your account, or deleted 12 months
-          after acceptance if you never accept my invitation. See &ldquo;The Actors Lines beta programme&rdquo; above.
-        </li>
-        <li>
-          <strong>Emails to us:</strong> while we help you, then deleted within 12 months. Invitation requests we do not
-          act on are deleted within 3 months. If you ask to be told when the Android app is on Google Play, we keep your
-          email until we have told you, or for 12 months, whichever is first.
-        </li>
-        <li>
-          <strong>Email logs at Brevo:</strong> Brevo keeps delivery records (recipient, subject, send time) for us as
-          our processor. We do not control a fixed period beyond our account settings; ask us to delete yours.
-        </li>
-        {/* TRIAL-USED-GOLIVE-GATE: true once migration 0028 is applied. */}
-        <li>
-          <strong>Free-trial record:</strong> a coded version of your email address and the trial start date, kept for
-          24 months from the trial start, even if you delete your account; then deleted.
+          <strong>Secure backups:</strong> we keep short-term secure backups of our database and stored files for up to{" "}
+          <strong>37 days</strong> to protect against data loss or system failure. Deleted information remains in those
+          backups until they expire automatically and is used only to recover from a fault. If we ever restore from a
+          backup, we re-apply deletions requested since that backup was taken.
         </li>
       </ul>
 
       <h2 className="mt-6 font-semibold">Your rights</h2>
       <p className={P}>
-        You can ask to see, correct, delete or restrict your information, to move it to another service, and to object
-        to our use of it where we rely on legitimate interests. Where we rely on consent, you can withdraw it at any
-        time. Email us. We reply within one month. You can delete your account yourself from your Profile page.
-      </p>
-      <p className={P}>
-        If you are unhappy, tell us first. You can also complain to the Information Commissioner&apos;s Office:
-        ico.org.uk, 0303 123 1113.
+        You can ask to see, correct, delete or restrict your information, move it to another service, or object where we
+        rely on legitimate interests. Where we rely on consent, you can withdraw it at any time. Email{" "}
+        <a href="mailto:hello@actorslines.app">hello@actorslines.app</a> &mdash; we reply within one month. You can
+        delete your account yourself from your Profile page. If you are unhappy, tell us first; you can also complain
+        to the Information Commissioner&apos;s Office (ico.org.uk, 0303 123 1113).
       </p>
 
       <h2 className="mt-6 font-semibold">Cookies and local storage</h2>
       <p className={P}>
-        The website sets <strong>no advertising or analytics cookies</strong> and we run no analytics script (our
-        security policy only allows scripts from our own site and Cloudflare Turnstile). What it does store in your
-        browser:
-      </p>
-      <ul className={UL}>
-        <li>
-          <strong>Sign-in session</strong> (local storage, set by our account library) so you stay signed in. Strictly
-          necessary.
-        </li>
-        <li>
-          <strong>Trusted-device token</strong> (local storage key <code>av_trusted_device</code>), only if you choose
-          &ldquo;trust this device for 30 days&rdquo;.
-        </li>
-        <li>
-          <strong>Cloudflare Turnstile</strong> may set its own cookie or storage while it checks you are not a bot.
-        </li>
-        <li>
-          Our separate content-editing tool (admins only) sets short-lived secure cookies to sign in to GitHub.
-          Visitors never get these.
-        </li>
-      </ul>
-      <p className={P}>
-        We do not show a cookie banner because we set no advertising or analytics cookies. If we add analytics later we
-        will ask first.
+        The website sets <strong>no advertising or analytics cookies</strong> and runs no analytics scripts, so we do not
+        show a cookie banner (if we ever add analytics, we will ask first). We use browser storage only where strictly
+        necessary to keep you signed in, remember a trusted device if you choose that option, run Cloudflare Turnstile
+        bot protection, and support admin-only site management.
       </p>
 
       <h2 className="mt-6 font-semibold">Age</h2>
       <p className={P}>
-        Actors Lines is for adults only (18 and over). We do not check ages, and we do not knowingly collect
-        information from anyone under 18. If you think a child has given us information, email us and we will delete
+        Actors Lines is for adults only (18 and over). We do not run age verification and do not knowingly collect
+        information from anyone under 18. If you believe a child has given us information, email us and we will delete
         it.
       </p>
 
       <h2 className="mt-6 font-semibold">Videos</h2>
       <p className={P}>
-        Tutorial videos, when shown, are hosted by YouTube. Videos use a click-to-play preview, so nothing is requested from
-        YouTube until you press play. When you do, the video loads from YouTube&apos;s privacy-enhanced domain
-        (youtube-nocookie.com), YouTube receives your IP address and device details, and YouTube may set cookies or
-        similar identifiers on your device. We do not receive that information. YouTube&apos;s use of it is covered by
-        Google&apos;s privacy policy. If you would rather not use YouTube, the same topics are covered in our help
-        articles.
+        Tutorial videos, when shown, use a click-to-play preview so nothing is sent to YouTube until you press play.
+        Pressing play loads the video from YouTube&apos;s privacy-enhanced domain (youtube-nocookie.com), which sends
+        your IP address and device details to YouTube under Google&apos;s privacy policy. The same topics are also
+        available as text help articles.
       </p>
 
-      <h2 className="mt-6 font-semibold">Security</h2>
+      <h2 className="mt-6 font-semibold">Security and data safety</h2>
+      <p className={P}>We take proportionate technical and organisational measures to protect your information, including:</p>
+      <ul className={UL}>
+        <li>
+          <strong>Encryption and authentication:</strong> connections are encrypted in transit, stored data is protected
+          at rest, passwords are stored hashed, and optional two-factor authentication is available on your Profile
+          page.
+        </li>
+        <li>
+          <strong>Access controls:</strong> administrative access to personal data, attachments and backups is
+          restricted to the site owner and authorised administrators on a need-to-know basis.
+        </li>
+        <li>
+          <strong>Security monitoring and maintenance:</strong> we use automated security checks, rate-limiting, routine
+          service logging, software updates and diagnostic troubleshooting to detect abuse, fix faults and keep the
+          service reliable.
+        </li>
+        <li>
+          <strong>Backups and resilience testing:</strong> we keep short-term, access-restricted backups for up to 37
+          days (stored securely under our control) and periodically test restoring them into isolated temporary
+          environments &mdash; which are deleted immediately after testing &mdash; to verify our recovery process works.
+        </li>
+      </ul>
       <p className={P}>
-        Passwords are stored hashed, connections are encrypted, and we offer two-factor authentication on your Profile
-        page. No system is perfectly secure. We will tell you and the ICO if a breach puts your rights at risk.
+        No system is perfectly secure. We will notify you and the ICO if a personal data breach puts your rights at
+        risk.
       </p>
 
       <h2 className="mt-6 font-semibold">Changes</h2>
