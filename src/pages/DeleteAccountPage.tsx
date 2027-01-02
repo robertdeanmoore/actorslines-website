@@ -81,8 +81,8 @@ export default function DeleteAccountPage() {
             deleting and re-creating an account, after which it is automatically deleted.
           </li>
           <li>
-            <strong>Licence record:</strong> we also keep a record of the licence itself (type, dates and status) with
-            your identity removed.
+            <strong>Licence record:</strong> we also keep a record of the licence itself (such as type, dates, status and order reference). We
+            keep it, with your name and email removed, for as long as we need it for our licence and payment accounts.
           </li>
           <li>
             <strong>Comments on other members&apos; requests:</strong> comments you wrote on other people&apos;s

@@ -173,7 +173,7 @@ export const faqDefaults: FaqCategory[] = [
         categoryId: "faq-your-data",
         question: "Can I delete my account?",
         answer:
-          "Yes. Use Delete account on your Profile page. It removes your details, scripts, votes and requests, including any request on the public board. Comments you wrote on other people's requests stay without your name. To stop the free trial being repeated, we keep a coded version of your email address (not the address itself) and your trial start date for 24 months, then delete them. Accounts unused for 6 months are deleted the same way, after we email you a warning.",
+          "Yes. Use Delete account on your Profile page. It removes your details, website scripts, votes and requests, including any request on the public board. Comments you wrote on other people's requests stay without your name. To stop the free trial being repeated, we keep a coded version of your email address (not the address itself) and your trial start date for 24 months from the trial start, then delete them. We also keep a record of any licence (such as type, dates, status and order reference), with your name and email removed, for as long as we need it for our licence and payment accounts. Accounts with no current paid or granted licence that are unused for 6 months are deleted the same way, after we email you a warning.",
         sortOrder: 5,
       },
       {

@@ -72,7 +72,7 @@ export default function MobileCaptchaPage() {
 
   return (
     <div className="flex justify-center">
-      <TurnstileWidget onToken={reportToken} size="compact" theme={theme} className="" />
+      <TurnstileWidget onToken={reportToken} size="compact" theme={theme} className="" brief />
     </div>
   );
 }

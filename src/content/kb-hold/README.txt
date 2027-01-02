@@ -5,7 +5,6 @@ Held files. All publish with the Android release that carries the new Read scree
 except archived-plays.md (see below).
 
   New article:
-    reading-view.md
     archived-plays.md        (archived plays cannot be opened; automatic return on upgrade)
   Replacements for a live article of the same name (the live one stays as it is until then):
     practice-edit-switch.md  (Read in the menus, current menu item names)
@@ -23,6 +22,9 @@ except archived-plays.md (see below).
 archived-plays.md was written from Robert's decision of 2026-12-22, before the app code did it
 (4.11.6 still says an archived play can be opened). Publish it only with the release that blocks
 opening archived plays and restores them on upgrade, and check its wording against that build first.
+
+When practice-edit-switch.md is published, restore the link text in kb/reading-view.md to
+"Switching between Practice, Edit and Read".
 
 To publish:
 1. For each replacement, first compare it with the live file

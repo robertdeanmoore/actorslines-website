@@ -153,8 +153,9 @@ export default function PrivacyPage() {
         can object by emailing <a href="mailto:hello@actorslines.app">hello@actorslines.app</a>.
       </p>
       <p className={P}>
-        <strong>Licence record.</strong> If you delete your account we also keep a record of the licence itself (type,
-        dates and status) with your identity removed.
+        <strong>Licence record.</strong> If you delete your account we also keep a record of the licence itself (such as type,
+        dates, status and order reference). We keep it, with your name and email removed, for as long as we need it for
+        our licence and payment accounts.
       </p>
       <p className={P}>
         You need an email address and password to have an account; everything else is optional unless needed for a
@@ -190,6 +191,18 @@ export default function PrivacyPage() {
           (no account data is sent, though GitHub sees your IP address and request details).
         </li>
         <li>
+          <strong>Download Google&apos;s English handwriting model</strong> (about 20 MB) from Google, only if you choose
+          to write a note by hand and confirm the download. Your handwriting is then recognised on your phone.
+        </li>
+        <li>
+          <strong>Download Google&apos;s on-device AI model, on phones that support it:</strong> this may start
+          automatically (no account data or script text is sent by us).
+        </li>
+        <li>
+          <strong>Download the classic plays list, and any classic play you add,</strong> from our website (only the
+          download request is sent; like any web host, it sees your phone&apos;s IP address and request details).
+        </li>
+        <li>
           <strong>Speech recognition:</strong> the app uses your phone&apos;s speech service (such as Google&apos;s
           Android recogniser, which may process audio online) or an optional offline model you download. We ask the
           phone to work offline where possible, but cannot guarantee it. That audio is handled by your phone&apos;s
@@ -217,15 +230,17 @@ export default function PrivacyPage() {
       </ul>
       <p className={P}>
         <strong>On-device scanning &amp; ML Kit.</strong> The app uses Google&apos;s ML Kit for on-device document
-        scanning and text recognition. Your scans stay on your phone, but ML Kit sends Google standard diagnostic data
+        scanning, text recognition, handwriting recognition and the on-device AI. Your scans and text stay on your phone, but ML Kit sends Google standard diagnostic data
         (device details, app version, performance/error data and installation identifiers) under Google&apos;s ML Kit
         disclosure.
       </p>
       <p className={P}>
-        <strong>Android backup.</strong> If Android backup is enabled on your phone, Android copies your plays, scripts
-        and notes to your own Google account (we cannot see it). Your sign-in session, access record, usage ID,
-        encrypted OpenRouter API key and voice recordings are excluded from Google cloud backup (phone-to-phone transfer
-        may still copy recordings).
+        <strong>Android backup.</strong> If Android&apos;s backup is on, Android copies some of the app&apos;s data,
+        such as your settings, to your own Google account. We cannot see it. Your plays, scripts, notes and marks are
+        not included, either in Google backup or in Android&apos;s phone-to-phone transfer, so use the app&apos;s own
+        backup to keep them. Your sign-in details and access record, your anonymous usage ID and your OpenRouter API
+        key are left out of both, so you sign in and reconnect OpenRouter again. Your voice recordings are left out of
+        Google backup, but may be copied by phone-to-phone transfer.
       </p>
 
       <h2 id="beta" className="mt-6 font-semibold">The Actors Lines beta programme</h2>
