@@ -195,6 +195,10 @@ export default function PrivacyPage() {
           to write a note by hand and confirm the download. Your handwriting is then recognised on your phone.
         </li>
         <li>
+          <strong>Download Google&apos;s on-device AI model, on phones that support it:</strong> this may start
+          automatically (no account data or script text is sent by us).
+        </li>
+        <li>
           <strong>Download the classic plays list, and any classic play you add,</strong> from our website (only the
           download request is sent; like any web host, it sees your phone&apos;s IP address and request details).
         </li>
